@@ -47,6 +47,7 @@ Stratified bootstrap: resample points within each stratum with replacement, keep
 - S7 = pixels of v3 (`improved.mask_v3`). Points P-282 onward in `labels/validation_loss_v3_strata.csv`, with N_h in 10 m pixels.
 - They are labelled like S6 (blind AI labeller, two labels and an adjudicator), and the team checks as many as time allows. The precision of v3 is reported with the share of S7 points labelled by people.
 - The S6 result (v2) stays in the report as the reason for v3.
+- S6 was drawn from v2 before the second 0.1 ha MMU (its N_h are those counts); the labelled points are the ones in `validation_loss_extra_strata.csv`. The sizes of the S1 split use the final v2 and v3 maps (`labels/mask_sizes.csv`). An S6 point that falls on a fragment removed by the second MMU is scored in the cell its map values give.
 
 ## Tests before the real labels
 

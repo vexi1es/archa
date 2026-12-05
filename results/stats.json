@@ -20,7 +20,7 @@
    "forest_2025_ha": 53623.3,
    "loss_baseline_ha": 21082.4,
    "loss_v2_candidates_ha": 2215.3,
-   "loss_v3_raster_ha": 0.0,
+   "loss_v3_raster_ha": 88.3,
    "analysed_share": 0.9728
   },
   {
@@ -40,7 +40,7 @@
    "forest_2025_ha": 43307.3,
    "loss_baseline_ha": 17818.5,
    "loss_v2_candidates_ha": 1957.8,
-   "loss_v3_raster_ha": 0.0,
+   "loss_v3_raster_ha": 80.6,
    "analysed_share": 0.8911
   },
   {
@@ -60,7 +60,7 @@
    "forest_2025_ha": 2762.7,
    "loss_baseline_ha": 1266.5,
    "loss_v2_candidates_ha": 103.0,
-   "loss_v3_raster_ha": 0.0,
+   "loss_v3_raster_ha": 0.1,
    "analysed_share": 0.9979
   },
   {

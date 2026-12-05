@@ -152,8 +152,14 @@ def substratum_sizes(design, maps_at):
     for (d, s), n in sizes.items():
         if s in (2, 3, 4, 5):
             out[(d, f"S{s}")] = n
+    masks = {}
+    mask_file = config.LABELS / "mask_sizes.csv"
+    if mask_file.exists():  # final v2 (after the second MMU) and v3 pixel counts in the frame
+        masks = {r["district"]: (float(r["v2_pixels"]), float(r["v3_pixels"])) for r in csv.DictReader(open(mask_file, encoding="utf-8"))}
     for d in {d for d, _ in sizes}:
         n1, n6, n7 = sizes.get((d, 1), 0), sizes.get((d, 6), 0), sizes.get((d, 7), 0)
+        if d in masks:
+            n6, n7 = masks[d]
         out[(d, "S1 v3")] = n7
         out[(d, "S1 v2 only")] = max(n6 - n7, 0)
         out[(d, "S1 rest")] = max(n1 - n6, 0)
