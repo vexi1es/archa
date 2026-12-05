@@ -147,16 +147,17 @@ TILE_VERSION = {"truecolor_2018": 2, "truecolor_2025": 2, "dndvi_2018_2025": 2,
 TRUECOLOR_VIS = {"min": 6, "max": 232}
 ANY_LAYERS = ("loss_2018_2025", "loss_improved", "loss_v3")
 ANY_MAXZOOM = 11  # from z12 (25 m pixels) the sampled pyramid already shows the masks
+ANY_MINZOOM = 9  # below, Earth Engine refuses the reduction (output too large): the sampled tiles stay
 OVERVIEW_NOTE = "Overview zooms: a pixel is coloured when any 10 m cell inside it is flagged."
 
 
 def _any_zoom(layer, z):
-    return layer in ANY_LAYERS and z is not None and z <= ANY_MAXZOOM
+    return layer in ANY_LAYERS and z is not None and ANY_MINZOOM <= z <= ANY_MAXZOOM
 
 
 def tile_dir(layer, z=None):
     v = TILE_VERSION.get(layer, 1)
-    if layer in ANY_LAYERS and z is not None and z > ANY_MAXZOOM:
+    if layer in ANY_LAYERS and z is not None and not ANY_MINZOOM <= z <= ANY_MAXZOOM:
         v = 1  # close-in tiles of the funnel masks did not change
     return TILE_CACHE / (layer if v == 1 else f"{layer}_v{v}")
 

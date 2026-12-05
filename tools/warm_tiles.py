@@ -233,7 +233,7 @@ def _fetch(job):
             return "ok", len(r.content)
         if r is not None:
             msg = f"HTTP {r.status_code}: {r.text[:200]!r}"
-            if re.search(r"quota|rate limit|too many|exceeded", r.text, re.I):
+            if re.search(r"quota|rate limit|too many requests", r.text, re.I):
                 raise Stop(f"quota message on {job}: {msg}")
             if layer != "terrain" and r.status_code in (400, 401, 403, 404):
                 with app._lock:
