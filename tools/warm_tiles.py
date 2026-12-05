@@ -36,6 +36,7 @@ import server.app as app  # noqa: E402
 TRUECOLOR = ["truecolor_2018", "truecolor_2025"]
 OVERLAYS = ["loss_v3", "forest_2018", "forest_2025", "dndvi_2018_2025", "loss_improved", "loss_2018_2025", "hansen_loss"]
 ALL = TRUECOLOR + OVERLAYS
+BOUNDS = (67.9, 39.5, 71.3, 42.3)  # the layers' bounds in /api/meta
 VIEW = (1440, 900)  # pixels around a view centre (a large screen; smaller screens need fewer tiles)
 
 
@@ -135,6 +136,11 @@ def plan(cap, n_sites):
             for layer in ALL:
                 add(layer, bbox_tiles(b, z))
     groups.append(("district overviews z8-12", len(jobs)))
+    # 2b the layers' whole bounds at overview zooms (the map between and around the districts)
+    for z in range(6, 10):
+        for layer in ALL:
+            add(layer, bbox_tiles(BOUNDS, z))
+    groups.append(("layer bounds z6-9", len(jobs)))
     # 3 largest sites: true colour z13–16, the loss map z13–15, terrain z11–15
     for c in centres:
         add_view(c.x, c.y, range(13, 17), TRUECOLOR)
