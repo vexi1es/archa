@@ -4,7 +4,8 @@
 //   128.40 ha of forest lost between 2018 and 2025
 //   214 patches · 1.04% of the 2018 forest · within the analysed territory (93%)
 // Loss figures come from useSelection(): the same patches as the map, the Loss sites list and the export.
-import { Download, Info, RotateCcw } from 'lucide-react';
+import { Download, Info, Play, RotateCcw } from 'lucide-react';
+import { useTour } from '@/tour/tourStore';
 import { useMeta, useStats } from '@/api/client';
 import { CountUp } from '@/components/CountUp';
 import { Button } from '@/components/ui/button';
@@ -47,8 +48,8 @@ export function MapHeader() {
   return (
     <header className="flex min-w-0 shrink-0 flex-col">
       <div className="flex h-9 min-w-0 items-center gap-2">
-        <p className="caps line min-w-0 flex-1 text-forest" title={where}>
-          Map <span className="px-1 text-ink-3/70">/</span> {where}
+        <p className="line min-w-0 flex-1 text-[14px] font-semibold text-ink-2" title={where}>
+          {where}
         </p>
         {changed && !empty ? (
           <Button
@@ -61,6 +62,15 @@ export function MapHeader() {
           </Button>
         ) : null}
         <AreaMenu />
+        <Button
+          variant="outline"
+          onClick={() => useTour.getState().start()}
+          className="h-9 rounded-full border-ink/15 bg-paper px-3.5 text-[13.5px] font-semibold text-ink hover:bg-sage"
+          title="Play the guided tour (Space pauses, arrows step, Esc exits)"
+        >
+          <Play aria-hidden className="fill-current" />
+          Tour
+        </Button>
         <Button
           onClick={() => setExportOpen(true)}
           className="h-9 rounded-full bg-signal px-4 text-[13.5px] font-bold text-ink shadow-[inset_0_0_0_1px_rgb(11_13_12/0.12)] hover:bg-[#bde65c]"
@@ -82,7 +92,11 @@ export function MapHeader() {
             <span className="text-forest tabular-nums">
               <CountUp value={sel.summary.areaHa} format={formatHa} /> ha
             </span>{' '}
-            of tree-cover loss between {period.from - 1} and {period.to}
+            of probable tree-cover loss,{' '}
+            <span className="tabular-nums">
+              <CountUp value={sel.summary.count} format={formatInt} />
+            </span>{' '}
+            {plural(sel.summary.count, 'site', 'sites')} to check
           </>
         )}
       </h1>
@@ -97,14 +111,14 @@ export function MapHeader() {
         ) : (
           <>
             <span className="shrink-0">
-              <span className="num font-semibold text-ink">{formatInt(sel.summary.count)}</span>{' '}
-              {plural(sel.summary.count, 'patch', 'patches')} to check
+              Summers <span className="num font-semibold text-ink">{period.from - 1}</span> to{' '}
+              <span className="num font-semibold text-ink">{period.to}</span>
             </span>
             <span className="contents max-sm:hidden">
               <Dot />
             </span>
             <span className="line min-w-0 shrink max-sm:hidden">
-              held two summers; causes presumed, <span className="font-semibold text-ink">each site needs a field check</span>
+              bare for two summers, causes presumed, <span className="font-semibold text-ink">each site needs a field check</span>
             </span>
             <span className="hidden shrink-0 items-center gap-2 2xl:flex">
               <Dot />≈ <span className="num font-semibold text-ink">{formatInt(sel.summary.areaHa / FOOTBALL_FIELD_HA)}</span>{' '}
@@ -121,14 +135,14 @@ export function MapHeader() {
                   type="button"
                   className="flex shrink-0 items-center gap-1.5 rounded-md text-ink-3 outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
-                  within the analysed territory
-                  {share !== null ? <span className="num text-ink-2">({formatPercent(share, 0)})</span> : null}
+                  where the picture is clear
                   <Info className="size-3.5" aria-hidden />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom" className="max-w-[300px]">
-                {share !== null ? `The analysed territory is ${formatPercent(share, 0)} of ${where}. ` : ''}
-                Loss is counted only where both summers had enough clear views to compare.
+                Loss is counted only where both summers had at least three clear views to compare
+                {share !== null ? `: ${formatPercent(share, 1)} of ${where}` : ''}
+                {share !== null && !area ? ' (simple mean of the two districts)' : ''}.
               </TooltipContent>
             </Tooltip>
           </span>

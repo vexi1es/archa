@@ -7,14 +7,14 @@
 //   bottom right legend (loss patches on/off, colour by year or cause, the overlay's legend), cursor coordinates.
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Expand, LocateFixed, Minus, PenLine, Plus, Satellite, Shrink } from 'lucide-react';
+import { Columns2, Expand, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Meta } from '@/api/types';
 import { Segmented } from '@/components/Segmented';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { CAUSES, CAUSE_ORDER, yearPalette } from '@/lib/colors';
+import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, yearPalette } from '@/lib/colors';
 import { formatLat, formatLon } from '@/lib/format';
 import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -22,10 +22,13 @@ import { defaultBasemap, isBasemap, overlayOpacity, shortLayerLabel } from '@/ma
 import { useMapInstance } from '@/map/mapRef';
 import { fitArea } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
+import { useView } from '@/map/viewStore';
+import { POINT_COLORS } from '@/map/ValidationPoints';
 import { LayerLegend, YearRamp } from './Legend';
 
 const YEAR = /\b((?:19|20)\d{2})\b/;
 const NONE = '__satellite';
+const HIRES = '__hires';
 
 interface TabGroup {
   key: string;
@@ -131,10 +134,15 @@ function PictureYear({ meta }: { meta: Meta }) {
   const setOverlayOnly = useUi((s) => s.setOverlayOnly);
   const active = useActiveOverlay(meta);
   const groups = useMemo(() => groupOverlays(meta), [meta]);
+  const hires = useView((s) => s.hires);
+  const setHires = useView((s) => s.setHires);
   if (!basemaps.length) return null;
-  const value = pref ?? defaultBasemap(meta) ?? basemaps[0].id;
+  const value = hires ? HIRES : (pref ?? defaultBasemap(meta) ?? basemaps[0].id);
 
   const change = (id: string) => {
+    // the optional high-res picture (only when the server is configured with one) sits over the Sentinel-2 one
+    if (id === HIRES) return setHires(true);
+    setHires(false);
     setBasemap(id);
     // the Forest tab follows the picture's year
     const l = meta.layers.find((x) => x.id === id);
@@ -158,7 +166,10 @@ function PictureYear({ meta }: { meta: Meta }) {
             <Satellite className="size-4" />
           </span>
         }
-        options={basemaps.map((l) => ({ value: l.id, label: yearOf(l) ?? l.title, ariaLabel: l.title, title: l.title }))}
+        options={[
+          ...basemaps.map((l) => ({ value: l.id, label: yearOf(l) ?? l.title, ariaLabel: l.title, title: l.title })),
+          ...(meta.hires ? [{ value: HIRES, label: 'High-res', title: `High-resolution picture: ${meta.hires.attribution}` }] : []),
+        ]}
       />
     </div>
   );
@@ -225,6 +236,54 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
         </TooltipTrigger>
         <TooltipContent side="left">{drawing ? 'Cancel drawing (Esc)' : 'Draw an area'}</TooltipContent>
       </Tooltip>
+      <ViewToggles meta={meta} />
+    </div>
+  );
+}
+
+/** 3D relief, before/after swipe, validation points: each a pill that lights up lime when on. */
+function ViewToggles({ meta }: { meta: Meta }) {
+  const terrain = useView((s) => s.terrain3d);
+  const set3d = useView((s) => s.set3d);
+  const compare = useView((s) => s.compare);
+  const setCompare = useView((s) => s.setCompare);
+  const points = useView((s) => s.points);
+  const setPoints = useView((s) => s.setPoints);
+  const items = [
+    meta.terrain
+      ? { key: '3d', on: terrain, label: terrain ? 'Back to flat map' : '3D relief', icon: <Mountain />, text: '3D', toggle: () => set3d(!terrain) }
+      : null,
+    {
+      key: 'cmp',
+      on: compare !== null,
+      label: compare !== null ? 'Close the 2018 / 2025 comparison' : 'Compare 2018 and 2025 (swipe)',
+      icon: <Columns2 />,
+      text: null,
+      toggle: () => setCompare(compare !== null ? null : 0.5),
+    },
+    { key: 'pts', on: points, label: points ? 'Hide validation points' : 'Show validation points', icon: <Target />, text: null, toggle: () => setPoints(!points) },
+  ].filter((x): x is NonNullable<typeof x> => !!x);
+  return (
+    <div className={cn('flex flex-col overflow-hidden rounded-2xl', GLASS)}>
+      {items.map((it) => (
+        <Tooltip key={it.key}>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={it.toggle}
+              aria-pressed={it.on}
+              aria-label={it.label}
+              className={cn(
+                'grid size-9 place-items-center transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset [&_svg]:size-[17px]',
+                it.on ? 'bg-signal text-ink' : 'text-ink-2 hover:bg-sage hover:text-ink',
+              )}
+            >
+              {it.text ? <span className="text-[12px] font-extrabold tracking-tight">{it.text}</span> : it.icon}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left">{it.label}</TooltipContent>
+        </Tooltip>
+      ))}
     </div>
   );
 }
@@ -301,10 +360,10 @@ function MapLegend({ meta }: { meta: Meta }) {
                 <YearRamp items={years.map((y) => ({ color: colors[y], label: String(y) }))} />
               ) : (
                 <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                  {CAUSE_ORDER.map((c) => (
+                  {CAUSE_GROUP_ORDER.map((c) => (
                     <li key={c} className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-ink-2">
-                      <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSES[c].color }} aria-hidden />
-                      {CAUSES[c].label}
+                      <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSE_GROUPS[c].color }} aria-hidden />
+                      {CAUSE_GROUPS[c].label}
                     </li>
                   ))}
                 </ul>
@@ -313,6 +372,7 @@ function MapLegend({ meta }: { meta: Meta }) {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      <PointsLegend />
       <AnimatePresence initial={false} mode="popLayout">
         {overlay ? (
           <motion.div
@@ -414,6 +474,36 @@ function Coordinates() {
         {pos.cursor ? '' : 'Centre '}
         {formatLat(pos.lat)}, {formatLon(pos.lng)}
       </p>
+    </div>
+  );
+}
+
+function PointsLegend() {
+  const on = useView((s) => s.points);
+  if (!on) return null;
+  const dot = (c: string, kind: 'person' | 'ai' | 'none') => (
+    <span
+      className="size-2.5 shrink-0 rounded-full"
+      style={
+        kind === 'person'
+          ? { backgroundColor: c, boxShadow: '0 0 0 1.5px #f2f3ee' }
+          : kind === 'ai'
+            ? { backgroundColor: '#fafaf6', boxShadow: `inset 0 0 0 2px ${c}` }
+            : { boxShadow: 'inset 0 0 0 1.5px #0b0d0c' }
+      }
+      aria-hidden
+    />
+  );
+  return (
+    <div className="mt-3 border-t pt-2.5">
+      <p className="line mb-1.5 text-[12.5px] font-semibold text-ink">Validation points: loss on the ground?</p>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2">
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'person')}yes</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.no, 'person')}no</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.unclear, 'person')}unclear</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'ai')}AI-read</li>
+        <li className="flex items-center gap-1.5">{dot('#0b0d0c', 'none')}not labelled</li>
+      </ul>
     </div>
   );
 }

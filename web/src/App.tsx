@@ -8,6 +8,7 @@ import { useRoute } from '@/lib/route';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
 import MapPage from '@/views/MapPage';
+import { TourPlayer } from '@/tour/TourPlayer';
 import ValidationPage from '@/views/ValidationPage';
 import AboutPage from '@/views/AboutPage';
 
@@ -49,6 +50,7 @@ export default function App() {
           ) : null}
         </AnimatePresence>
       </main>
+      <TourPlayer />
     </div>
   );
 }

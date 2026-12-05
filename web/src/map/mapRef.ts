@@ -2,11 +2,14 @@
 // (drawing, export "current view", card "Zoom"). null while the map is not mounted.
 import type { Map as MlMap } from 'maplibre-gl';
 import { create } from 'zustand';
+import type { AreaGeometry } from '@/lib/geo';
 
 interface MapStore {
   map: MlMap | null;
   /** true after the style and our sources/layers are added */
   ready: boolean;
+  /** outline of a site by id (set by MapView once the patches are loaded), for code that frames a site */
+  patchGeometry: ((id: string) => AreaGeometry | undefined) | null;
   setMap(map: MlMap | null): void;
   setReady(ready: boolean): void;
 }
@@ -14,6 +17,7 @@ interface MapStore {
 export const useMapStore = create<MapStore>()((set) => ({
   map: null,
   ready: false,
+  patchGeometry: null,
   setMap: (map) => set({ map, ready: false }),
   setReady: (ready) => set({ ready }),
 }));

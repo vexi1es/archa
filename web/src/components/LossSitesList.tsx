@@ -205,7 +205,7 @@ const SiteRow = memo(function SiteRow({
   const p = f.properties;
   const cause = CAUSES[p.presumed_cause];
   const construction = p.cause_detail === 'construction';
-  const causeLabel = construction ? CONSTRUCTION.label : (cause?.label ?? p.presumed_cause);
+  const causeLabel = p.cause_label ?? (construction ? CONSTRUCTION.label : (cause?.label ?? p.presumed_cause));
   const place = p.protected_area ?? p.district ?? '';
 
   return (

@@ -1,0 +1,270 @@
+// Tour mode: plays the steps of /tour.json over the live app. Each step is a deep link (page, area, years, layer,
+// site, camera incl. pitch, bearing and 3D) with a caption shown as a lower third. The clock is the tour's own:
+// step k starts exactly at the sum of the earlier steps' ms and a camera flight always takes fly_ms, so a screen
+// recording of the same tour is repeatable. Space pauses, ← → step, Esc exits. Start: the Tour button or ?tour=1.
+import { useEffect, useMemo, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
+import { useMeta, usePatches, useStats } from '@/api/client';
+import type { PatchFeature } from '@/api/types';
+import { causeLabel } from '@/lib/colors';
+import { formatArea, formatInt } from '@/lib/format';
+import { EASE_OUT } from '@/lib/motion';
+import { goToLink, parseLink } from '@/lib/permalink';
+import { useSelection } from '@/lib/useSelection';
+import { cn } from '@/lib/utils';
+import { useMapStore } from '@/map/mapRef';
+import { useView } from '@/map/viewStore';
+import { useUi } from '@/store/ui';
+import { useTour, type TourStep } from './tourStore';
+
+const ha = (x: number | null | undefined) => (typeof x === 'number' && x >= 1000 ? `${formatInt(x)} ha` : formatArea(x));
+const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+
+/** Compare handle over a step: 50 % → 18 % → 82 % → 50 %, eased, after the flight. */
+function sweep(t: number): number {
+  const keys = [0.5, 0.18, 0.82, 0.5];
+  const seg = Math.min(keys.length - 2, Math.floor(t * (keys.length - 1)));
+  const local = t * (keys.length - 1) - seg;
+  return keys[seg] + (keys[seg + 1] - keys[seg]) * easeInOut(Math.min(1, Math.max(0, local)));
+}
+
+function useCaption(step: TourStep | null): string {
+  const sel = useSelection();
+  const stats = useStats().data;
+  const patches = usePatches().data;
+  const selectedId = useUi((s) => s.selectedId);
+  return useMemo(() => {
+    if (!step) return '';
+    const s = stats?.summary;
+    const patch: PatchFeature | undefined = patches?.features.find((f) => f.properties.id === selectedId);
+    const groups: Record<string, { ha: number; sites: number }> = {};
+    for (const f of sel.features) {
+      const g = f.properties.cause_group ?? f.properties.presumed_cause;
+      groups[g] ??= { ha: 0, sites: 0 };
+      groups[g].ha += f.properties.area;
+      groups[g].sites += 1;
+    }
+    const values: Record<string, string> = {
+      sites: formatInt(sel.summary.count),
+      ha: ha(sel.summary.areaHa),
+      all_sites: formatInt(s?.patches ?? patches?.features.length),
+      all_ha: ha(s?.loss_ha),
+      baseline_ha: ha(s?.loss_baseline_ha),
+      v2_ha: ha(s?.loss_v2_candidates_ha),
+      'patch.id': patch?.properties.id ?? '',
+      'patch.area': patch ? formatArea(patch.properties.area) : '',
+      'patch.year': patch ? String(patch.properties.year) : '',
+      'patch.cause_label': patch ? causeLabel(patch.properties).replace(/^\w/, (c) => c.toLowerCase()) : '',
+      'patch.district': patch?.properties.district ?? '',
+    };
+    for (const [g, v] of Object.entries(groups)) {
+      values[`group.${g}.ha`] = ha(v.ha);
+      values[`group.${g}.sites`] = formatInt(v.sites);
+    }
+    return step.caption.replace(/\{([\w.]+)\}/g, (m, k: string) => values[k] ?? (k.startsWith('group.') ? ha(0) : m));
+  }, [step, sel.features, sel.summary, stats, patches, selectedId]);
+}
+
+export function TourPlayer() {
+  const meta = useMeta().data;
+  const ready = useMapStore((s) => s.ready);
+  const { active, tour, index, paused, run, error } = useTour();
+  const step = active && tour ? (tour.steps[index] ?? null) : null;
+  const caption = useCaption(step);
+  const bar = useRef<HTMLDivElement>(null);
+  const clock = useRef({ start: 0, pausedAt: 0, pausedTotal: 0 });
+
+  // ?tour=1 (or ?tour=<name>) starts the tour once the map is ready; &step=N starts at step N (1-based)
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current || !meta || !ready) return;
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get('tour');
+    if (!t || t === '0') return;
+    auto.current = true;
+    void useTour.getState().start(t === '1' ? 'tour' : t, Math.max(0, Number(q.get('step') ?? 1) - 1));
+  }, [meta, ready]);
+
+  useEffect(() => {
+    if (error) console.warn(`Tour: ${error}`);
+  }, [error]);
+
+  // a step starts: go to its link with the step's own flight time
+  useEffect(() => {
+    if (!step || !meta) return;
+    const view = useView.getState();
+    view.setTouring(true);
+    view.setPlaying(false);
+    goToLink(step.url, meta, step.fly_ms ?? 2200);
+    const link = parseLink(step.url.startsWith('#') ? step.url : `#${step.url}`, meta);
+    if (step.action === 'play_years') {
+      const from = link.years?.from ?? Math.min(...meta.years.loss);
+      useUi.getState().setPeriod({ from, to: from });
+    }
+    if (step.action === 'compare_sweep' && useView.getState().compare === null) view.setCompare(0.5);
+    clock.current = { start: performance.now(), pausedAt: 0, pausedTotal: 0 };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a step restarts only on `run`
+  }, [run, active, meta]);
+
+  useEffect(() => {
+    if (!active) {
+      useView.getState().setTouring(false);
+      return;
+    }
+  }, [active]);
+
+  // pause bookkeeping
+  useEffect(() => {
+    const c = clock.current;
+    if (paused) c.pausedAt = performance.now();
+    else if (c.pausedAt) {
+      c.pausedTotal += performance.now() - c.pausedAt;
+      c.pausedAt = 0;
+    }
+  }, [paused]);
+
+  // the clock: progress bar, actions, and the hand-over to the next step
+  useEffect(() => {
+    if (!step || !meta) return;
+    let raf = 0;
+    const years = meta.years.loss;
+    const link = parseLink(step.url.startsWith('#') ? step.url : `#${step.url}`, meta);
+    const fly = step.fly_ms ?? 2200;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const c = clock.current;
+      if (c.pausedAt) return;
+      const t = performance.now() - c.start - c.pausedTotal;
+      if (bar.current) bar.current.style.transform = `scaleX(${Math.min(1, t / step.ms)})`;
+      const act = Math.max(0, t - fly);
+      const span = Math.max(1, step.ms - fly - 1500); // the full picture holds 1.5 s at the end
+      if (step.action === 'play_years') {
+        const from = link.years?.from ?? Math.min(...years);
+        const to = link.years?.to ?? Math.max(...years);
+        const n = to - from + 1;
+        const k = Math.min(n - 1, Math.floor((act / span) * n));
+        const p = useUi.getState().period;
+        if (p.from !== from || p.to !== from + k) useUi.getState().setPeriod({ from, to: from + k });
+      }
+      if (step.action === 'compare_sweep' && t > fly) useView.getState().setCompare(sweep(Math.min(1, act / span)));
+      if (t >= step.ms) {
+        cancelAnimationFrame(raf);
+        useTour.getState().next();
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [step, meta, run]);
+
+  // keyboard
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = useTour.getState();
+      if (e.key === ' ' || e.code === 'Space') t.togglePause();
+      else if (e.key === 'ArrowRight') t.next();
+      else if (e.key === 'ArrowLeft') t.prev();
+      else if (e.key === 'Escape') t.stop();
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, [active]);
+
+  const n = tour?.steps.length ?? 0;
+  return (
+    <AnimatePresence>
+      {step ? (
+        <motion.div
+          key="tour"
+          role="region"
+          aria-label="Tour"
+          aria-live="polite"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 24 }}
+          transition={{ duration: 0.4, ease: EASE_OUT }}
+          className="fixed bottom-5 left-1/2 z-[60] w-[min(880px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[22px] bg-deep-forest text-ivory shadow-[0_24px_60px_-20px_rgb(11_13_12/0.7)] ring-1 ring-ivory/10 max-sm:bottom-3"
+          style={{ backgroundColor: '#1d4738' }}
+        >
+          <div className="flex min-w-0 items-center gap-4 px-5 py-4 max-sm:gap-3 max-sm:px-4 max-sm:py-3">
+            <span className="num grid size-10 shrink-0 place-items-center rounded-full bg-signal text-[15px] font-extrabold text-ink max-sm:size-8 max-sm:text-[13px]">
+              {index + 1}
+            </span>
+            <div className="relative min-h-[52px] min-w-0 flex-1 max-sm:min-h-[44px]">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.p
+                  key={step.id}
+                  initial={{ opacity: 0, y: 14 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.45, ease: EASE_OUT }}
+                  className="line-clamp-2 text-[19px] leading-[26px] font-bold tracking-[-0.01em] text-balance max-sm:text-[14.5px] max-sm:leading-[21px] 2xl:text-[22px] 2xl:leading-[30px]"
+                >
+                  {caption}
+                </motion.p>
+              </AnimatePresence>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <TourButton label="Previous step (←)" onClick={() => useTour.getState().prev()} disabled={index === 0}>
+                <ChevronLeft />
+              </TourButton>
+              <TourButton label={paused ? 'Play (Space)' : 'Pause (Space)'} onClick={() => useTour.getState().togglePause()} strong>
+                {paused ? <Play className="fill-current" /> : <Pause className="fill-current" />}
+              </TourButton>
+              <TourButton label="Next step (→)" onClick={() => useTour.getState().next()} disabled={index >= n - 1}>
+                <ChevronRight />
+              </TourButton>
+              <TourButton label="Exit the tour (Esc)" onClick={() => useTour.getState().stop()}>
+                <X />
+              </TourButton>
+            </div>
+          </div>
+          <div className="flex h-1 gap-1 px-5 pb-3 max-sm:px-4" aria-hidden>
+            {tour?.steps.map((s, i) => (
+              <div key={s.id} className="h-1 flex-1 overflow-hidden rounded-full bg-ivory/15">
+                {i < index ? <div className="h-full w-full bg-signal" /> : null}
+                {i === index ? (
+                  <div ref={bar} className={cn('h-full w-full origin-left bg-signal', paused && 'opacity-60')} style={{ transform: 'scaleX(0)' }} />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+function TourButton({
+  label,
+  onClick,
+  disabled,
+  strong,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  strong?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        'grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-signal disabled:opacity-35 max-sm:size-8 [&_svg]:size-[18px]',
+        strong ? 'bg-ivory text-ink hover:bg-white' : 'text-ivory/85 hover:bg-ivory/10 hover:text-ivory',
+      )}
+    >
+      {children}
+    </button>
+  );
+}

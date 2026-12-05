@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "title": "Archa in 2:40",
+  "steps": [
+    {
+      "id": "claim",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025&color=year&3d=0",
+      "caption": "{baseline_ha} of raw NDVI alarms narrowed to {all_sites} sites, {all_ha} of probable tree-cover loss to check",
+      "ms": 13000,
+      "fly_ms": 2000
+    },
+    {
+      "id": "district-period",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&layer=none&pic=2025&color=year&3d=0",
+      "caption": "Bostanlyk, 2019 to 2025: each summer's new sites add up on the map and in the counters",
+      "ms": 11000,
+      "fly_ms": 2200,
+      "action": "play_years"
+    },
+    {
+      "id": "baseline-v3",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&layer=loss_2018_2025&pic=2025&cam=69.95,41.52,11.2,0,0&3d=0",
+      "caption": "An NDVI drop alone flags {baseline_ha}. Archa keeps only tree land that stayed bare two summers: {all_ha}",
+      "ms": 26000,
+      "fly_ms": 2500
+    },
+    {
+      "id": "draw-area",
+      "url": "#/map?area=poly:69.90,41.468;69.985,41.468;69.985,41.515;69.90,41.515&years=2019-2025&layer=loss_v3&pic=2025&3d=0",
+      "caption": "Any drawn area: {sites} sites, {ha}, recounted at once and ready to export",
+      "ms": 12000,
+      "fly_ms": 2200
+    },
+    {
+      "id": "site-3d",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=none&pic=2025&3d=1&cam=70.2691,41.8325,15.3,62,-28",
+      "caption": "{patch.id}: {patch.area}, {patch.cause_label}. The card says what to check on the ground",
+      "ms": 28000,
+      "fly_ms": 3500
+    },
+    {
+      "id": "before-after",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0001&layer=none&pic=2025&3d=0&compare=0.5",
+      "caption": "{patch.id}, summer 2018 against summer 2025: {patch.area}, {patch.cause_label}",
+      "ms": 16000,
+      "fly_ms": 3000,
+      "action": "compare_sweep"
+    },
+    {
+      "id": "causes",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025&color=cause&3d=0",
+      "caption": "By presumed cause: clearing for construction is {group.construction.ha} of the {all_ha}. Fires are mostly missed",
+      "ms": 14000,
+      "fly_ms": 2200
+    },
+    {
+      "id": "validation",
+      "url": "#/validation",
+      "caption": "Validation: people check points blind; AI-read labels are kept apart and never count as proof",
+      "ms": 40000,
+      "fly_ms": 0
+    }
+  ]
+}

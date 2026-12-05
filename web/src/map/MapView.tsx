@@ -18,13 +18,19 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMeta } from '@/api/client';
 import type { Meta, PatchFeature } from '@/api/types';
 import { ErrorState } from '@/components/States';
-import { BRAND, CAUSES, yearPalette } from '@/lib/colors';
+import { BRAND, CAUSES, CAUSE_GROUPS, causeLabel, yearPalette } from '@/lib/colors';
 import { formatArea } from '@/lib/format';
 import { geometryBBox, polygonCentroid, type AreaGeometry, type BBox } from '@/lib/geo';
 import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { resolveArea } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
+import { linkOwnsCamera, SITE_PITCH } from '@/lib/permalink';
+import { useView } from '@/map/viewStore';
+import { useTerrain } from '@/map/terrain';
+import { MissingTiles } from '@/map/MissingTiles';
+import { CompareSwipe } from '@/map/CompareSwipe';
+import { ValidationPoints } from '@/map/ValidationPoints';
 import { defaultBasemap, isBasemap, overlayOpacity, rasterSource } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING } from '@/map/view';
@@ -51,15 +57,20 @@ const HIT_LAYERS = ['patches-fill', 'points'];
 
 function colorExpr(colorBy: ColorBy, years: Record<number, string>): ExpressionSpecification {
   if (colorBy === 'cause') {
+    // by cause_group (construction apart from other clearing); the task class when a file has no group
     return [
       'match',
-      ['get', 'presumed_cause'],
+      ['coalesce', ['get', 'cause_group'], ['get', 'presumed_cause']],
+      'construction',
+      CAUSE_GROUPS.construction.color,
+      'other_human_clearing',
+      CAUSE_GROUPS.other_human_clearing.color,
       'logging',
       CAUSES.logging.color,
       'fire',
-      CAUSES.fire.color,
+      CAUSE_GROUPS.fire.color,
       'natural_degradation',
-      CAUSES.natural_degradation.color,
+      CAUSE_GROUPS.natural_degradation.color,
       BRAND.satellite,
     ];
   }
@@ -104,7 +115,8 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       layout: { visibility: 'none' },
       paint: {
         'raster-opacity': isBasemap(l) ? 1 : overlayOpacity(l.id),
-        'raster-resampling': isBasemap(l) ? 'linear' : 'nearest',
+        // pictures and the NDVI change are continuous: smooth; masks keep their 10 m pixels
+        'raster-resampling': isBasemap(l) || l.id.startsWith('dndvi') ? 'linear' : 'nearest',
         'raster-fade-duration': 200,
       },
     });
@@ -181,7 +193,20 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       minzoom: 10,
       paint: {
         'fill-color': color,
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, hovered(0.7, 0.45), 13, hovered(0.85, 0.62)],
+        // close in, the fill fades to an outline so the picture under the site stays visible
+        'fill-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          10,
+          hovered(0.7, 0.45),
+          13,
+          hovered(0.85, 0.62),
+          14,
+          hovered(0.5, 0.32),
+          15,
+          hovered(0.18, 0.06),
+        ],
       },
     });
     // the deck's patch: a light halo under a dashed ink outline, readable on dark forest and on bare slopes
@@ -301,6 +326,10 @@ export function MapView({ active }: { active: boolean }) {
   const byId = useMemo(() => new Map(selection.all.map((f) => [f.properties.id, f])), [selection.all]);
   const byIdRef = useRef(byId);
   byIdRef.current = byId;
+  useEffect(() => {
+    useMapStore.setState({ patchGeometry: (id: string) => byIdRef.current.get(id)?.geometry });
+    return () => useMapStore.setState({ patchGeometry: null });
+  }, []);
 
   // ---- create the map once
   useEffect(() => {
@@ -315,7 +344,7 @@ export function MapView({ active }: { active: boolean }) {
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
-      maxPitch: 0,
+      maxPitch: 72,
       renderWorldCopies: false,
       fadeDuration: 150,
     });
@@ -469,10 +498,18 @@ export function MapView({ active }: { active: boolean }) {
 
   // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
   useEffect(() => {
-    if (!map || !ready || !selectedId || selectSource === 'map') return;
+    if (!map || !ready || !selectedId || selectSource === 'map' || linkOwnsCamera()) return;
     const f = byIdRef.current.get(selectedId);
     if (!f) return;
     const [w, s, e, n] = geometryBBox(f.geometry);
+    if (useView.getState().terrain3d) {
+      // in 3D: a slow, smooth flight that ends pitched over the site
+      const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 110, maxZoom: 15.3 });
+      if (cam?.center) {
+        map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: SITE_PITCH, bearing: -20, duration: flyMs(2600), curve: 1.4, essential: true });
+        return;
+      }
+    }
     map.fitBounds([[w, s], [e, n]], { padding: 110, maxZoom: 15.5, duration: flyMs(), essential: true });
   }, [map, ready, selectedId, selectSource, focus?.n]);
 
@@ -495,7 +532,7 @@ export function MapView({ active }: { active: boolean }) {
     let b: BBox | null = null;
     if (r && (area?.type === 'district' || area?.type === 'protected_area')) b = r.bbox;
     if (!area) b = districtsBBox(meta.data);
-    if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: flyMs(), essential: true });
+    if (b && !linkOwnsCamera()) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: flyMs(), essential: true });
   }, [map, ready, meta.data, area]);
 
   // ---- Esc closes the card (not while drawing or in a dialog)
@@ -509,6 +546,8 @@ export function MapView({ active }: { active: boolean }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [active]);
 
+  useTerrain(map, ready, meta.data);
+
   const tipFeature: PatchFeature | undefined = tip ? byId.get(tip.id) : undefined;
   const noPatches = !selection.isLoading && !selection.error && ready && selection.features.length === 0;
 
@@ -517,6 +556,9 @@ export function MapView({ active }: { active: boolean }) {
       {/* h-full/w-full, not absolute inset-0: maplibre-gl.css (unlayered) sets `.maplibregl-map { position: relative }`
           on this element and wins over Tailwind's layered utilities. */}
       <div ref={containerRef} className="h-full w-full" />
+      <CompareSwipe />
+      <MissingTiles />
+      <ValidationPoints />
 
       <AnimatePresence>
         {noPatches && !drawing ? (
@@ -548,7 +590,7 @@ export function MapView({ active }: { active: boolean }) {
           <span className="rounded-lg border bg-paper/95 px-2.5 py-1 text-[12px] text-ink-2 shadow-lg backdrop-blur">
             <span className="num font-semibold text-ink">{formatArea(tipFeature.properties.area)}</span> ·{' '}
             <span className="num">{tipFeature.properties.year}</span> ·{' '}
-            {CAUSES[tipFeature.properties.presumed_cause]?.label ?? tipFeature.properties.presumed_cause}
+            {causeLabel(tipFeature.properties)}
           </span>
         </div>
       ) : null}

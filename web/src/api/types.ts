@@ -10,6 +10,8 @@ export type Cause = 'logging' | 'fire' | 'natural_degradation';
 export type Level = 'High' | 'Medium' | 'Low';
 export type Conf = 'high' | 'medium' | 'low';
 
+export type CauseGroup = 'construction' | 'other_human_clearing' | 'fire' | 'natural_degradation';
+
 export interface PatchProps {
   id: string; // "BOS-2023-0007"
   year: number; // 2019–2025: loss became visible between summer year-1 and summer year
@@ -45,6 +47,14 @@ export interface PatchProps {
   method_version: string;
   /** Possible false alarms, e.g. "possible_grass_drought". Flagged patches sort last. */
   flags?: string[];
+  /** construction | other_human_clearing | fire | natural_degradation (pipeline/archa/causes.py) */
+  cause_group?: CauseGroup;
+  /** "Clearing for construction (presumed)" and so on: the cause as the UI states it */
+  cause_label?: string;
+  /** AlphaEarth embedding change 2018→2025 and its pre-registered tier; Dynamic World tree-probability drop */
+  ai_change?: number | null;
+  ai_tier?: 'high' | 'low' | null;
+  dw_trees_drop?: number | null;
   // May arrive later (P2, §3.7); the UI must not break without them:
   lost_type?: number;
   lost_type_share?: number;
@@ -125,6 +135,12 @@ export interface Meta {
   method_version: string;
   build: { commit: string; built_at: string };
   attribution: string[];
+  /** elevation tiles for the 3D view (Terrarium encoding), proxied and cached by the server */
+  terrain?: { tiles: string; encoding: 'terrarium' | 'mapbox'; tileSize: number; maxzoom: number; attribution: string } | null;
+  /** optional high-resolution picture, only when the server is configured with one (never cached) */
+  hires?: { tiles: string; attribution: string; maxzoom: number } | null;
+  /** the server never calls Earth Engine: tiles that are not cached stay empty */
+  offline?: boolean;
 }
 
 // ---------------------------------------------------------------- 5.4 Stats
