@@ -6,9 +6,12 @@
     "value": 0.0102,
     "lo": 0.0061,
     "hi": 0.2711,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 10,
     "n": 38,
+    "unclear_labels": {
+     "ai": 14
+    },
     "worst": 0.0071,
     "best": 0.3646,
     "labels": {
@@ -16,17 +19,20 @@
     },
     "unchecked": [
      "Bostanlyk S1 rest",
-     "Bostanlyk TZ S1 v3",
      "Zaamin S1 rest"
-    ]
+    ],
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 10,
     "n": 10,
+    "labels": {
+     "ai": 38
+    },
     "floor": 0.0001,
     "misses": 0
    },
@@ -34,8 +40,11 @@
     "value": 0.0202,
     "lo": 0.0108,
     "hi": 0.0287,
-    "status": "n_too_small",
-    "n": 10
+    "status": "not_measured",
+    "n": 10,
+    "labels": {
+     "ai": 38
+    }
    },
    "counts": {
     "correct": 10,
@@ -57,25 +66,29 @@
     "value": 0.0102,
     "lo": 0.0061,
     "hi": 0.2711,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 10,
     "n": 38,
+    "unclear_labels": {
+     "ai": 14
+    },
     "worst": 0.0071,
     "best": 0.3646,
     "labels": {
      "ai": 38
     },
-    "unchecked": [
-     "Bostanlyk TZ S1 v3"
-    ]
+    "status_n": "measured"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 10,
     "n": 10,
+    "labels": {
+     "ai": 38
+    },
     "floor": 0.0001,
     "misses": 0
    },
@@ -83,8 +96,11 @@
     "value": 0.0202,
     "lo": 0.0108,
     "hi": 0.0287,
-    "status": "n_too_small",
-    "n": 10
+    "status": "not_measured",
+    "n": 10,
+    "labels": {
+     "ai": 38
+    }
    },
    "counts": {
     "correct": 10,
@@ -106,9 +122,12 @@
     "value": 0.4851,
     "lo": 0.2914,
     "hi": 0.6748,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 10,
     "n": 23,
+    "unclear_labels": {
+     "ai": 8
+    },
     "worst": 0.3364,
     "best": 0.6172,
     "labels": {
@@ -116,15 +135,36 @@
     },
     "unchecked": [
      "Bostanlyk TZ S1 v3"
-    ]
+    ],
+    "outside_box": {
+     "value": 0.4851,
+     "lo": 0.2914,
+     "hi": 0.6748,
+     "k": 10,
+     "n": 23,
+     "worst": 0.3364,
+     "best": 0.6172,
+     "status": "ai_read",
+     "labels": {
+      "ai": 23
+     },
+     "unclear_labels": {
+      "ai": 8
+     },
+     "status_n": "measured"
+    },
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 10,
     "n": 10,
+    "labels": {
+     "ai": 38
+    },
     "floor": 0.0001,
     "misses": 0
    },
@@ -132,8 +172,11 @@
     "value": 0.6532,
     "lo": 0.4104,
     "hi": 0.8177,
-    "status": "n_too_small",
-    "n": 10
+    "status": "not_measured",
+    "n": 10,
+    "labels": {
+     "ai": 38
+    }
    },
    "counts": {
     "correct": 10,
@@ -155,7 +198,7 @@
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 1,
     "n": 1,
     "worst": 1.0,
@@ -165,17 +208,20 @@
     },
     "unchecked": [
      "Bostanlyk S2",
-     "Bostanlyk TZ S1 v3",
      "Zaamin S2"
-    ]
+    ],
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 0.1064,
     "lo": 0.0,
     "hi": 0.351,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 1,
     "n": 10,
+    "labels": {
+     "ai": 38
+    },
     "floor": 0.0,
     "misses": 9
    },
@@ -183,8 +229,11 @@
     "value": 0.1924,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
-    "n": 1
+    "status": "not_measured",
+    "n": 1,
+    "labels": {
+     "ai": 38
+    }
    },
    "counts": {
     "correct": 1,
@@ -209,9 +258,12 @@
     "value": 0.0102,
     "lo": 0.006,
     "hi": 0.2824,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 9,
     "n": 27,
+    "unclear_labels": {
+     "ai": 14
+    },
     "worst": 0.0069,
     "best": 0.3809,
     "labels": {
@@ -219,15 +271,19 @@
     },
     "unchecked": [
      "Bostanlyk S1 rest"
-    ]
+    ],
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 9,
     "n": 9,
+    "labels": {
+     "ai": 27
+    },
     "floor": 0.0001,
     "misses": 0
    },
@@ -235,8 +291,11 @@
     "value": 0.0202,
     "lo": 0.0113,
     "hi": 0.0291,
-    "status": "n_too_small",
-    "n": 9
+    "status": "not_measured",
+    "n": 9,
+    "labels": {
+     "ai": 27
+    }
    },
    "counts": {
     "correct": 9,
@@ -259,7 +318,7 @@
     "value": 0.0098,
     "lo": 0.0018,
     "hi": 0.4194,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 1,
     "n": 11,
     "worst": 0.0098,
@@ -269,15 +328,19 @@
     },
     "unchecked": [
      "Zaamin S1 rest"
-    ]
+    ],
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 1,
     "n": 1,
+    "labels": {
+     "ai": 11
+    },
     "floor": 0.0,
     "misses": 0
    },
@@ -285,8 +348,11 @@
     "value": 0.0194,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
-    "n": 1
+    "status": "not_measured",
+    "n": 1,
+    "labels": {
+     "ai": 11
+    }
    },
    "counts": {
     "correct": 1,
@@ -309,22 +375,29 @@
     "value": 0.0102,
     "lo": 0.006,
     "hi": 0.2824,
-    "status": "measured",
+    "status": "ai_read",
     "k": 9,
     "n": 27,
+    "unclear_labels": {
+     "ai": 14
+    },
     "worst": 0.0069,
     "best": 0.3809,
     "labels": {
      "ai": 27
-    }
+    },
+    "status_n": "measured"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 9,
     "n": 9,
+    "labels": {
+     "ai": 27
+    },
     "floor": 0.0001,
     "misses": 0
    },
@@ -332,8 +405,11 @@
     "value": 0.0202,
     "lo": 0.0113,
     "hi": 0.0291,
-    "status": "n_too_small",
-    "n": 9
+    "status": "not_measured",
+    "n": 9,
+    "labels": {
+     "ai": 27
+    }
    },
    "counts": {
     "correct": 9,
@@ -356,22 +432,26 @@
     "value": 0.0098,
     "lo": 0.0018,
     "hi": 0.4194,
-    "status": "measured",
+    "status": "ai_read",
     "k": 1,
     "n": 11,
     "worst": 0.0098,
     "best": 0.0098,
     "labels": {
      "ai": 11
-    }
+    },
+    "status_n": "measured"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 1,
     "n": 1,
+    "labels": {
+     "ai": 11
+    },
     "floor": 0.0,
     "misses": 0
    },
@@ -379,8 +459,11 @@
     "value": 0.0194,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
-    "n": 1
+    "status": "not_measured",
+    "n": 1,
+    "labels": {
+     "ai": 11
+    }
    },
    "counts": {
     "correct": 1,
@@ -403,22 +486,29 @@
     "value": 0.5294,
     "lo": 0.3096,
     "hi": 0.7384,
-    "status": "measured",
+    "status": "ai_read",
     "k": 9,
     "n": 17,
+    "unclear_labels": {
+     "ai": 8
+    },
     "worst": 0.36,
     "best": 0.68,
     "labels": {
      "ai": 17
-    }
+    },
+    "status_n": "measured"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 9,
     "n": 9,
+    "labels": {
+     "ai": 27
+    },
     "floor": 0.0001,
     "misses": 0
    },
@@ -426,8 +516,11 @@
     "value": 0.6923,
     "lo": 0.4545,
     "hi": 0.8667,
-    "status": "n_too_small",
-    "n": 9
+    "status": "not_measured",
+    "n": 9,
+    "labels": {
+     "ai": 27
+    }
    },
    "counts": {
     "correct": 9,
@@ -450,22 +543,26 @@
     "value": 0.1667,
     "lo": 0.0301,
     "hi": 0.5635,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 1,
     "n": 6,
     "worst": 0.1667,
     "best": 0.1667,
     "labels": {
      "ai": 6
-    }
+    },
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 1,
     "n": 1,
+    "labels": {
+     "ai": 11
+    },
     "floor": 0.0,
     "misses": 0
    },
@@ -473,8 +570,11 @@
     "value": 0.2857,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
-    "n": 1
+    "status": "not_measured",
+    "n": 1,
+    "labels": {
+     "ai": 11
+    }
    },
    "counts": {
     "correct": 1,
@@ -497,7 +597,7 @@
     "value": 1.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "ai_read",
     "k": 1,
     "n": 1,
     "worst": 1.0,
@@ -507,15 +607,19 @@
     },
     "unchecked": [
      "Bostanlyk S2"
-    ]
+    ],
+    "status_n": "n_too_small"
    },
    "recall": {
     "value": 0.1111,
     "lo": 0.0,
     "hi": 0.375,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 1,
     "n": 9,
+    "labels": {
+     "ai": 27
+    },
     "floor": 0.0,
     "misses": 8
    },
@@ -523,8 +627,11 @@
     "value": 0.2,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
-    "n": 1
+    "status": "not_measured",
+    "n": 1,
+    "labels": {
+     "ai": 27
+    }
    },
    "counts": {
     "correct": 1,
@@ -558,9 +665,12 @@
     "value": 0.0,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
+    "status": "not_measured",
     "k": 0,
     "n": 1,
+    "labels": {
+     "ai": 11
+    },
     "floor": 0.0,
     "misses": 1
    },
@@ -568,8 +678,11 @@
     "value": null,
     "lo": null,
     "hi": null,
-    "status": "n_too_small",
-    "n": 0
+    "status": "not_measured",
+    "n": 0,
+    "labels": {
+     "ai": 11
+    }
    },
    "counts": {
     "correct": 0,
@@ -973,9 +1086,13 @@
   "value": 0.6667,
   "lo": 0.3542,
   "hi": 0.8794,
-  "status": "indicative",
+  "status": "ai_read",
   "k": 6,
-  "n": 9
+  "n": 9,
+  "labels": {
+   "ai": 9
+  },
+  "status_n": "indicative"
  },
  "label_source": {
   "person": 0,
@@ -1017,12 +1134,14 @@
   "No person label yet for 83 points assigned to asad (P-052…P-218)",
   "No person label yet for 84 points assigned to azamat (P-103…P-251)",
   "No person label yet for 84 points assigned to imran (P-001…P-186)",
-  "Strata with no decided point (their area is left out of the totals; a map with sample points there is only partly checked and its precision is marked n_too_small): Bostanlyk S1 rest, Bostanlyk S2, Bostanlyk S3, Bostanlyk S4, Bostanlyk S5, Bostanlyk TZ S1 v3, Zaamin S1 rest, Zaamin S2, Zaamin S3, Zaamin S4, Zaamin S5",
+  "No person label yet for 30 points assigned to unassigned (P-312…P-341)",
+  "Strata with no decided point (their area is left out of the totals; a map with sample points there is only partly checked: its precision lists them under unchecked and is n_too_small, in status_n when the number is AI-read; Bostanlyk TZ counts for v3 only, amendment 18): Bostanlyk S1 rest, Bostanlyk S2, Bostanlyk S3, Bostanlyk S4, Bostanlyk S5, Bostanlyk TZ S1 v3, Zaamin S1 rest, Zaamin S2, Zaamin S3, Zaamin S4, Zaamin S5",
   "8 S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); they are not a random sample of any cell and are not scored: {'no': 7, 'unclear': 1}",
   "10 loss points have a reference window of four or more years (dates of the images); they cannot test the mapped year and are left out of the year agreement",
-  "Recall and F1 are area-weighted estimates over the validation frame. recall.floor is the 95 % lower limit that allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate. counts.sample holds the plain shares of the checked points.",
+  "Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). recall.floor is the 95 % lower limit that allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.",
+  "The cell Bostanlyk TZ (sample S8, the tuning box plus 500 m) was drawn inside v3 only: it enters v3's precision and counts and its own v3 row; the baseline, v2 and Hansen and every recall and F1 are estimated outside the box, and v3's precision there is loss[v3].precision.outside_box (amendment 18).",
   "Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.",
-  "38 of 38 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement."
+  "38 of 38 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured (status_n: its status without amendment 19, from the sample size and the strata without a decided label) and is not validation (amendment 19)."
  ],
  "command": "PYTHONPATH=pipeline python -m archa.cli score",
  "sizes": {

@@ -162,8 +162,16 @@ def cmd_score(args):
               f"if unclear = no {p.get('worst')}, if unclear = yes {p.get('best')}; {p['status']}; labels {p.get('labels')})")
         if p.get("unchecked"):
             print(f"{'':9s} no label yet in: {', '.join(p['unchecked'])}")
-        print(f"{'':9s} recall {r['value']} ({r['status']}; 95 % floor {r.get('floor')}; loss points outside the map {r.get('misses')})  "
-              f"sample {c.get('sample')}")
+        if p.get("outside_box"):
+            o = p["outside_box"]
+            print(f"{'':9s} precision outside the tuning box {o.get('value')} [{o.get('lo')}, {o.get('hi')}] "
+                  f"({o.get('k')} of {o.get('n')} points; {o.get('status')})")
+        if r["status"] == "not_measured":  # amendments 1 and 20: no number, only what is missing
+            print(f"{'':9s} recall and F1 not measured (loss points outside the map {r.get('misses')}, at least 10 needed, "
+                  f"and a 95 % floor of at least half the estimate)")
+        else:
+            print(f"{'':9s} recall {r['value']} ({r['status']}; 95 % floor {r.get('floor')}; loss points outside the map "
+                  f"{r.get('misses')})  sample {c.get('sample')}")
         print(f"{'':9s} points: correct {c['correct']}, false alarms {c['false_alarms']}, misses {c['misses']}, "
               f"correct negatives {c.get('correct_negatives')}, unclear inside the map {c.get('uncertain')}, unclear outside {c.get('uncertain_outside')}")
     print("agreement:", out["agreement"])

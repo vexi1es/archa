@@ -14,6 +14,9 @@ Numbers policy (the same as tools/headline.py):
   the loss sample (validation.json label_source.ai == 0);
 - the forest / non-forest accuracy is shown only when no AI label sits on a map-independent point;
 - a metric whose status is not "measured" carries its status and n;
+- a metric with AI-read labels behind it has the status ai_read or partly_ai_read in validation.json (amendment 19);
+- the task's 50-point requirement is called met only when precision, recall and F1 of v3 are measured from people's
+  labels (amendment 20);
 - AI-read labels appear only in the section "AI reviewer (experiment, not validation)".
 """
 import csv
@@ -42,7 +45,8 @@ GROUP_SHORT = {"types": "map-independent", "loss": "S1–S5", "s6": "S6", "s7": 
 VERSION_NAMES = {"baseline": "Baseline (plain NDVI differencing)", "v2": "v2 (woody-land rule, set aside)",
                  "v3": "v3, the product map", "hansen": "Hansen GFC loss 2019–2025 (tree cover 2000 ≥ 10 %)"}
 STATUS = {"measured": "measured", "n_too_small": "n too small", "indicative": "indicative",
-          "not_measured": "not measured", None: "not measured"}
+          "not_measured": "not measured", None: "not measured",
+          "ai_read": "AI-read (experiment, not validation)", "partly_ai_read": "partly AI-read (not validation)"}
 DW_THRESHOLD = 0.10  # fixed in tools/dw_trees_drop.py before its values were computed
 PENDING_HUMAN = "pending: no decided label by a person yet"
 WITHHELD = "withheld: counts AI-read labels (see the AI reviewer section)"
@@ -168,8 +172,10 @@ def design_section(inp):
         f"{lp['person_calibration']} calibration points labelled by a person; "
         f"{v.get('label_source', {}).get('person', 0)} person and {v.get('label_source', {}).get('ai', 0)} AI labels "
         "are counted in the loss scores.",
-        "10. **Pre-registration:** every rule (maps, strata, counting, amendments 1–17) was committed before the labels it "
-        "governs were read; the commit times are the record (`docs/runs.md`, `docs/scoring_plan.md`).",
+        "10. **Pre-registration:** every rule (maps, strata, counting, amendments 1–20) was committed before any person's "
+        "label on a sample point was read. The counting rules came after the AI labels and a person's 20 calibration labels "
+        "had been read, as the header of each amendment block in `docs/scoring_plan.md` says; the commit times are the "
+        "record (`git log`, `docs/scoring_plan.md`).",
         "",
         "Sample sizes by design file:",
         "",
@@ -201,9 +207,12 @@ def results_section(inp, out_headline):
     for r in v["loss"]:
         name = VERSION_NAMES.get(r["version"], r["version"])
         p = cells(r["precision"], precision_allowed(r["precision"]), precision_reason(r["precision"]))
-        # recall and F1 only as measured values (amendment 1: at least 10 loss points found outside the map)
+        # recall and F1 only as measured values (amendments 1 and 20); the reason follows the metric's own status first
         rec_ok = global_human and headline.recall_measured(r)
-        why = WITHHELD if not global_human else "not measured (amendment 1: at least 10 loss points found outside the map and a floor of at least half the estimate)"
+        rs = r["recall"].get("status")
+        why = (WITHHELD if rs in ("ai_read", "partly_ai_read") or (rs == "measured" and not global_human) else
+               "not measured (amendments 1 and 20: at least 10 loss points found outside the map and a floor of at least "
+               "half the estimate)")
         rec = cells(r["recall"], rec_ok, why)
         f1 = cells(r["f1"], rec_ok, why)
         rows.append([name, "Precision"] + p)
@@ -211,7 +220,17 @@ def results_section(inp, out_headline):
         rows.append(["", "F1"] + f1)
     L += table(["Map", "Metric", "Value", "k of n", "95 % interval", "Status"], rows)
     L += ["", "k of n: for precision, decided points inside the map that are real loss; for recall, reference-loss points "
-          "found by the map. Values are area-weighted (Stehman), so they can differ from k / n."]
+          "found by the map. Values are area-weighted (Stehman), so they can differ from k / n. In `results/validation.json` "
+          "a number with AI-read labels behind it has the status `ai_read` or `partly_ai_read` (amendment 19) and is withheld "
+          "here; recall and F1 that do not meet amendment 1 have the status `not_measured` (amendment 20). Frames "
+          "(amendment 18): the precision of v3 covers the whole map, three cells including the tuning box plus 500 m "
+          "(sample S8, drawn inside v3 only); the baseline, v2 and Hansen, and every recall and F1, are estimated outside "
+          "the box. Compare them with v3's precision outside the box (below) or with the district rows of section 2.4."]
+    v3r = next(r for r in v["loss"] if r["version"] == "v3")
+    ob = v3r["precision"].get("outside_box")
+    if ob and ob.get("value") is not None:
+        L += ["", "v3 outside the tuning box plus 500 m (the frame of the baseline, v2 and Hansen rows): "
+              + (" | ".join(cells(ob, True)) if precision_allowed(ob) else precision_reason(ob)) + "."]
     if not (global_human and headline.recall_measured(next(r for r in v["loss"] if r["version"] == "v3"))):
         L += ["", headline.RECALL_RULE.replace("the agreement with Hansen below", "the agreement with Hansen in section 3")
           .replace('(section "What it catches and what it misses")', "(README, \"What it catches and what it misses\")")]
@@ -219,10 +238,18 @@ def results_section(inp, out_headline):
     v3 = next(r for r in v["loss"] if r["version"] == "v3")
     if precision_allowed(v3["precision"]):
         pm = v3["precision"]
-        L += ["", f"Worst / best case for the unclear points inside v3: {num(pm.get('worst'))} / {num(pm.get('best'))}. "
-              f"Counts: {v3['counts'].get('correct', 0)} confirmed loss, {v3['counts'].get('false_alarms', 0)} false alarms, "
-              f"{v3['counts'].get('misses', 0)} missed loss, {v3['counts'].get('correct_negatives', 0)} correct no-loss, "
-              f"{v3['counts'].get('uncertain', 0)} unclear."]
+        # counts from people's rows only (results/validation_points.csv), so an AI label left on an unanswered point
+        # is never counted here; worst / best only when every unclear point inside the map is a person's
+        prow = headline.person_rows(inp)
+        cat_in = Counter(r["v3_category"] for r in prow if r.get("v3") == "1")
+        cat_out = Counter(r["v3_category"] for r in prow if r.get("v3") == "0")
+        ai_unclear = (pm.get("unclear_labels") or {}).get("ai", 0)
+        bounds = (f"Worst / best case for the unclear points inside v3: {num(pm.get('worst'))} / {num(pm.get('best'))}. "
+                  if not ai_unclear else
+                  f"Worst / best case withheld: {ai_unclear} unclear point(s) inside v3 still carry only the AI's label. ")
+        L += ["", bounds + f"Counts from people's labels: {cat_in['correct']} confirmed loss, {cat_in['false alarm']} false "
+              f"alarms, {cat_in['unclear']} unclear inside v3; {cat_out['miss']} missed loss, {cat_out['correct negative']} "
+              "correct no-loss outside v3."]
     if "v3_precision_human" in out_headline:
         L += ["", f"**Product map, checked by people:** {out_headline['v3_precision_human']['text']} "
               f"(source: {out_headline['v3_precision_human']['source']})."]
@@ -230,11 +257,11 @@ def results_section(inp, out_headline):
         if five:
             L += [""] + table([k for k, _ in five], [[x for _, x in five]])
     lp = inp["label_points"]
+    req = out_headline.get("requirement_50", {}).get("text") or headline.requirement_text(lp["person"], 0, False, False)
     L += ["", f"**≥ 50 manual points.** Points with a label by a person in `labels/`: {lp['person']} sample points "
-          f"and {lp['person_calibration']} calibration points. "
-          + ("The requirement is met." if lp["person"] >= 50 else
-             "Below 50 so far: the requirement is met only when the team's sheets and the blind batch are committed.")
-          + " <!-- UPDATE: regenerate with python tools/accuracy_report.py after the labels are committed -->"]
+          f"and {lp['person_calibration']} calibration points. {req} (The same line as in the README numbers block, "
+          "`results/headline.json` requirement_50; amendment 20.)"
+          " <!-- UPDATE: regenerate with python tools/accuracy_report.py after the labels are committed -->"]
 
     L += ["", "### 2.2 Forest / non-forest masks (map-independent sample)", ""]
     allowed = inp["ai_on_types"] == 0
@@ -258,7 +285,10 @@ def results_section(inp, out_headline):
     rows = []
     for key, what in (("year_agreement", "Mapped year window contains the labelled year"),
                       ("cause_agreement", "Presumed cause equals the labelled cause")):
-        rows.append([what] + cells(v.get(key), global_human, WITHHELD))
+        m = v.get(key) or {}
+        own = m.get("labels")  # amendment 19: the labels behind this number; older files: the whole loss sample
+        ok = (own.get("person", 0) > 0 and not own.get("ai")) if own is not None else global_human
+        rows.append([what] + cells(v.get(key), ok, WITHHELD))
     L += table(["Check", "Value", "k of n", "95 % interval", "Status"], rows)
     L += ["", "Year agreement uses only loss points whose reference window is at most three calendar years (amendment 6)."]
 
@@ -272,7 +302,9 @@ def results_section(inp, out_headline):
         rows.append([r["district"], VERSION_NAMES.get(r["version"], r["version"])] + p + [counts])
     L += table(["District / zone", "Map", "Precision", "k of n", "95 % interval", "Status", "loss / false alarm / unclear"], rows)
     tz = "" if any(r["district"] == "Bostanlyk TZ" for r in v.get("loss_by_district", [])) else         " It appears in this table once people have labelled S8."
-    L += ["", "\"Bostanlyk TZ\" is the tuning box plus 500 m (sample S8)." + tz + " Pixels of v3 per cell (`results/validation.json` sizes): "
+    L += ["", "\"Bostanlyk TZ\" is the tuning box plus 500 m (sample S8, drawn inside v3 only, so only v3 has a row there and "
+          "it has no recall or F1; the baseline, v2 and Hansen rows are estimated outside the box, amendment 18)." + tz
+          + " Pixels of v3 per cell (`results/validation.json` sizes): "
           + ", ".join(f"{k.replace(' S1 v3', '')} {n:,}" for k, n in v.get("sizes", {}).items() if k.endswith("S1 v3")) + "."]
     return L
 
@@ -355,8 +387,10 @@ def hansen_section(inp):
     ])
     L += ["", "Low overlap does not by itself show an error of either map: Hansen is a 30 m Landsat product with its own "
           "tree-cover definition. Which map is right at a point is decided "
-          "by the human labels in section 2: the row \"Hansen GFC loss\" scores Hansen on the same sample with the same "
-          "estimator, and stratum S2 of the loss sample (Hansen loss that we do not map) measures what v3 misses."]
+          "by the human labels in section 2: the row \"Hansen GFC loss\" scores Hansen with the same estimator on the sample "
+          "outside the tuning box plus 500 m, like the baseline, v2 and every recall and F1 (only v3's precision also "
+          "includes S8, drawn inside v3 only, amendment 18), and stratum S2 of the loss sample (Hansen loss that we do not "
+          "map) measures what v3 misses."]
     return L
 
 
@@ -431,9 +465,12 @@ def ai_section(inp):
     src = pm.get("labels") or {}
     agr = (v.get("agreement") or {})
     L = ["## 5. AI reviewer (experiment, not validation)", ""]
-    if src.get("ai"):
-        L += [f"An AI labeller read Esri Wayback image chips of points inside v3 and called {pm['k']} of {pm['n']} decided points "
-              f"real loss ({v3['counts'].get('uncertain', 0)} more were unclear). These labels are published as AI labels in "
+    own = headline.ai_reader_counts(inp)  # the AI's own labels only, never people's (amendment 19)
+    k_ai, n_ai, u_ai = own if own else (pm["k"], pm["n"], v3["counts"].get("uncertain", 0))
+    if src.get("ai") and n_ai:
+        where = " that people have not labelled yet" if src.get("person") else ""
+        L += [f"An AI labeller read Esri Wayback image chips of points inside v3{where} and called {k_ai} of {n_ai} decided "
+              f"points real loss ({u_ai} more were unclear). These labels are published as AI labels in "
               "`labels/labels_claude_blind*.csv`, are not counted as validation anywhere in this report, and are replaced by "
               "people's labels point by point."]
     else:

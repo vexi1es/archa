@@ -44,6 +44,43 @@
   "text": "4.9 ha",
   "source": "results/loss_patches.geojson (sum of area by district)"
  },
+ "inside_protected_sites": {
+  "value": 170,
+  "text": "170",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines), count"
+ },
+ "inside_protected_ha": {
+  "value": 81.26,
+  "text": "81.3 ha",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines), sum of area"
+ },
+ "inside_protected_pct": {
+  "value": 0.8718,
+  "text": "87 %",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines), area / total"
+ },
+ "inside_protected_by_area": {
+  "value": {
+   "Ugam-Chatkal National Park": {
+    "sites": 166,
+    "ha": 80.66
+   },
+   "Zaamin National Park": {
+    "sites": 2,
+    "ha": 0.37
+   },
+   "Chatkal Reserve": {
+    "sites": 1,
+    "ha": 0.12
+   },
+   "Zaamin State Reserve": {
+    "sites": 1,
+    "ha": 0.11
+   }
+  },
+  "text": "Ugam-Chatkal National Park 80.66 ha in 166 sites; Zaamin National Park 0.37 ha in 2 sites; Chatkal Reserve 0.12 ha in 1 site; Zaamin State Reserve 0.11 ha in 1 site",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines)"
+ },
  "cause_construction_patches": {
   "value": 139,
   "text": "139",
@@ -134,6 +171,11 @@
   "text": "Human blind validation of the map: scheduled for 6 Dec 07:00–08:30, 61 points inside the map plus 21 controls; the result replaces this line.",
   "source": "no person label inside the map in results/validation.json"
  },
+ "requirement_50": {
+  "value": "not_met",
+  "text": "Manual validation (the task asks for at least 50 points reporting precision, recall and F1): not met yet: 0 points so far. Points with a person's label in `labels/`: 0; decided inside the map: 0.",
+  "source": "labels/ (person points), results/validation.json loss[v3] (docs/scoring_plan.md amendment 20)"
+ },
  "human_v3_precision": {
   "value": null,
   "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
@@ -151,12 +193,12 @@
  },
  "human_v3_recall": {
   "value": null,
-  "text": "pending: 38 AI-read labels are counted in the loss sample",
+  "text": "not measured: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give",
   "source": "results/validation.json loss[v3].recall"
  },
  "human_v3_f1": {
   "value": null,
-  "text": "pending: 38 AI-read labels are counted in the loss sample",
+  "text": "not measured: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give",
   "source": "results/validation.json loss[v3].f1"
  },
  "forest_mask_person": {
@@ -291,7 +333,7 @@
    "n": 23
   },
   "text": "10 of 23 decided points",
-  "source": "results/validation.json loss[v3].precision (labels: ai)"
+  "source": "results/validation_points.csv (rows inside v3 whose counted label is the AI's)"
  },
  "ai_vs_person_loss_kappa": {
   "value": 0.0,

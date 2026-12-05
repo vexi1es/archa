@@ -113,8 +113,35 @@ def test_whole_cell_interval_is_wilson_for_one_cell():
 def test_recall_from_points_drawn_inside_the_map_is_not_measured():
     cells = {"S1 v3": rows(tp=9, fp=8), "S4": rows(tn=18)}
     _, rm, fm, _ = score.map_metrics(cells, {"S1 v3": 3510, "S4": 2891712}, "m", unclear={}, strict_recall=True)
-    assert rm["value"] == 1.0 and rm["status"] == "n_too_small" and fm["status"] == "n_too_small"
+    # amendments 1 and 20: fewer than 10 loss points found outside the map, so recall and F1 are not measured
+    assert rm["value"] == 1.0 and rm["status"] == "not_measured" and fm["status"] == "not_measured"
     assert rm["floor"] < 0.01  # 0 of 18 in a stratum 800 times larger than the map leaves recall open
+
+
+def test_tuning_box_cell_scores_only_v3():
+    """Amendment 18: S8 ("Bostanlyk TZ") is drawn inside v3 only; it never enters the baseline, v2 or Hansen."""
+    assert score.in_frame((score.TZ, "S1 v3"), "v3")
+    assert not any(score.in_frame((score.TZ, "S1 v3"), k) for k in ("base", "v2", "hansen_loss"))
+    assert all(score.in_frame(("Bostanlyk", "S1 v3"), k) for k in ("base", "v2", "v3", "hansen_loss"))
+
+
+def test_ai_read_numbers_are_never_measured():
+    """Amendment 19: labels by source on precision, recall and F1; any AI-read label changes the status."""
+    def src(rs, s):
+        return [{**r, "src": s} for r in rs]
+    cells = {"a": src(rows(tp=9, fp=8), "ai") + src(rows(tn=5), "person")}
+    pm, rm, fm, _ = score.map_metrics(cells, {"a": 1000}, "m")
+    # precision: points inside the map; recall and F1: every decided point of the frame
+    assert pm["labels"] == {"ai": 17} and rm["labels"] == {"ai": 17, "person": 5} and fm["labels"] == rm["labels"]
+    assert pm["status"] == "measured"  # what the sample size alone gives
+    score.mark_ai(pm)
+    assert pm["status"] == "ai_read" and pm["status_n"] == "measured" and pm["value"] is not None
+    mixed = {"value": 0.5, "status": "measured", "labels": {"person": 60, "ai": 1}}
+    assert score.mark_ai(mixed)["status"] == "partly_ai_read"
+    people = {"value": 0.5, "status": "n_too_small", "labels": {"person": 8}}
+    assert score.mark_ai(people)["status"] == "n_too_small" and "status_n" not in people
+    off = {"value": 1.0, "status": "not_measured", "labels": {"ai": 3}}
+    assert score.mark_ai(off)["status"] == "not_measured"  # not measured at all stays not measured
 
 
 def test_unclear_bounds():

@@ -18,7 +18,14 @@
 4. Intervals: precision of a map made of whole cells (baseline, v2, v3) combines the Wilson limits of its cells
    (one cell: plain Wilson); otherwise a stratified bootstrap (1,000 replicates, seed 42). Recall and F1 are
    reported with the 95 % floor that allows for loss the sample did not see, and count as measured only with at
-   least 10 loss points found outside the map.
+   least 10 loss points found outside the map and a floor of at least half the estimate; otherwise their status is
+   not_measured (amendment 20).
+5. The cell "Bostanlyk TZ" (S8, drawn inside v3 only) enters v3 only: its precision and counts, its own v3 row
+   (precision only), the AI-tier precision and the year and cause agreement. The other maps and every recall and F1
+   are estimated outside the tuning box plus 500 m; v3's precision there is reported as precision.outside_box
+   (amendment 18).
+6. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured
+   (amendment 19).
 
 Writes results/validation.json in the format the web app reads.
 """
@@ -48,6 +55,8 @@ ASSIGNED = [("imran", 1, 51), ("asad", 52, 102), ("azamat", 103, 153),
 AI_STRATA = {6, 7}
 REPS, SEED = 1000, 42
 MIN_MISSES = 10  # recall and F1 count as measured only with this many reference-loss points found outside the map
+TZ = "Bostanlyk TZ"  # the tuning box plus 500 m: sample S8, inside v3 only (amendments 10 and 18)
+AI_READ, PARTLY_AI_READ = "ai_read", "partly_ai_read"  # amendment 19: a number with AI-read labels behind it
 REQUIRED = ("point_id", "class_2025", "class_2018", "loss_2018_2025")
 LOOKALIKES = str.maketrans("РСАЕОВМТНК", "PCAEOBMTHK")  # Cyrillic capitals typed on a Russian layout
 YES_WORDS = {"yes", "y", "да", "ha", "1", "true"}
@@ -289,6 +298,13 @@ def loss_cell(p, m):
     return "S1 rest"
 
 
+def in_frame(h, key):
+    """Amendment 18: the cell "Bostanlyk TZ" (sample S8, drawn inside v3 only) enters v3 only (its precision and its
+    own v3 row), never another map or any recall or F1; the baseline, v2 and Hansen are estimated outside the tuning
+    box plus 500 m."""
+    return key == "v3" or h[0] != TZ
+
+
 def unchecked_strata(design, maps_at, empty, key, district=None):
     """Strata without any decided label that hold sample points of the map `key`: there the map is not checked."""
     out = set()
@@ -408,14 +424,26 @@ def metric(value, samples, k=None, n=None, min_n=10, wilson_kn=None, ci=None):
     return out
 
 
+def mark_ai(m):
+    """Amendment 19: a number with any AI-read label among the decided labels behind it is an experiment, not
+    validation. Its status becomes ai_read (every such label is AI-read) or partly_ai_read (some are); status_n keeps
+    the status it had before this amendment (sample size; strata without a decided label, point 15). A number that is
+    not measured at all keeps not_measured."""
+    src = (m or {}).get("labels") or {}
+    if src.get("ai") and m.get("value") is not None and m.get("status") != "not_measured":
+        m["status_n"] = m["status"]
+        m["status"] = PARTLY_AI_READ if src.get("person") else AI_READ
+    return m
+
+
 def map_metrics(cells, sizes, key, rkey="ref", unclear=None, strict_recall=False, unlabelled_px=0.0):
     """Precision (UA), recall (PA) and F1 of one map with k, n, raw counts and intervals.
 
     unclear: {cell: [map values of the points labelled unclear]}; they give the precision if every unclear point
     were "no" (worst) or "yes" (best). strict_recall (loss maps): recall carries its 95 % floor, which allows for
     loss the sample did not see (and for strata with no label at all, unlabelled_px). Recall and F1 are
-    "n_too_small" unless at least MIN_MISSES loss points were found outside the map and the floor is at least
-    half of the estimate.
+    "not_measured" unless at least MIN_MISSES loss points were found outside the map and the floor is at least
+    half of the estimate (amendments 1 and 20); their value is then kept for the record only.
     """
     rows = [x for rs in cells.values() for x in rs]
     n_map = sum(x[key] for x in rows)
@@ -434,6 +462,9 @@ def map_metrics(cells, sizes, key, rkey="ref", unclear=None, strict_recall=False
         u_in = sum(x[key] for rs in unclear.values() for x in rs)
         counts["uncertain"] = int(u_in)
         counts["uncertain_outside"] = int(sum(len(rs) for rs in unclear.values()) - u_in)
+        u_src = collections.Counter(x["src"] for rs in unclear.values() for x in rs if x[key] and "src" in x)
+        if u_src:
+            pm["unclear_labels"] = dict(u_src)  # who called the unclear points inside the map (worst / best use them)
         for name, ref in (("worst", 0), ("best", 1)):
             filled = {h: list(rs) for h, rs in cells.items()}
             for h, rs in unclear.items():
@@ -441,7 +472,11 @@ def map_metrics(cells, sizes, key, rkey="ref", unclear=None, strict_recall=False
             v = prf(filled, sizes, key, rkey)[0]
             pm[name] = None if v is None else round(v, 4)
     if "src" in (rows[0] if rows else {}):
+        # who decided the labels behind each number: precision uses the points inside the map; recall and F1 use
+        # every decided point of the frame (each one enters the stratum means of the reference)
         pm["labels"] = dict(collections.Counter(x["src"] for x in rows if x[key]))
+        rm["labels"] = dict(collections.Counter(x["src"] for x in rows))
+        fm["labels"] = dict(rm["labels"])
     if strict_recall:
         tp_px, ref_px = totals(cells, sizes, rkey, key)[2], totals(cells, sizes, rkey, key)[0]
         unseen = unseen_upper(cells, sizes, key, rkey) + unlabelled_px
@@ -451,7 +486,8 @@ def map_metrics(cells, sizes, key, rkey="ref", unclear=None, strict_recall=False
         rm["floor"] = None if floor is None else round(floor, 4)
         rm["misses"] = int(n_ref - k)
         if r is not None and (n_ref - k < MIN_MISSES or floor is None or floor < 0.5 * r):
-            rm["status"] = fm["status"] = "n_too_small"
+            # amendment 1: then recall and F1 are not measured; amendment 20: the status says so (was n_too_small)
+            rm["status"] = fm["status"] = "not_measured"
     sp = k / n_map if n_map else None
     sr = k / n_ref if n_ref else None
     counts["sample"] = {"precision": None if sp is None else round(sp, 4), "recall": None if sr is None else round(sr, 4),
@@ -634,7 +670,7 @@ def score(resample=False, out_path=None):
         notes.append(f"{len(unknown)} labelled ids are not in the design: {', '.join(unknown[:8])}")
     missing_by = collections.defaultdict(list)
     for pid, p in design.items():
-        if p["stratum"] in AI_STRATA and p["sample"] == "loss":
+        if p["stratum"] in AI_STRATA and p["sample"] == "loss" and p["district"] != TZ:
             continue
         if not any(r["source"] == "person" for r in labels.get(pid, [])):
             missing_by[assigned_to(pid) or "unassigned"].append(pid)
@@ -655,13 +691,15 @@ def score(resample=False, out_path=None):
     point_rows = []
     find_patch = patch_lookup()
     year_rows, cause_rows = [], []
+    year_src, cause_src = collections.Counter(), collections.Counter()
     for pid, p in design.items():
         if p["sample"] != "loss" or pid not in maps_at:
             continue
-        row = primary(pid, labels.get(pid, []), p["stratum"])
+        # S8 ("Bostanlyk TZ") shares stratum number 7 with S7 but is labelled by people only (amendment 10)
+        row = primary(pid, labels.get(pid, []), None if p["district"] == TZ else p["stratum"])
         if row is None:
             continue
-        if p["stratum"] == 7:
+        if p["stratum"] == 7 and p["district"] != TZ:
             s7[row["source"]] += 1
         m = maps_at[pid]
         stray = p["stratum"] == 6 and not m.get("v2") and not m.get("v3")
@@ -678,8 +716,8 @@ def score(resample=False, out_path=None):
             continue
         if row["loss"] == UNCLEAR:
             uncertain[p["district"]] += 1
-            unclear_all[h].append(mapped)
-            unclear_by_d[p["district"]][h].append(mapped)
+            unclear_all[h].append({**mapped, "src": row["source"]})
+            unclear_by_d[p["district"]][h].append({**mapped, "src": row["source"]})
             continue
         source[row["source"]] += 1
         rec = {"ref": int(row["loss"] == YES), "src": row["source"], **mapped}
@@ -694,31 +732,67 @@ def score(resample=False, out_path=None):
                 elif ly:
                     y = int(props["year"])
                     year_rows.append(int(ly[0] <= y and ly[1] >= y - 1))  # window: summer t*-1 .. summer t*
+                    year_src[row["source"]] += 1
                 lc = (row.get("loss_cause") or "").lower()
                 if lc and lc != UNCLEAR:
                     cause_rows.append(int(lc == patch_cause(props)))
+                    cause_src[row["source"]] += 1
     empty = [h for h, n in sizes.items() if n > 0 and not cells_all.get(h)]
     if empty:
         notes.append("Strata with no decided point (their area is left out of the totals; a map with sample points "
-                     "there is only partly checked and its precision is marked n_too_small): "
+                     "there is only partly checked: its precision lists them under unchecked and is n_too_small, in "
+                     "status_n when the number is AI-read; Bostanlyk TZ counts for v3 only, amendment 18): "
                      + ", ".join(f"{d} {s}" for d, s in sorted(empty)))
 
     def partly(pm, fm, key, district=None):
-        gaps = unchecked_strata(design, maps_at, set(empty), key, district)
+        gaps = unchecked_strata(design, maps_at, {h for h in empty if in_frame(h, key)}, key, district)
         if gaps and pm["value"] is not None:
-            pm["status"] = fm["status"] = "n_too_small"
+            pm["status"] = "n_too_small"
+            if fm.get("status") != "not_measured":
+                fm["status"] = "n_too_small"
             pm["unchecked"] = [f"{d} {s}" for d, s in gaps]
+
+    def frame(c, key):
+        return {h: rows for h, rows in c.items() if in_frame(h, key)}
+
+    def outside_box(c):
+        return {h: rows for h, rows in c.items() if h[0] != TZ}
 
     loss, by_district = [], []
     for name, key in LOSS_MAPS:
-        pm, rm, fm, counts = map_metrics(cells_all, sizes, key, unclear=unclear_all, strict_recall=True,
-                                         unlabelled_px=sum(sizes[h] for h in empty))
+        pm, rm, fm, counts = map_metrics(frame(cells_all, key), sizes, key, unclear=frame(unclear_all, key),
+                                         strict_recall=True, unlabelled_px=sum(sizes[h] for h in empty if in_frame(h, key)))
         partly(pm, fm, key)
+        if key == "v3":
+            # amendment 18: S8 holds no point outside the map, so v3's recall and F1 are estimated outside the box;
+            # v3's precision there is reported too, in the frame of the baseline, v2 and Hansen
+            empty_out = {h for h in empty if h[0] != TZ}
+            po, rm, fm, co = map_metrics(outside_box(cells_all), sizes, key, unclear=outside_box(unclear_all),
+                                         strict_recall=True, unlabelled_px=sum(sizes[h] for h in empty_out))
+            gaps = unchecked_strata(design, maps_at, empty_out, key)
+            if gaps and po["value"] is not None:
+                po["status"] = "n_too_small"
+                po["unchecked"] = [f"{d} {s}" for d, s in gaps]
+                if fm.get("status") != "not_measured":
+                    fm["status"] = "n_too_small"
+            counts["sample"].update(recall=co["sample"]["recall"], f1=co["sample"]["f1"])
+            pm["outside_box"] = mark_ai({k: po[k] for k in ("value", "lo", "hi", "k", "n", "worst", "best", "status",
+                                                            "labels", "unclear_labels", "unchecked") if k in po})
+        for m in (pm, rm, fm):
+            mark_ai(m)
         loss.append({"version": name, "precision": pm, "recall": rm, "f1": fm, "counts": counts})
         for d, cells in sorted(cells_by_d.items()):
+            if not in_frame((d, ""), key):
+                continue  # amendment 18: the tuning-box cell has a v3 row only
             pd, rd, fd, cd = map_metrics(cells, sizes, key, unclear=unclear_by_d[d], strict_recall=True,
                                          unlabelled_px=sum(sizes[h] for h in empty if h[0] == d))
             partly(pd, fd, key, d)
+            if d == TZ:  # S8 sees no loss outside the map: no recall or F1 for this cell (amendment 18)
+                rd = {"value": None, "lo": None, "hi": None, "status": "not_measured"}
+                fd = dict(rd)
+                cd["sample"].update(recall=None, f1=None)
+            for m in (pd, rd, fd):
+                mark_ai(m)
             by_district.append({"district": d, "version": name, "precision": pd, "recall": rd, "f1": fd, "counts": cd})
     if strays:
         notes.append(f"{sum(strays.values())} S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); "
@@ -726,14 +800,23 @@ def score(resample=False, out_path=None):
     if wide_years:
         notes.append(f"{wide_years} loss points have a reference window of four or more years (dates of the images); "
                      "they cannot test the mapped year and are left out of the year agreement")
-    notes.append("Recall and F1 are area-weighted estimates over the validation frame. recall.floor is the 95 % lower limit that allows "
+    notes.append("Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). "
+                 "recall.floor is the 95 % lower limit that allows "
                  f"for loss the sample did not see; recall and F1 count as measured only with at least {MIN_MISSES} loss points found "
-                 "outside the map and a floor of at least half the estimate. counts.sample holds the plain shares of the checked points.")
+                 "outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is "
+                 "kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.")
+    if any(d == TZ for d, _ in sizes):
+        notes.append(f"The cell {TZ} (sample S8, the tuning box plus 500 m) was drawn inside v3 only: it enters v3's precision and "
+                     "counts and its own v3 row; the baseline, v2 and Hansen and every recall and F1 are estimated outside the "
+                     "box, and v3's precision there is loss[v3].precision.outside_box (amendment 18).")
     notes.append("Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.")
     label_source = {"person": int(source["person"]), "ai": int(source["ai"])}
     if source["ai"]:
         notes.append(f"{source['ai']} of {sum(source.values())} decided loss-sample labels come from the blind AI labeller "
-                     "(strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement.")
+                     "(strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. "
+                     "A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is "
+                     "not_measured (status_n: its status without amendment 19, from the sample size and the strata without "
+                     "a decided label) and is not validation (amendment 19).")
 
     # --- map-independent sample: forest mask 2018 and sparse juniper ---
     fcells = collections.defaultdict(list)
@@ -806,19 +889,21 @@ def score(resample=False, out_path=None):
         "note": "Pairs of labels of the same point by different labellers; the calibration points (CAL-*) are included.",
     }
 
-    def share_metric(rows):
+    def share_metric(rows, src):
         n = len(rows)
         k = sum(rows)
         value = k / n if n else None
         m = metric(value, None, k=k, n=n, wilson_kn=(k, n) if n else None)
         if n and n < 10:
             m["status"] = "indicative"
-        return m
+        if n:
+            m["labels"] = dict(src)
+        return mark_ai(m)
 
     out = {
         "loss": loss, "loss_by_district": by_district, "forest_mask": forest, "sparse_canopy": sparse,
         "sparse_canopy_by_cover": sparse_cover,
-        "year_agreement": share_metric(year_rows), "cause_agreement": share_metric(cause_rows),
+        "year_agreement": share_metric(year_rows, year_src), "cause_agreement": share_metric(cause_rows, cause_src),
         "label_source": label_source,
         "s7_labelled_by_people": {"k": int(s7["person"]), "n": int(sum(s7.values()))},
         "agreement": agree,
