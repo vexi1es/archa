@@ -12,9 +12,13 @@
    - loss sample: district x S1..S5, where S1 is split by the map values at the point into
      "S1 v3", "S1 v2 only" and "S1 rest" (S6 and S7 points fall into the first two);
    - map-independent sample: district x (WorldCover group x elevation band).
-   'unclear' labels are left out of the estimates and counted as uncertain.
-4. Intervals: stratified bootstrap (inside every stratum, 1,000 replicates, seed 42). When all the weight of
-   a share sits in one stratum, the share is a plain proportion and gets a Wilson interval instead.
+   'unclear' labels are left out of the estimates; every precision also carries the value it would take if all
+   unclear points inside the map were "no" (worst) or "yes" (best). S6 points on fragments that the final v2
+   dropped are reported, not scored. Stratum sizes are true 10 m pixels.
+4. Intervals: precision of a map made of whole cells (baseline, v2, v3) combines the Wilson limits of its cells
+   (one cell: plain Wilson); otherwise a stratified bootstrap (1,000 replicates, seed 42). Recall and F1 are
+   reported with the 95 % floor that allows for loss the sample did not see, and count as measured only with at
+   least 10 loss points found outside the map.
 
 Writes results/validation.json in the format the web app reads.
 """
@@ -26,6 +30,7 @@ import itertools
 import json
 import math
 import random
+import re
 
 from . import config
 
@@ -42,6 +47,9 @@ ASSIGNED = [("imran", 1, 51), ("asad", 52, 102), ("azamat", 103, 153),
             ("imran", 154, 186), ("asad", 187, 218), ("azamat", 219, 251)]
 AI_STRATA = {6, 7}
 REPS, SEED = 1000, 42
+MIN_MISSES = 10  # recall and F1 count as measured only with this many reference-loss points found outside the map
+REQUIRED = ("point_id", "class_2025", "class_2018", "loss_2018_2025")
+LOOKALIKES = str.maketrans("РСАЕОВМТНК", "PCAEOBMTHK")  # Cyrillic capitals typed on a Russian layout
 YES_WORDS = {"yes", "y", "да", "ha", "1", "true"}
 NO_WORDS = {"no", "n", "нет", "yo'q", "yoq", "0", "false"}
 UNCLEAR_WORDS = {"unclear", "?", "неясно", "noaniq", ""}
@@ -52,12 +60,17 @@ UNCLEAR_WORDS = {"unclear", "?", "неясно", "noaniq", ""}
 def read_table(path):
     """Rows of a CSV saved by any of our tools or by Excel: UTF-8 or cp1251, ',' or ';', stray extra fields."""
     raw = path.read_bytes()
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw.decode("cp1251")
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        text = raw.decode("utf-16")
+    else:
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("cp1251")
+    if text.lower().startswith("sep="):  # Excel's separator hint is not a header
+        text = text.split("\n", 1)[1] if "\n" in text else ""
     header = text.splitlines()[0] if text.strip() else ""
-    delim = ";" if header.count(";") > header.count(",") else ","
+    delim = max(",;\t", key=header.count)
     reader = csv.DictReader(io.StringIO(text), delimiter=delim, restkey="_extra")
     reader.fieldnames = [(f or "").strip().lower() for f in reader.fieldnames or []]
     rows = []
@@ -79,7 +92,7 @@ def norm_code(v):
 
 
 def norm_loss(v):
-    s = (v or "").strip().lower()
+    s = (v or "").strip().lower().strip(" .!,;")
     if s in YES_WORDS:
         return YES
     if s in NO_WORDS:
@@ -98,7 +111,8 @@ def read_design():
     """{point_id: {sample, district, stratum, lon, lat, N_h}} for every validation point."""
     pts = {}
     files = [("validation_types_strata.csv", "types"), ("validation_loss_strata.csv", "loss"),
-             ("validation_loss_extra_strata.csv", "loss"), ("validation_loss_v3_strata.csv", "loss")]
+             ("validation_loss_extra_strata.csv", "loss"), ("validation_loss_v3_strata.csv", "loss"),
+             ("validation_loss_v3_tz_strata.csv", "loss")]
     for name, sample in files:
         path = config.LABELS / name
         if not path.exists():
@@ -107,6 +121,17 @@ def read_design():
             n_h = r.get("n_h") or r.get("n_h_30m")
             pts[r["point_id"].upper()] = {"sample": sample, "district": r["district"], "stratum": int(r["stratum"]),
                                           "lon": float(r["lon"]), "lat": float(r["lat"]), "N_h": float(n_h)}
+    # The loss strata S1..S5 were counted on a geographic grid: their image has no fixed projection, so
+    # reduceRegion(scale=10) counted EPSG:4326 cells of 10 m x 10 m * cos(latitude). The v2 and v3 sizes are true
+    # 10 m UTM pixels. Convert S1..S5 to true 10 m pixels with the mean cos(latitude) of each stratum's points.
+    groups = collections.defaultdict(list)
+    for q in pts.values():
+        if q["sample"] == "loss" and q["stratum"] in (1, 2, 3, 4, 5):
+            groups[(q["district"], q["stratum"])].append(q)
+    for members in groups.values():
+        k = sum(math.cos(math.radians(q["lat"])) for q in members) / len(members)
+        for q in members:
+            q["N_h_file"], q["N_h"] = q["N_h"], q["N_h"] * k
     return pts
 
 
@@ -115,22 +140,52 @@ def read_labels(notes):
     by_point = collections.defaultdict(dict)
     paths = sorted(config.LABELS.glob("labels_*.csv")) + sorted((config.LABELS / "incoming").glob("*.csv"))
     for path in paths:
-        ai = "claude" in path.name
+        rows = read_table(path)
         n_rows = 0
-        for r in read_table(path):
-            pid = r.get("point_id", "").upper()
-            if not (pid.startswith("P-") or pid.startswith("CAL-")):
+        bad_ids, odd_loss, blank_loss, blank_2018, repeats = [], collections.Counter(), 0, 0, []
+        missing = [c for c in REQUIRED if rows and c not in rows[0]]
+        if missing:
+            notes.append(f"{path.name}: column(s) not found: {', '.join(missing)} (found: {', '.join(rows[0])})")
+        for r in rows:
+            raw_id = r.get("point_id", "")
+            m = re.fullmatch(r"(P|CAL)[-_ ]?(\d+)", raw_id.upper().translate(LOOKALIKES).strip())
+            if not m:
+                if raw_id:
+                    bad_ids.append(raw_id)
                 continue
+            pid = f"P-{int(m.group(2)):03d}" if m.group(1) == "P" else f"CAL-{int(m.group(2)):02d}"
             n_rows += 1
             who = (r.get("labeler") or path.stem.replace("labels_", "")).strip().lower()
+            # an AI label is recognised by the labeller's name; the file name counts only when the row names nobody
+            ai = "claude" in who or who in ("ai", "llm") or who.startswith("ai_")
+            raw_loss = (r.get("loss_2018_2025") or "").strip().lower().strip(" .!,;")
+            if raw_loss == "":
+                blank_loss += 1
+            elif raw_loss not in YES_WORDS | NO_WORDS | UNCLEAR_WORDS:
+                odd_loss[raw_loss] += 1
+            if not (r.get("class_2018") or "").strip():
+                blank_2018 += 1
             row = {**r, "labeler": who, "source": "ai" if ai else "person", "file": path.name,
                    "loss": norm_loss(r.get("loss_2018_2025")),
                    "class_2025": norm_code(r.get("class_2025")), "class_2018": norm_code(r.get("class_2018"))}
             if row["class_2018"] == "same":
                 row["class_2018"] = row["class_2025"]
+            old = by_point[pid].get((who, row["source"]))
+            if old is not None and (old["loss"], old["class_2025"], old["class_2018"]) != (row["loss"], row["class_2025"], row["class_2018"]):
+                repeats.append(pid)
             by_point[pid][(who, row["source"])] = row
         if n_rows == 0:
             notes.append(f"{path.name}: no point rows were read")
+        if bad_ids:
+            notes.append(f"{path.name}: {len(bad_ids)} rows skipped, point id not understood: {', '.join(bad_ids[:5])}")
+        if odd_loss:
+            notes.append(f"{path.name}: loss values read as unclear: " + ", ".join(f"'{k}' x{v}" for k, v in odd_loss.most_common(6)))
+        if blank_loss and not missing:
+            notes.append(f"{path.name}: {blank_loss} empty loss cells read as unclear")
+        if blank_2018 and not missing:
+            notes.append(f"{path.name}: {blank_2018} empty class_2018 cells (not 'same'): left out of the forest-mask scores")
+        if repeats:
+            notes.append(f"{path.name}: {len(repeats)} points labelled twice by the same labeller with different answers, the last row counts: {', '.join(repeats[:5])}")
     p_labels = {k: list(v.values()) for k, v in by_point.items() if k.startswith("P-")}
     cal_labels = {k: list(v.values()) for k, v in by_point.items() if k.startswith("CAL-")}
     return p_labels, cal_labels
@@ -234,6 +289,18 @@ def loss_cell(p, m):
     return "S1 rest"
 
 
+def unchecked_strata(design, maps_at, empty, key, district=None):
+    """Strata without any decided label that hold sample points of the map `key`: there the map is not checked."""
+    out = set()
+    for pid, p in design.items():
+        if p["sample"] != "loss" or pid not in maps_at or not maps_at[pid].get(key):
+            continue
+        h = (p["district"], loss_cell(p, maps_at[pid]))
+        if h in empty and district in (None, p["district"]):
+            out.add(h)
+    return sorted(out)
+
+
 # ---------- estimators ----------
 
 def totals(cells, sizes, xkey, ykey):
@@ -289,12 +356,48 @@ def single_cell(cells, sizes, key):
     return held[0] if len(held) == 1 else None
 
 
-def metric(value, samples, k=None, n=None, min_n=10, wilson_kn=None):
+def whole_cell_ci(cells, sizes, key, rkey="ref"):
+    """95 % interval of a precision that is a size-weighted mean of whole cells (every point of each cell the map
+    touches is mapped): Wilson limits per cell combined by the square-and-add (MOVER) rule, so a cell with 0 of n
+    still widens the interval. With one cell this is the Wilson interval. None when the map covers part of a cell."""
+    parts = []
+    for h, rows in cells.items():
+        m = sum(r[key] for r in rows)
+        if not m:
+            continue
+        if m != len(rows) or not sizes.get(h):
+            return None
+        k = sum(r[key] * r[rkey] for r in rows)
+        parts.append((sizes[h], k / m) + wilson(k, m))
+    total = sum(q[0] for q in parts)
+    if not total:
+        return None
+    est = sum(n * p for n, p, _, _ in parts) / total
+    lo = est - math.sqrt(sum((n / total * (p - l)) ** 2 for n, p, l, _ in parts))
+    hi = est + math.sqrt(sum((n / total * (u - p)) ** 2 for n, p, _, u in parts))
+    return max(0.0, lo), min(1.0, hi)
+
+
+def unseen_upper(cells, sizes, key, rkey="ref"):
+    """95 % upper limit (pixels) of reference loss outside the map in the cells where the sample saw none:
+    ln(20) = 3.0 times the heaviest weight N_h / n_h among them ("rule of three" on the worst cell)."""
+    worst = 0.0
+    for h, rows in cells.items():
+        outside = [r for r in rows if not r[key]]
+        if outside and not any(r[rkey] for r in outside):
+            worst = max(worst, sizes.get(h, 0) / len(rows))
+    return math.log(20) * worst
+
+
+def metric(value, samples, k=None, n=None, min_n=10, wilson_kn=None, ci=None):
     """A reported number with its interval, k of n, and status (measured / n_too_small / not_measured)."""
     lo, hi = percentile_ci(samples) if samples is not None else (None, None)
-    if wilson_kn is not None or (value is not None and lo is not None and lo == hi and n is not None and n < 30):
-        wk, wn = wilson_kn if wilson_kn is not None else (k, n)
-        lo, hi = wilson(wk, wn)
+    if ci is not None:
+        lo, hi = ci
+    elif wilson_kn is not None:
+        lo, hi = wilson(*wilson_kn)
+    elif lo is not None and lo == hi:
+        lo = hi = None  # a bootstrap that cannot vary (every cell all 0 or all 1) is not an interval
     status = "not_measured" if value is None else ("n_too_small" if n is not None and n < min_n else "measured")
     out = {"value": None if value is None else round(value, 4), "lo": None if lo is None else round(lo, 4),
            "hi": None if hi is None else round(hi, 4), "status": status}
@@ -305,22 +408,55 @@ def metric(value, samples, k=None, n=None, min_n=10, wilson_kn=None):
     return out
 
 
-def map_metrics(cells, sizes, key, rkey="ref"):
-    """Precision (UA), recall (PA) and F1 of one map with k, n, raw counts and intervals."""
+def map_metrics(cells, sizes, key, rkey="ref", unclear=None, strict_recall=False, unlabelled_px=0.0):
+    """Precision (UA), recall (PA) and F1 of one map with k, n, raw counts and intervals.
+
+    unclear: {cell: [map values of the points labelled unclear]}; they give the precision if every unclear point
+    were "no" (worst) or "yes" (best). strict_recall (loss maps): recall carries its 95 % floor, which allows for
+    loss the sample did not see (and for strata with no label at all, unlabelled_px). Recall and F1 are
+    "n_too_small" unless at least MIN_MISSES loss points were found outside the map and the floor is at least
+    half of the estimate.
+    """
     rows = [x for rs in cells.values() for x in rs]
     n_map = sum(x[key] for x in rows)
     n_ref = sum(x[rkey] for x in rows)
     k = sum(x[key] * x[rkey] for x in rows)
     p, r, f = prf(cells, sizes, key, rkey)
     boot = bootstrap(cells, sizes, lambda c, s: prf(c, s, key, rkey))
-    pc = single_cell(cells, sizes, key)
-    rc = single_cell(cells, sizes, rkey)
-    p_w = (sum(x[key] * x[rkey] for x in cells[pc]), sum(x[key] for x in cells[pc])) if pc else None
-    r_w = (sum(x[key] * x[rkey] for x in cells[rc]), sum(x[rkey] for x in cells[rc])) if rc else None
-    counts = {"correct": int(k), "false_alarms": int(n_map - k), "misses": int(n_ref - k)}
-    return (metric(p, [b[0] for b in boot], k=k, n=n_map, wilson_kn=p_w),
-            metric(r, [b[1] for b in boot], k=k, n=n_ref, wilson_kn=r_w),
-            metric(f, [b[2] for b in boot], n=min(n_map, n_ref)), counts)
+    # Precision: the map's cells are known by construction, so cell-wise Wilson limits can be combined.
+    # Recall gets no Wilson interval: that all sampled loss sits in one cell is an observation, not a design fact.
+    pm = metric(p, [b[0] for b in boot], k=k, n=n_map, ci=whole_cell_ci(cells, sizes, key, rkey) if n_map else None)
+    rm = metric(r, [b[1] for b in boot], k=k, n=n_ref)
+    fm = metric(f, [b[2] for b in boot], n=min(n_map, n_ref))
+    tn = len(rows) - n_map - (n_ref - k)
+    counts = {"correct": int(k), "false_alarms": int(n_map - k), "misses": int(n_ref - k), "correct_negatives": int(tn)}
+    if unclear is not None:
+        u_in = sum(x[key] for rs in unclear.values() for x in rs)
+        counts["uncertain"] = int(u_in)
+        counts["uncertain_outside"] = int(sum(len(rs) for rs in unclear.values()) - u_in)
+        for name, ref in (("worst", 0), ("best", 1)):
+            filled = {h: list(rs) for h, rs in cells.items()}
+            for h, rs in unclear.items():
+                filled[h] = filled.get(h, []) + [{**x, rkey: ref} for x in rs if x[key]]
+            v = prf(filled, sizes, key, rkey)[0]
+            pm[name] = None if v is None else round(v, 4)
+    if "src" in (rows[0] if rows else {}):
+        pm["labels"] = dict(collections.Counter(x["src"] for x in rows if x[key]))
+    if strict_recall:
+        tp_px, ref_px = totals(cells, sizes, rkey, key)[2], totals(cells, sizes, rkey, key)[0]
+        unseen = unseen_upper(cells, sizes, key, rkey) + unlabelled_px
+        floor = tp_px / (ref_px + unseen) if ref_px + unseen else None
+        if floor is not None and rm["lo"] is not None:
+            floor = min(floor, rm["lo"])  # never above the bootstrap lower limit
+        rm["floor"] = None if floor is None else round(floor, 4)
+        rm["misses"] = int(n_ref - k)
+        if r is not None and (n_ref - k < MIN_MISSES or floor is None or floor < 0.5 * r):
+            rm["status"] = fm["status"] = "n_too_small"
+    sp = k / n_map if n_map else None
+    sr = k / n_ref if n_ref else None
+    counts["sample"] = {"precision": None if sp is None else round(sp, 4), "recall": None if sr is None else round(sr, 4),
+                        "f1": round(2 * k / (n_map + n_ref), 4) if n_map + n_ref else None}
+    return pm, rm, fm, counts
 
 
 def cohen_kappa(pairs):
@@ -411,8 +547,13 @@ def score(resample=False, out_path=None):
     cells_all = collections.defaultdict(list)
     cells_by_d = collections.defaultdict(lambda: collections.defaultdict(list))
     uncertain = collections.Counter()
+    unclear_all = collections.defaultdict(list)
+    unclear_by_d = collections.defaultdict(lambda: collections.defaultdict(list))
+    strays = collections.Counter()
     source = collections.Counter()
     s7 = collections.Counter()
+    wide_years = 0
+    point_rows = []
     find_patch = patch_lookup()
     year_rows, cause_rows = [], []
     for pid, p in design.items():
@@ -423,20 +564,35 @@ def score(resample=False, out_path=None):
             continue
         if p["stratum"] == 7:
             s7[row["source"]] += 1
+        m = maps_at[pid]
+        stray = p["stratum"] == 6 and not m.get("v2") and not m.get("v3")
+        h = (p["district"], loss_cell(p, m))
+        mapped = {key: int(m.get(key, 0)) for _, key in LOSS_MAPS}
+        category = ("not scored" if stray else "unclear" if row["loss"] == UNCLEAR else
+                    {(1, 1): "correct", (1, 0): "false alarm", (0, 1): "miss", (0, 0): "correct negative"}[(mapped["v3"], int(row["loss"] == YES))])
+        point_rows.append([pid, p["district"], p["stratum"], h[1], p["lon"], p["lat"], mapped["base"], mapped["v2"], mapped["v3"],
+                           mapped["hansen_loss"], row["loss"], row["source"], row["labeler"], category])
+        if stray:
+            # S6 was drawn before the second minimum mapping unit: a point on a removed fragment is not a random
+            # point of "S1 rest" (it had about ten times the chance of an S1 point), so it is reported, not scored
+            strays[row["loss"]] += 1
+            continue
         if row["loss"] == UNCLEAR:
             uncertain[p["district"]] += 1
+            unclear_all[h].append(mapped)
+            unclear_by_d[p["district"]][h].append(mapped)
             continue
         source[row["source"]] += 1
-        m = maps_at[pid]
-        rec = {"ref": int(row["loss"] == YES), **{key: int(m.get(key, 0)) for _, key in LOSS_MAPS}}
-        h = (p["district"], loss_cell(p, m))
+        rec = {"ref": int(row["loss"] == YES), "src": row["source"], **mapped}
         cells_all[h].append(rec)
         cells_by_d[p["district"]][h].append(rec)
         if row["loss"] == YES:
             props = find_patch(p["lon"], p["lat"])
             if props:
                 ly = label_years(row.get("loss_year"))
-                if ly:
+                if ly and ly[1] - ly[0] > 2:
+                    wide_years += 1  # a reference window of four or more years cannot test a year
+                elif ly:
                     y = int(props["year"])
                     year_rows.append(int(ly[0] <= y and ly[1] >= y - 1))  # window: summer t*-1 .. summer t*
                 lc = (row.get("loss_cause") or "").lower()
@@ -444,17 +600,37 @@ def score(resample=False, out_path=None):
                     cause_rows.append(int(lc == patch_cause(props)))
     empty = [h for h, n in sizes.items() if n > 0 and not cells_all.get(h)]
     if empty:
-        notes.append("Strata with no decided point (their area is left out of the totals): "
+        notes.append("Strata with no decided point (their area is left out of the totals; a map with sample points "
+                     "there is only partly checked and its precision is marked n_too_small): "
                      + ", ".join(f"{d} {s}" for d, s in sorted(empty)))
+
+    def partly(pm, fm, key, district=None):
+        gaps = unchecked_strata(design, maps_at, set(empty), key, district)
+        if gaps and pm["value"] is not None:
+            pm["status"] = fm["status"] = "n_too_small"
+            pm["unchecked"] = [f"{d} {s}" for d, s in gaps]
+
     loss, by_district = [], []
     for name, key in LOSS_MAPS:
-        pm, rm, fm, counts = map_metrics(cells_all, sizes, key)
-        loss.append({"version": name, "precision": pm, "recall": rm, "f1": fm,
-                     "counts": {**counts, "uncertain": int(sum(uncertain.values()))}})
+        pm, rm, fm, counts = map_metrics(cells_all, sizes, key, unclear=unclear_all, strict_recall=True,
+                                         unlabelled_px=sum(sizes[h] for h in empty))
+        partly(pm, fm, key)
+        loss.append({"version": name, "precision": pm, "recall": rm, "f1": fm, "counts": counts})
         for d, cells in sorted(cells_by_d.items()):
-            pd, rd, fd, cd = map_metrics(cells, sizes, key)
-            by_district.append({"district": d, "version": name, "precision": pd, "recall": rd, "f1": fd,
-                                "counts": {**cd, "uncertain": int(uncertain[d])}})
+            pd, rd, fd, cd = map_metrics(cells, sizes, key, unclear=unclear_by_d[d], strict_recall=True,
+                                         unlabelled_px=sum(sizes[h] for h in empty if h[0] == d))
+            partly(pd, fd, key, d)
+            by_district.append({"district": d, "version": name, "precision": pd, "recall": rd, "f1": fd, "counts": cd})
+    if strays:
+        notes.append(f"{sum(strays.values())} S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); "
+                     f"they are not a random sample of any cell and are not scored: {dict(strays)}")
+    if wide_years:
+        notes.append(f"{wide_years} loss points have a reference window of four or more years (dates of the images); "
+                     "they cannot test the mapped year and are left out of the year agreement")
+    notes.append("Recall and F1 are area-weighted estimates over the validation frame. recall.floor is the 95 % lower limit that allows "
+                 f"for loss the sample did not see; recall and F1 count as measured only with at least {MIN_MISSES} loss points found "
+                 "outside the map and a floor of at least half the estimate. counts.sample holds the plain shares of the checked points.")
+    notes.append("Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.")
     label_source = {"person": int(source["person"]), "ai": int(source["ai"])}
     if source["ai"]:
         notes.append(f"{source['ai']} of {sum(source.values())} decided loss-sample labels come from the blind AI labeller "
@@ -553,8 +729,13 @@ def score(resample=False, out_path=None):
         "labels_csv": "labels/labels_*.csv", "map_values_sha256": map_hash,
         "limitations": notes,
         "command": "PYTHONPATH=pipeline python -m archa.cli score",
-        "sizes": {f"{d} {s}": n for (d, s), n in sorted(sizes.items())},
+        "sizes": {f"{d} {s}": round(n) for (d, s), n in sorted(sizes.items())},
     }
     path = out_path or config.ROOT / "results" / "validation.json"
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    with open(path.with_name("validation_points.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["point_id", "district", "design_stratum", "cell", "lon", "lat", "baseline", "v2", "v3", "hansen_loss",
+                    "label_loss", "label_source", "labeler", "v3_category"])
+        w.writerows(sorted(point_rows))
     return out

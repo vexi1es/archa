@@ -157,8 +157,15 @@ def cmd_score(args):
 
     out = score.score(resample=args.resample, out_path=args.out)
     for row in out["loss"]:
-        p, r = row["precision"], row["recall"]
-        print(f"{row['version']:9s} precision {p['value']} [{p['lo']}, {p['hi']}]  recall {r['value']} [{r['lo']}, {r['hi']}]  {row['counts']}")
+        p, r, c = row["precision"], row["recall"], row["counts"]
+        print(f"{row['version']:9s} precision {p['value']} [{p['lo']}, {p['hi']}] ({p.get('k')} of {p.get('n')} points; "
+              f"if unclear = no {p.get('worst')}, if unclear = yes {p.get('best')}; {p['status']}; labels {p.get('labels')})")
+        if p.get("unchecked"):
+            print(f"{'':9s} no label yet in: {', '.join(p['unchecked'])}")
+        print(f"{'':9s} recall {r['value']} ({r['status']}; 95 % floor {r.get('floor')}; loss points outside the map {r.get('misses')})  "
+              f"sample {c.get('sample')}")
+        print(f"{'':9s} points: correct {c['correct']}, false alarms {c['false_alarms']}, misses {c['misses']}, "
+              f"correct negatives {c.get('correct_negatives')}, unclear inside the map {c.get('uncertain')}, unclear outside {c.get('uncertain_outside')}")
     print("agreement:", out["agreement"])
     print("labels:", out["label_source"], "S7 by people:", out["s7_labelled_by_people"], "year:", out["year_agreement"], "cause:", out["cause_agreement"])
     for line in out["limitations"]:
