@@ -54,7 +54,7 @@ Requirement wording is quoted from the Challenge 4 pack (sections 4, 6 "Expected
 | **Bonus:** "logging vs. fire classification" | done (rule-based, not validated) | `presumed_cause` (logging / fire / natural_degradation) and `cause_group` on every patch; rules in `pipeline/archa/process.py`, `pipeline/archa/causes.py` |
 | **Bonus:** "district statistics" | done | `results/stats.json` (`units`, `by_year`, `by_cause`), `results/loss_by_year_unit.csv`, `results/loss_by_year_district_cause.csv`; in the app: area menu (district or protected area), funnel, loss by year and by the four cause groups |
 | **Bonus:** "SAR integration" | not done | Sentinel-1 is not used; terrain shadow is masked with the Copernicus DEM, as the task allows |
-| **Bonus:** "automated near-real-time alerts (Telegram/email) on new Sentinel-2 acquisitions" | done (experimental) | `python tools/watch_new_scenes.py check` / `run` / `replay` (`pipeline/archa/alerts.py`, [`docs/alerts.md`](docs/alerts.md), output `results/alerts/`). Replay of the 19 July 2025 acquisition, confirmed by 14 July, Bostanlyk: 2,983 single-date candidates → 1,429 on two dates → 127 on the product's tree land → 8 of 0.5 ha or more (13.27 ha; Zaamin 796 → 759 → 5 → 0). An AI-read preview of the eight thumbnails (not validation, `results/alerts/replay_2025-07-19/ai_preview.json`) shows two construction sites, five false alarms (fields, a shoreline, a garden, a shaded ravine) and one unclear strip. Telegram sending is opt-in (`--send`, token and chat id only in the git-ignored `.env`). In the app: alerts chip and panel on the map (`#/map?alerts=1`, from `results/alerts/latest.json`) |
+| **Bonus:** "automated near-real-time alerts (Telegram/email) on new Sentinel-2 acquisitions" | done (experimental) | `python tools/watch_new_scenes.py check` / `run` / `replay` (`pipeline/archa/alerts.py`, [`docs/alerts.md`](docs/alerts.md), output `results/alerts/`). Replay of the 19 July 2025 acquisition. Zaamin (confirmed by 17 July): 796 single-date candidates → 759 on two dates → 5 on the product's tree land → 0 of 0.5 ha or more. Bostanlyk (confirmed by 14 July) is a partial run: the code keeps the first 3,000 candidate polygons (`MAX_FEATURES` in `pipeline/archa/alerts.py`; `truncated: true` in `results/alerts/replay_2025-07-19.json`), all west of 70.35° E, so the eastern 43 % of the district was not assessed and its counts are a lower bound: 2,983 → 1,429 → 127 → 8 of 0.5 ha or more (13.27 ha). An AI-read preview of the eight thumbnails (not validation, `results/alerts/replay_2025-07-19/ai_preview.json`) shows two construction sites, five false alarms (fields, a shoreline, a garden, a shaded ravine) and one unclear strip. Telegram sending is opt-in (`--send`, token and chat id only in the git-ignored `.env`). In the app: alerts chip and panel on the map (`#/map?alerts=1`, from `results/alerts/latest.json`) |
 | **Section 4:** "AI & Time-Series Algorithms: Deep learning (U-Net, SiamNet) or trajectory algorithms (BFAST, CCDC, LandTrendr) automate change detection and dating" | partial: no model trained by us | Detection and dating are fixed rules on yearly July–August composites (section 4). Pretrained deep-learning models in the data path: Dynamic World (priors) and AlphaEarth embeddings (`ai_tier`, second opinion); see "AI models in the data path" |
 | **Section 7:** "Cross-check against Hansen GFC, GLAD/RADD, and Dynamic World; manual high-resolution validation (≥ 50 points)" | partial: Hansen and Dynamic World done, GLAD/RADD not done, human points pending | `docs/hansen_comparison.md`; `results/dw_crosscheck.json` (tree probability fell by ≥ 0.10 at 185 of 226 sites); human points: Core 5 row |
 | **Deliverables:** "exportable geospatial or tabular results, source code, dependencies, project documentation" | done | `results/`; app export and Data page (every product file with size and licence); printable site passport (`#/site/<id>/passport`); sections 5–6 |
@@ -72,7 +72,7 @@ Requirement wording is quoted from the Challenge 4 pack (sections 4, 6 "Expected
 | Field | Meaning |
 |---|---|
 | `id` | `BOS-` or `ZAA-`, year, number |
-| `year` | First summer (July–August) in which the drop is seen, 2019–2025 |
+| `year` | Break summer, 2019–2025: of the drops between two consecutive clear summers after which the mean NDVI of the later summers stays at least 0.1 (L2A scale) below the mean of the earlier ones, the largest. The loss happened between the two summers of `year_window`; a site that lost cover in two steps gets the year of the bigger step |
 | `area` | Hectares, computed in EPSG:32642 |
 | `presumed_cause` | The task's three classes: `logging`, `fire`, `natural_degradation`. Here `logging` means removal of tree cover by people for any purpose, not only timber harvest |
 | `cause_group` | Splits `logging` by its evidence: `construction` (built-up or bare-soil rise near a road, `cause_detail = construction`), `other_human_clearing`; plus `fire`, `natural_degradation` |
@@ -90,12 +90,14 @@ In the Shapefile, names longer than 10 characters are shortened (`presumed_c`, `
 ## What it catches and what it misses
 
 - **Caught:** clearing at a ski resort, at a hydropower construction site and along a gondola line in Bostanlyk. These are three clusters of `construction` patches; we identify them by their location only, no site visit was made and no label confirms the resort or the gondola line yet.
-- **Missed:** two documented wildfires, Zaamin (August 2021) and the Chatkal reserve (July 2023). Our map has no patch within 2 km of either. v3 keeps a pixel only if it had trees by a global tree map in 2018 and stays below the forest threshold in both 2024 and 2025, so burnt ground that greens again, or sparse juniper the global maps do not count as trees, drops out.
+- **Missed:** two wildfires reported in the news (`docs/known_events.csv`: date, point, precision, source). Zaamin National Park near Olmali, 1 August 2021, placed by two NASA FIRMS VIIRS hotspots (about ±1 km): the nearest v3 patch, ZAA-2022-0006, is 4.7 km away. Chatkal reserve, 11 July 2023: the report names only sections of the reserve, so the burn can be placed only to about ±12 km; inside the reserve's OSM outline v3 has one patch, BOS-2021-0052 (0.12 ha, presumed fire, 2021), and nothing in 2022–2025 (`results/loss_by_year_unit.csv`). v3 needs trees by a global tree map in 2018 and NDVI below the forest threshold in both 2024 and 2025, so burnt ground that greens again, and most sparse juniper, drops out.
 - **Next step:** a burn-scar layer (dNBR with NASA FIRMS hotspots), checked against these two fires.
 
 Each patch card in the app links to Esri World Imagery Wayback for the high-resolution history of the site; Esri tiles are not embedded or cached by Archa.
 
 ## 1. Team and challenge
+
+<!-- TEAM-WRITES: a team member rewrites sections 1–3 in their own words on 6 Dec; then update the README sentence in section 7 -->
 
 Team Archa. Challenge 4: Deforestation Detection (satellite monitoring of forest loss and degradation), target areas Bostanlyk district and Zaamin district with Zaamin National Park.
 
@@ -122,10 +124,10 @@ Forest inspectors in the two districts learn about clearings from ground inspect
 1. **Composites.** Sentinel-2 L1C, 1 July – 31 August of every year 2018–2025; Cloud Score+ `cs_cdf` ≥ 0.60; snow, water and terrain self-shadow (cos i < 0.25 from the Copernicus DEM) masked per scene; median of at least 3 clear views per pixel (`pipeline/archa/gee/`, `config.py`).
 2. **Baseline (the task minimum).** Forest 2018 = summer NDVI ≥ 0.45; loss = NDVI drop ≥ 0.15 from 2018 to 2025 inside forest 2018; patches of at least 10 pixels (0.1 ha, 8-connected). Thresholds are on the L2A scale and converted to L1C (NDVI_L2A = −0.0226 + 1.2293 · NDVI_L1C, fitted on summer 2023; `docs/runs.md` 17:36). Result: 34,305 ha. The NDVI-threshold forest area drops from 121,553 ha (2018) to 89,038 ha (2025), and most of that drop is not tree loss: summer NDVI ≥ 0.45 also catches meadows and fields, which is exactly what the funnel below shows (`docs/rasters.md`).
 3. **v2.** Baseline, a relative drop of at least 25 %, woody land in 2018 and not cropland: 2,299 ha. 84 % (Bostanlyk) and 90 % (Zaamin) of the baseline area lay on WorldCover grassland or cropland (`docs/runs.md` 18:22).
-4. **v3, the product.** Forest in 2018 and not forest in both 2024 and 2025; trees in 2018 by a strict prior (Hansen tree cover 2000 ≥ 30 %, or WorldCover 2020 trees, or Dynamic World P(trees) ≥ 0.5); not cropland; not within 100 m of a 2018 settlement; then the 0.1 ha minimum again: 93.2 ha in 226 patches (`pipeline/archa/improved.py`).
-5. **Per patch** (`pipeline/archa/process.py`): year = first summer of the drop; presumed cause from NBR, built-up change, FIRMS hotspots and road distance; flags; priority.
+4. **v3, the product.** A baseline loss pixel (forest in 2018, NDVI drop ≥ 0.15 by 2025) with a relative drop ΔNDVI / NDVI_2018 ≤ −25 %; not forest in 2025; in 2024 also below the forest threshold, with a drop ≥ 0.15 from 2018 and at least 3 clear views (20 m yearly series); trees by a strict prior (Hansen tree cover 2000 ≥ 30 %, or WorldCover 2020 trees, or Dynamic World July–August 2018 P(trees) ≥ 0.5); not cropland (WorldCover 2020 cropland or Dynamic World 2018 P(crops) ≥ 0.5); not in a 2018 settlement, meaning the mean Dynamic World 2018 P(built) within 100 m (20 m grid) is below 0.15; then the 0.1 ha minimum again: 93.2 ha in 226 patches (`improved.mask_v3` in `pipeline/archa/improved.py`).
+5. **Per patch** (`pipeline/archa/process.py`): year = the break summer (the largest NDVI drop after which NDVI stays at least 0.1 below its earlier mean); presumed cause from NBR, built-up change, FIRMS hotspots and road distance; flags; priority.
 
-Every rule was written in `docs/runs.md` before its own check points were drawn, and the commit times show the order. v2 was set aside after a spot check read by the AI labeller (0 of 23 decided points real loss; AI-read, not validation: on loss the AI agrees with a person at kappa 0.00, `docs/runs.md` 19:00). The measured reason for v3's two-summer rule, written at 18:45 before any label: 1,678 of v2's 2,299 ha drop only in summer 2025, after the greenest summer of the series (median NDVI of Bostanlyk's 2018 tree land 0.496 in 2024, 0.432 in 2025; `docs/runs.md` 18:45). People's 21 blind controls inside v2 and outside v3 are scored in `results/validation.json` once labelled. v3 was not tuned on labels.
+Each map rule was committed before the labels that checked it: v2 (commit 9acd5d9, 5 Dec 18:25, UTC+5) before the AI labels of its sample S6 (d9a3088, 18:49); v3 (d9a3088) before the points and AI labels of S7 (2a1e91e, 19:00). The counting rules with sample S8 (57d0bd5, 22:29) and the AI tier (6f25ab0, 22:49) were committed before any person's label inside v3. The L1C/L2A rule was committed together with its result (a290066), so git cannot show its order; the clock times in `docs/runs.md` were typed by hand. v2 was set aside after a spot check read by the AI labeller (0 of 23 decided points real loss; AI-read, not validation: on loss the AI agrees with a person at kappa 0.00, `docs/runs.md` 19:00). The measured reason for v3's two-summer rule, written at 18:45 before any label: 1,678 of v2's 2,299 ha drop only in summer 2025, after the greenest summer of the series (median NDVI of Bostanlyk's 2018 tree land 0.496 in 2024, 0.432 in 2025; `docs/runs.md` 18:45). People's 21 blind controls inside v2 and outside v3 are scored in `results/validation.json` once labelled. v3 was not tuned on labels.
 
 | Parameter | Value | Why |
 |---|---|---|
@@ -135,8 +137,8 @@ Every rule was written in `docs/runs.md` before its own check points were drawn,
 | Forest NDVI | ≥ 0.45 (L2A) = 0.3845 (L1C) | Set before any label (`results/stats.json` `thresholds`) |
 | Loss ΔNDVI | ≤ −0.15 (L2A) = −0.122 (L1C) | Same |
 | Minimum patch | 10 pixels = 0.1 ha | The task asks for 0.1–0.5 ha |
-| v3 persistence | not forest in 2024 and 2025 | The v2 check found meadows browned in the single dry summer 2025 |
-| v3 settlement buffer | 100 m around 2018 built-up | The v2 check found yard trees in villages |
+| v3 persistence | below the forest NDVI and ΔNDVI ≤ −0.15 (L2A) from 2018, in both 2024 and 2025; ≥ 3 clear views in 2024 | The AI reading of v2 found meadows browned in the single dry summer 2025 |
+| v3 settlement mask | mean Dynamic World Jul–Aug 2018 P(built) within 100 m ≥ 0.15 (a built-up density, not a distance buffer) | The AI reading of v2 found yard trees in villages |
 
 ### AI models in the data path
 
@@ -194,17 +196,17 @@ Not used although named in the task: Landsat (except through Hansen), Sentinel-1
 ### Limitations
 
 - **Sparse juniper is mostly invisible.** A 10 m summer NDVI threshold and global tree maps miss open juniper canopy, the task's own test case in Zaamin. The median summer NDVI of Zaamin's 2018 tree land is 0.357 (`docs/runs.md` 18:45), below the forest threshold of 0.3845: this is a blind spot of the method, not evidence of no loss.
-- **Two documented wildfires are missed** (see "What it catches and what it misses").
+- **Two wildfires reported in the news are missed** (see "What it catches and what it misses").
 - **The tuning zone is unvalidated until sample S8 is labelled.** It holds 5,322 of the map's 9,321 pixels (`results/validation.json` sizes; `labels/mask_sizes.csv`).
 - **Current labels inside the map are AI-read**, not human. No precision of the product map is claimed until the human labels are in.
-- Losses first seen in summer 2025 are almost absent from v3 (2 patches, 0.48 ha): the rule needs two summers.
+- v3 cannot show a loss that first appears in summer 2025: the rule needs the drop in summer 2024 too. The 2 patches with `year` 2025 (0.48 ha) were already below the forest threshold in 2024 (patch-mean NDVI 0.312 and 0.307, `results/patch_series.csv`); their largest drop came in 2025.
 - A loss just before summer 2018 cannot always be told apart: the reference image pairs of several points start in 2017.
 - `natural_degradation` and the cause confidence are rule outputs with no independent check yet.
-- The OSM road file used for the construction hint (`data/osm/roads.geojson`) is not in the repository; `tools/osm_roads.py` rebuilds it.
+- The OSM road file used for the construction hint (`data/osm/roads.geojson`, downloaded 5 Dec 19:03) is not in the repository; `tools/osm_roads.py` fetches today's OSM instead (section 6 C).
 
 ## 5. Dependencies and installation
 
-Python 3.10 or newer (tested on 3.10.6, Windows 11). All versions are pinned in `requirements.txt`. No account is needed to view the results, run the tests or recompute the accuracy numbers; Earth Engine is needed only to recompute the maps.
+Python 3.10 to 3.13; tested only on 3.10.6 (Windows 11). Python 3.14 and newer cannot install the pins without compiling: numpy 2.2.6, Pillow 11.2.1, pyproj 3.7.1 and pydantic-core 2.27.2 (required by pydantic 2.10.6) publish wheels only up to 3.13 on PyPI; use for example `py -3.13 -m venv .venv`. Direct dependencies are pinned in `requirements.txt`; theirs are not. No account is needed to view the results, run the tests or recompute the accuracy numbers; Earth Engine is needed only to recompute the maps.
 
 ## 6. Running and reproducing
 
@@ -242,18 +244,22 @@ python -m server --offline
 
 `python -m server --check` lists what the app found. Other settings: `ARCHA_PORT` (default 8010), `ARCHA_DATA_DIR` (default `data/`, only `data/aoi/` is read), `ARCHA_TILE_CACHE` (default `data/tiles`), optional `ARCHA_HIRES_TILES` with `ARCHA_HIRES_ATTRIBUTION` (your own high-resolution XYZ source, loaded by the browser, never cached). Way 2 renders our stored Earth Engine assets (`projects/<EE_PROJECT>/assets/archa/…`, written by C), not public collections; only the Hansen layer is computed from a public dataset. Without those assets in your project, use way 1. The built front end `web/dist` is committed on main after the final build (with `git add -f`; `.gitignore` keeps ignoring it for everyday work); to rebuild it (Node 20.19+ or 22.12+): `cd web; npm ci; npm run build`.
 
-**C. Recompute the maps (Earth Engine account and project; tens of EECU-hours, see `docs/runs.md`; not re-run end to end from this README):**
+**C. Recompute the maps (not re-run end to end from this README).** Needs an Earth Engine project (noncommercial). The assets costed in `docs/rasters.md` took about 58 EECU-hours on 5 Dec; a Community project has 150 a month. Each export command only queues batch tasks and returns: before the next group, wait until `earthengine --project your-project task list` shows them COMPLETED (hours).
 
 ```powershell
-$env:EE_PROJECT = "your-project"; earthengine authenticate
-$env:PYTHONPATH = "pipeline"
+$env:EE_PROJECT = "your-project"; $env:PYTHONPATH = "pipeline"; earthengine authenticate
+# 1. L1C/L2A check, forest and NDVI-change baseline, true colour, 20 m yearly series; then wait
 python -m archa.cli level
 python -m archa.cli baseline --level L1C tuning bostanlyk zaamin
 python -m archa.cli patches --stage raster bostanlyk zaamin
-python -m archa.cli patches --stage table bostanlyk zaamin
+# 2. v2 rasters (the funnel's 2,299 ha; no CLI command, only the unattended chain calls it), v3 raster and patch tables; then wait
+python -c "from archa import aoi, cli, patches; cli.init_ee(); print([patches.export_improved_raster(n, aoi.district(n.capitalize())) for n in ('bostanlyk', 'zaamin')])"
 python -m archa.cli v3-export
+# 3. year, cause, priority, statistics; then the products of A
 python -m archa.cli process bostanlyk zaamin --forest --version v3
 ```
+
+Gaps: step 3 needs `data/osm/roads.geojson` (the 5 Dec OSM download, not in the repository); `python tools/osm_roads.py` fetches today's OSM, which can change `dist_road_m`, `cause_detail` and the 73 % construction share. `patches --stage table` builds only the v2 patch tables, which no v3 product reads. The forest GeoTIFFs and the Hansen comparison come from these assets through `tools/ee_exports/` (`docs/rasters.md`).
 
 **D. Notebook, offline from `results/` (no Earth Engine):** in the venv of A, `python -m pip install -r requirements-notebook.txt`, then
 `jupyter nbconvert --to notebook --execute --inplace notebooks/archa_results.ipynb` (or `jupyter notebook notebooks/archa_results.ipynb`).
@@ -279,9 +285,9 @@ It reproduces the funnel, the table by year and district, the charts and map, a 
 
 **AI inside the product.** Three pretrained Google models are part of the data path: Cloud Score+ (cloud mask), Dynamic World (tree, crop and built-up priors of the v3 rule, and `dw_trees_drop`) and AlphaEarth embeddings (`ai_change`, `ai_tier`, a second opinion fixed before the human check). See "AI models in the data path" in section 4. The detection rule itself is not a trained model.
 
-**AI-assisted.** Claude Code (Anthropic) wrote the first draft of almost all code in `pipeline/`, `server/`, `tools/` (exports, GeoTIFFs, headline and accuracy report, AI evidence, morning update, alerts) and `tests/`, of `notebooks/archa_results.ipynb` and of the labelling form `tools/label_form.html` with its instructions `docs/labelling_ru.md`, of much of `web/` (the Tailwind/shadcn redesign is a team member's, commits by `zerosky1221`), and drafts of the documents including this README. Two AI readings stay outside every accuracy number: an AI labeller read Esri Wayback image chips of 100 points (experiment, not validation; `labels/labels_claude_blind*.csv`, chips not in this repository), and in the alert replay an AI read the thumbnails of the 8 candidates (`results/alerts/replay_2025-07-19/ai_preview.json`, [`docs/alerts.md`](docs/alerts.md)). No accuracy number comes from an AI label: `tools/headline.py` and `tools/accuracy_report.py` withhold any metric that counts one.
+**AI-assisted.** Claude Code (Anthropic) wrote the first draft of almost all code in `pipeline/`, `server/`, `tools/` (exports, GeoTIFFs, headline and accuracy report, AI evidence, morning update, alerts) and `tests/`, of `notebooks/archa_results.ipynb` and of the labelling form `tools/label_form.html` with its instructions `docs/labelling_ru.md`, of much of `web/` (the Tailwind/shadcn redesign is a team member's, commits by `zerosky1221`), and drafts of the documents, this README included; the team decides what they say and edits them, and sections 1–3 are rewritten by a team member in their own words (marked `TEAM-WRITES`). Two AI readings stay outside every accuracy number: an AI labeller read Esri Wayback image chips of 100 points (experiment, not validation; `labels/labels_claude_blind*.csv`, chips not in this repository), and in the alert replay an AI read the thumbnails of the 8 candidates (`results/alerts/replay_2025-07-19/ai_preview.json`, [`docs/alerts.md`](docs/alerts.md)). No accuracy number comes from an AI label: `tools/headline.py` and `tools/accuracy_report.py` withhold any metric that counts one.
 
-**Our own work.** The decisions: Sentinel-2 L1C over L2A (rule written before the coverage run), dropping the plain baseline as the product when 84–90 % of it fell on grassland and cropland, setting v2 aside (prompted by an AI-read spot check; the measured reason is that 1,678 of its 2,299 ha drop only in summer 2025), and the v3 rule; each is in `docs/runs.md` before its check. The human labels and the counting rules. Running the pipeline and reading its outputs.
+**Our own work.** The decisions: Sentinel-2 L1C over L2A (rule from our planning notes, committed with its result), dropping the plain baseline as the product when 84–90 % of it fell on grassland and cropland, setting v2 aside (prompted by an AI-read spot check; the measured reason is that 1,678 of its 2,299 ha drop only in summer 2025), and the v3 rule; the v2 and v3 rules were committed before the labels that checked them (commits 9acd5d9, d9a3088, 2a1e91e). The human labels and the counting rules. Running the pipeline and reading its outputs.
 
 **Reused.** Google Earth Engine and the open datasets above; Stehman (2014) estimators; Wilson intervals; FastAPI, React, MapLibre, Tailwind CSS, shadcn/ui, Shapely, pyshp, rasterio; AWS Terrain Tiles for the app's relief.
 
@@ -304,7 +310,7 @@ Per component: [`docs/ai_usage.md`](docs/ai_usage.md).
 | `notebooks/` | `archa_results.ipynb`: offline results notebook, committed with its outputs |
 | `labels/` | Sample designs, labels (people and AI, kept apart), map values at the points, blind batch |
 | `results/` | Every product and report |
-| `docs/` | Run log, scoring plan, AI usage |
+| `docs/` | Run log, scoring plan, AI usage, accuracy report, alerts, rasters, Hansen comparison, licences, labelling instructions, `known_events.csv` (the two news-reported wildfires) |
 | `data/aoi/` | OSM outlines of the districts and protected areas |
 
 ## Licence and attribution

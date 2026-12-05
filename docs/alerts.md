@@ -31,8 +31,8 @@ changed; the module imports the pipeline's thresholds, masks and assets.
   above the same threshold in the latest previous product summer (2024 for a 2025 acquisition).
 - **Product tree land** (`_tree_land`, the masks of the v3 rule, `improved.mask_v3`) = trees in 2018 by the strict
   prior (Hansen treecover2000 ≥ 30 % OR WorldCover 2020 trees OR Dynamic World July–August 2018 P(trees) ≥ 0.5) AND
-  not cropland (WorldCover 2020 class 40 OR Dynamic World 2018 P(crops) ≥ 0.5) AND not within 100 m of a 2018
-  settlement AND not a pixel of an existing v3 site (`loss_v3_<district>` asset). The guard and the scene offset are
+  not cropland (WorldCover 2020 class 40 OR Dynamic World 2018 P(crops) ≥ 0.5) AND outside 2018 settlements (mean Dynamic World
+  2018 P(built) within 100 m below 0.15) AND not a pixel of an existing v3 site (`loss_v3_<district>` asset). The guard and the scene offset are
   computed on forest AND tree land.
 - **Scene offset** = median of (scene NDVI − reference NDVI) over the clear forest on tree land. A single scene is
   hazier or browner as a whole than a two-month median; the offset is subtracted from every pixel first.
@@ -139,7 +139,7 @@ Interactive Earth Engine calls only, 5–6 Dec 2026 (UTC+5); outputs in `results
 
 | Run | Result |
 |---|---|
-| `replay --date 2025-07-19 --district bostanlyk zaamin` → `replay_2025-07-19.json`, `latest.json`, two GeoJSON, thumbnails in `replay_2025-07-19/` | **Bostanlyk** (100 % clear, confirmed by 2025-07-14): **2,983 sites on the single date → 1,429 on two dates → 127 on product tree land → 8 at ≥ 0.5 ha** (13.3 ha). **Zaamin** (92 % of the forest in the footprint, confirmed by 2025-07-17): 796 → 759 → 5 → 0, so the message reads "No new candidates on tree-covered land; 754 changes on other land ignored, 5 on tree land smaller than 0.5 ha" |
+| `replay --date 2025-07-19 --district bostanlyk zaamin` → `replay_2025-07-19.json`, `latest.json`, two GeoJSON, thumbnails in `replay_2025-07-19/` | **Bostanlyk** (100 % clear, confirmed by 2025-07-14; **list cut at 3,000 polygons**, `truncated: true`, all returned sites west of 70.35° E, so the eastern 43 % of the district was not assessed and these counts are a lower bound): **2,983 sites on the single date → 1,429 on two dates → 127 on product tree land → 8 at ≥ 0.5 ha** (13.3 ha). **Zaamin** (92 % of the forest in the footprint, confirmed by 2025-07-17): 796 → 759 → 5 → 0, so the message reads "No new candidates on tree-covered land; 754 changes on other land ignored, 5 on tree land smaller than 0.5 ha" |
 | `check --district bostanlyk --since 2025-06-30 --today 2025-08-31 --no-save` → `check_summer2025_bostanlyk.json` | 28 acquisition days in July–August 2025: 18 assessable, 2 too cloudy (07-09, 07-27), 8 after 15 August (season) |
 | `check --since 2026-11-05 --today 2026-12-05` → `check_2026-12-05.json`, state file written | 13 acquisition days per district, all **no assessment (season)**, though some had 75–83 % clear pixels |
 
@@ -169,7 +169,7 @@ and are attached to the candidates as `ai_preview` (`preview` command), labelled
 | ALR-BOS-20250719-0261 | 0.61 | reservoir shoreline strip below a built-up area turned bare: water level or shore works |
 | ALR-BOS-20250719-0308 | 0.52 | garden or yard inside a lakeside village |
 
-Reading: none of the eight looks like a forest clearing at 10 m. Two are real human land changes (0023 and 0104,
+Reading (the eight alerts in the western part of Bostanlyk): none of them is a clear forest clearing at 10 m; one (0104) shows plausible tree or shrub loss to development. Two are real human land changes (0023 and 0104,
 construction), one is unclear (0134), and five are fields, a garden, a shoreline or no visible change. These are
 cases where the product's 2018 tree prior is wrong at field scale. Tree-land filtering removes 91 % of the two-date
 changes, but the remaining alerts still need a human look.
@@ -177,15 +177,22 @@ changes, but the remaining alerts still need a human look.
 ## Limits
 
 - **Scene noise.** Each acquisition is compared with July–August medians. Haze, thin cloud missed by Cloud
-  Score+, sun angle and drought browning all lower NDVI. On 2025-07-19 two-date confirmation halves the list (2,983 →
-  1,429), product tree land keeps 127 and the size floor 8. Of those 8, the AI-read preview finds no forest clearing. Phenology repeats between scenes, which is why the season ends on 15 August
+  Score+, sun angle and drought browning all lower NDVI. On 2025-07-19, in the part of Bostanlyk that the polygon cap kept (west of about 70.35° E), two-date confirmation halves the list (2,983 →
+  1,429), product tree land keeps 127 and the size floor 8. Of those 8, the AI-read preview reads two as construction sites (one with plausible tree or shrub loss, ALR-BOS-20250719-0104), five as false alarms and one as unclear. Phenology repeats between scenes, which is why the season ends on 15 August
   (621 ha on 2025-08-28 against 93 ha in the whole 2018–2025 v3 map). The scene offset removes only the part
   common to the whole district. Alerts are leads for a look at the imagery, not loss.
+- **Polygon cap.** `detect` keeps the first 3,000 polygons Earth Engine returns (`MAX_FEATURES` in
+  `pipeline/archa/alerts.py`), before the two-date, tree-land and size steps. On 2025-07-19 Bostanlyk reached the cap
+  (`truncated: true`) and the list stops at about 70.35° E, so the eastern 43 % of the district (213,541 of 491,572 ha)
+  was not assessed and the counts are a lower bound. The first version of the rule (commit 2a71b2f) returned a complete
+  list on the same date (343 polygons, `truncated: false`), with 113 sites and one alert (ALR-BOS-20250719-0011,
+  0.59 ha) east of that line. A complete run needs a higher cap or one run per Sentinel-2 tile. The Telegram text
+  does not mention the cap yet.
 - **Short season.** Assessment runs from 1 June to 15 August: about ten weeks a year, with no assessment from
   mid-August to May, by design.
-- **Unvalidated.** No candidate has been checked against imagery or on the ground. The product map v3 itself was
-  checked (45 % of decided points real loss in the AI check, human check pending); the alerts have no accuracy
-  figure at all.
+- **Unvalidated.** No person has looked at any candidate on high-resolution imagery or on the ground; the
+  AI-read thumbnail notes above are not a check. The accuracy of the product map v3 comes only from people's blind
+  labels and is reported in `docs/ACCURACY_REPORT.md`; the alerts have no accuracy figure at all.
 - **Cloud Score+ lag.** Cloud Score+ appears a few days after an acquisition; until then the day is "no assessment"
   and is not re-checked automatically once the state file has moved past it. Re-run `detect --date` for such days.
 - **Reference age.** From 2026 on every scene is compared with summer 2025, so a loss in 2026 stays a candidate in
