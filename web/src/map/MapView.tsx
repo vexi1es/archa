@@ -31,6 +31,7 @@ import { useTerrain } from '@/map/terrain';
 import { MissingTiles } from '@/map/MissingTiles';
 import { CompareSwipe } from '@/map/CompareSwipe';
 import { ValidationPoints } from '@/map/ValidationPoints';
+import { AlertsChip } from '@/map/AlertsChip';
 import { defaultBasemap, isBasemap, overlayOpacity, rasterSource } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING } from '@/map/view';
@@ -559,6 +560,7 @@ export function MapView({ active }: { active: boolean }) {
       <CompareSwipe />
       <MissingTiles />
       <ValidationPoints />
+      <AlertsChip />
 
       <AnimatePresence>
         {noPatches && !drawing ? (

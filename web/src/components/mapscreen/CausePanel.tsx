@@ -126,7 +126,7 @@ export function CausePanel() {
           );
         })}
       </div>
-      <p className="caps mt-1.5 text-[10px] text-forest/85">Causes are presumed · field check needed</p>
+      <p className="line mt-1.5 text-[12px] text-ink-3">Causes are presumed until someone checks on the ground.</p>
     </section>
   );
 }
