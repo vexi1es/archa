@@ -12,8 +12,12 @@ Writes results/headline.json (flat keys, each {value, text, source}) and rewrite
 Rules of the block:
 - the precision of the product map is printed only from labels made by people, blind; AI-read labels appear only
   in a separate paragraph "AI reviewer (experiment, not validation)";
-- a metric whose status in validation.json is not "measured" is printed with the word "preliminary" and its n;
-- recall and F1 are printed with their number of loss points and their interval, or as "not measured yet";
+- a metric with status "n_too_small" or "indicative" is printed with the word "preliminary" and its n; "not_measured"
+  as "not measured yet"; "ai_read" / "partly_ai_read" never as a number (docs/scoring_plan.md amendment 19);
+- recall and F1 are printed with their number of loss points and their interval only when measured, or as "not
+  measured" with the rule (amendments 1 and 20);
+- the task's 50-point line says "met" only when the precision, recall and F1 of v3 are measured from people's labels
+  (amendment 20); README and docs/ACCURACY_REPORT.md print the same text (headline.json requirement_50);
 - the two pretrained models that also look at every site (AlphaEarth tier, Dynamic World drop) get their own paragraph
   "AI second opinion (not validation)", from results/patch_ai_evidence.csv; it never carries a label or an accuracy.
 """
@@ -104,9 +108,12 @@ def load(root=ROOT):
 
 
 def metric_text(m, what, unit="points"):
-    """'0.43 [0.29–0.67], k of n points' plus 'preliminary' when the status is not 'measured'."""
-    if not m or m.get("value") is None:
+    """'0.43 [0.29–0.67], k of n points', with 'preliminary' for n_too_small / indicative; 'not measured yet' for
+    not_measured or no value; 'AI-read, not validation' for ai_read / partly_ai_read."""
+    if not m or m.get("value") is None or m.get("status") == "not_measured":
         return f"{what}: not measured yet"
+    if m.get("status") in ("ai_read", "partly_ai_read"):  # amendment 19: never printed as a result
+        return f"{what}: AI-read, not validation"
     n = m.get("n")
     ci = f" [{m['lo']:.2f}–{m['hi']:.2f}]" if m.get("lo") is not None and m.get("hi") is not None else " (no interval)"
     kn = f", {m['k']} of {n} {unit}" if m.get("k") is not None else f", n = {n} {unit}"
@@ -122,16 +129,50 @@ def recall_text(m, what, unit="reference-loss points"):
 
 
 RECALL_RULE_SHORT = ("the plan counts recall and F1 as measured only with at least 10 loss points found outside the map "
-                     "(docs/scoring_plan.md, amendment 1), which the blind batch (61 points inside v3, 21 in v2 outside v3) "
-                     "cannot give")
+                     "and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the "
+                     "blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give")
 RECALL_RULE = ("Recall and F1 of the product map from people: not measured, because the plan counts them as measured only "
-               "with at least 10 loss points found outside the map (`docs/scoring_plan.md`, amendment 1), which the blind "
-               "batch (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the "
-               "agreement with Hansen below and the two missed wildfires (section \"What it catches and what it misses\").")
+               "with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate "
+               "(`docs/scoring_plan.md`, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 "
+               "outside v3) cannot give; reported instead: precision from people, the agreement with Hansen below and the "
+               "two missed wildfires (section \"What it catches and what it misses\").")
 
 
 def ls_ai(v):
     return bool(v.get("label_source", {}).get("ai"))
+
+
+def requirement_state(person_points, precision_measured, recall_f1_measured):
+    if person_points >= 50 and precision_measured and recall_f1_measured:
+        return "met"
+    return "partly_met" if person_points >= 50 and precision_measured else "not_met"
+
+
+def ai_reader_counts(inp):
+    """What the AI labeller alone said inside v3: (k yes, n decided, unclear) over the points whose counted label is
+    still the AI's (results/validation_points.csv), so people's labels are never credited to the AI. None if unknown."""
+    rows = inp.get("validation_points")
+    if not rows:  # no per-point file: fall back to the scorer's k and n
+        return None
+    c = Counter(r.get("v3_category") for r in rows if r.get("label_source") == "ai" and r.get("v3") == "1")
+    return c["correct"], c["correct"] + c["false alarm"], c["unclear"]
+
+
+def requirement_text(person_points, inside, precision_measured, recall_f1_measured):
+    """The task's line (Challenge 4, core deliverable 5): at least 50 manual points reporting precision, recall and
+    F1. "Met" only when all three are measured from people's labels (docs/scoring_plan.md, amendment 20);
+    precision_measured: v3's precision is people's only and its status is "measured"."""
+    if person_points >= 50 and precision_measured and recall_f1_measured:
+        state = "met: precision, recall and F1 of the product map are measured from people's labels"
+    elif person_points >= 50 and precision_measured:
+        state = "partly met: at least 50 points, but only precision is measured; recall and F1 are not (see below)"
+    elif person_points >= 50:
+        state = ("not met yet: at least 50 points, but the precision of the product map from people is still "
+                 "preliminary or withheld, and recall and F1 are not measured")
+    else:
+        state = f"not met yet: {person_points} points so far"
+    return (f"Manual validation (the task asks for at least 50 points reporting precision, recall and F1): {state}. "
+            f"Points with a person's label in `labels/`: {person_points}; decided inside the map: {inside}.")
 
 
 def recall_measured(v3):
@@ -284,10 +325,12 @@ def people_fields(inp, put):
         put("human_v3_f1", {k: f1.get(k) for k in ("value", "lo", "hi", "n", "status")},
             metric_text(f1, "F1") + f"; status {f1.get('status')}", "results/validation.json loss[v3].f1 (label_source.ai = 0)")
     else:
-        why = (f"{ls.get('ai', 0)} AI-read labels are counted in the loss sample" if ls.get("ai")
+        # amendment 20: a recall the plan leaves unmeasured is "not measured", whoever labelled the points
+        ai_reason = ls.get("ai") and v3["recall"].get("status") != "not_measured"
+        why = (f"pending: {ls.get('ai', 0)} AI-read labels are counted in the loss sample" if ai_reason
                else "not measured: " + RECALL_RULE_SHORT)
-        put("human_v3_recall", None, ("pending: " if ls.get("ai") else "") + why, "results/validation.json loss[v3].recall")
-        put("human_v3_f1", None, ("pending: " if ls.get("ai") else "") + why, "results/validation.json loss[v3].f1")
+        put("human_v3_recall", None, why, "results/validation.json loss[v3].recall")
+        put("human_v3_f1", None, why, "results/validation.json loss[v3].f1")
 
     # 4. forest / non-forest mask (Stage A), map-independent points labelled by people
     fm = (v.get("forest_mask") or [None])[0]
@@ -493,16 +536,22 @@ def build(inp):
             lines.append("| " + " | ".join(str(x) for x in five.values()) + " |")
             lines.append("")
         n_in = n if n else 0
-        if n_in < 50:
-            lines.append(f"- The ≥50-point manual validation requirement is met across {lp['person']} points labelled by people "
-                         f"(sample points with a person label in `labels/`; inside the map: {n_in}).")
-        if recall_measured(v3) and not ls_ai(v):
-            lines.append("- " + recall_text(v3["recall"], "Recall of the product map") + ".")
-            lines.append("- " + recall_text(v3["f1"], "F1 of the product map") + ".")
+        prec_people = human_only and prec.get("status") == "measured"
+        rf_people = recall_measured(v3) and not ls_ai(v)
+        req = requirement_text(lp["person"], n_in, prec_people, rf_people)
+        put("requirement_50", requirement_state(lp["person"], prec_people, rf_people), req,
+            "labels/ (person points), results/validation.json loss[v3] (docs/scoring_plan.md amendment 20)")
+        lines.append("- " + req)
+        if rf_people:
+            lines.append("- " + recall_text(v3["recall"], "Recall of the product map (outside the tuning box plus 500 m, "
+                                            "amendment 18)") + ".")
+            lines.append("- " + recall_text(v3["f1"], "F1 of the product map (outside the tuning box plus 500 m)") + ".")
         else:
             lines.append("- " + RECALL_RULE)
     else:
         put("validation_state", "pending_human", PENDING, "no person label inside the map in results/validation.json")
+        put("requirement_50", requirement_state(lp["person"], False, False), requirement_text(lp["person"], 0, False, False),
+            "labels/ (person points), results/validation.json loss[v3] (docs/scoring_plan.md amendment 20)")
         lines.append(f"- {PENDING}")
         lines.append("- " + RECALL_RULE)
 
@@ -533,21 +582,24 @@ def build(inp):
     if second:
         lines += ["", f"**AI second opinion (not validation).** {second}"]
 
-    # AI reviewer: never as validation
+    # AI reviewer: never as validation, and only the AI's own labels (amendment 19: a precision can be partly AI-read)
     ai_n = src.get("ai", 0)
     agr = (v.get("agreement") or {}).get("ai_vs_people_loss") or {}
-    if ai_n:
-        put("ai_reviewer_v3", {"k": prec["k"], "n": prec["n"]}, f"{prec['k']} of {prec['n']} decided points",
-            "results/validation.json loss[v3].precision (labels: ai)")
+    own = ai_reader_counts(inp)
+    k_ai, n_ai, u_ai = own if own else (prec["k"], prec["n"], v3["counts"].get("uncertain", 0))
+    if ai_n and n_ai:
+        put("ai_reviewer_v3", {"k": k_ai, "n": n_ai}, f"{k_ai} of {n_ai} decided points",
+            "results/validation_points.csv (rows inside v3 whose counted label is the AI's)")
         agr_text = ""
         if agr.get("n"):
             agr_text = (f" On {agr['n']} calibration points labelled by both the AI and a person, they agreed on loss "
                         f"{pct(agr['raw'])} of the time (Cohen's kappa {agr['kappa']:.2f}).")
             put("ai_vs_person_loss_kappa", agr["kappa"], f"{agr['kappa']:.2f}", "results/validation.json agreement.ai_vs_people_loss")
         lines.append("")
+        where = " that people have not labelled yet" if src.get("person") else ""
         lines.append(f"**AI reviewer (experiment, not validation).** An AI labeller read Esri Wayback image chips of points "
-                     f"inside the map and called {prec['k']} of {prec['n']} decided points real loss "
-                     f"({v3['counts'].get('uncertain', 0)} more were unclear). These labels are not counted as validation "
+                     f"inside the map{where} and called {k_ai} of {n_ai} decided points real loss "
+                     f"({u_ai} more were unclear). These labels are not counted as validation "
                      f"and are published as AI labels in `labels/labels_claude_blind*.csv`.{agr_text}")
 
     head = [

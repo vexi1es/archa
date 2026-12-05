@@ -69,7 +69,32 @@ def test_human_labels_not_measured_are_preliminary_with_n(inputs):
     assert "Recall and F1 of the product map from people: not measured, because the plan counts them" in block
     assert out["human_v3_recall"]["value"] is None and out["human_v3_f1"]["value"] is None
     assert "1.00" not in block
-    assert "≥50-point manual validation requirement is met across" in block
+    # amendment 20: the task's 50-point line never says "met" while recall and F1 are not measured
+    assert "Manual validation (the task asks for at least 50 points reporting precision, recall and F1): " in block
+    assert "requirement is met" not in block and "): met:" not in block
+
+
+def test_requirement_is_met_only_with_recall_and_f1_measured():
+    assert "): partly met: at least 50 points, but only precision is measured" in headline.requirement_text(82, 49, True, False)
+    assert "): not met yet: at least 50 points, but the precision" in headline.requirement_text(82, 49, False, False)
+    assert "): not met yet: 40 points so far" in headline.requirement_text(40, 30, True, True)
+    assert "): met: precision, recall and F1" in headline.requirement_text(82, 49, True, True)
+    assert "decided inside the map: 49" in headline.requirement_text(82, 49, True, False)
+    assert [headline.requirement_state(*a) for a in ((82, True, True), (82, True, False), (82, False, False), (40, True, True))] \
+        == ["met", "partly_met", "not_met", "not_met"]
+
+
+def test_ai_reviewer_counts_only_the_ai_labels(inputs):
+    """Amendment 19: with a partly AI-read precision, the AI paragraph never credits people's labels to the AI."""
+    v = without_people(copy.deepcopy(inputs["validation"]))
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    v3["precision"].update({"labels": {"person": 40, "ai": 13}, "k": 25, "n": 53, "value": 0.5, "status": "partly_ai_read"})
+    rows = ([{"label_source": "ai", "v3": "1", "v3_category": c} for c in ["correct"] * 6 + ["false alarm"] * 7 + ["unclear"] * 3]
+            + [{"label_source": "person", "v3": "1", "v3_category": "correct"}] * 19)
+    out, block = headline.build({**inputs, "validation": v, "validation_points": rows, "product_points": None, "person_labels": None})
+    assert "25 of 53" not in block
+    assert "that people have not labelled yet and called 6 of 13 decided points real loss (3 more were unclear)" in block
+    assert out["ai_reviewer_v3"]["value"] == {"k": 6, "n": 13}
 
 
 def test_five_counts_from_the_tally(inputs):
@@ -143,7 +168,8 @@ def test_no_recall_number_without_the_plan_and_no_v2_screening(inputs):
     for m in ("recall", "f1"):
         v3[m]["status"] = "measured"
     out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None, "validation_points": []})
-    assert out["human_v3_recall"]["value"]["value"] == 0.83 and "Recall of the product map: 0.83" in block
+    assert out["human_v3_recall"]["value"]["value"] == 0.83
+    assert "Recall of the product map (outside the tuning box plus 500 m, amendment 18): 0.83" in block
 
 
 def test_readme_block_is_replaced_in_place():

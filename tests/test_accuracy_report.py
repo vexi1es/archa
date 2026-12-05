@@ -66,18 +66,33 @@ def test_human_labels_are_shown_with_k_of_n_interval_and_status(inputs):
     v3 = next(r for r in v["loss"] if r["version"] == "v3")
     v3["precision"].update({"labels": {"person": 40}, "k": 21, "n": 40, "value": 0.5612, "lo": 0.41, "hi": 0.70,
                             "status": "measured"})
-    v3["recall"].update({"value": 0.8, "lo": 0.5, "hi": 0.95, "k": 12, "n": 15, "status": "n_too_small"})
+    v3["recall"].update({"value": 0.8, "lo": 0.5, "hi": 0.95, "k": 12, "n": 15, "status": "not_measured"})
     v["label_source"] = {"person": 60, "ai": 0}
     text = report.build({**inputs, "validation": v, "product_points": None, "person_labels": None})
     head = validation_part(text)
     assert "| v3, the product map | Precision | 0.56 | 21 of 40 | 0.41–0.70 | measured |" in head
-    # recall is "n too small" in the scorer: the plan (amendment 1) does not allow it to be printed as a number
-    assert "|  | Recall | – | – | – | not measured (amendment 1" in head and "| 0.80 | 12 of 15" not in head
+    # recall is "not measured" in the scorer (amendments 1 and 20): never printed as a number
+    assert "|  | Recall | – | – | – | not measured (amendments 1 and 20" in head and "| 0.80 | 12 of 15" not in head
     v3["recall"].update({"status": "measured"})
     v3["f1"].update({"value": 0.66, "lo": 0.5, "hi": 0.8, "status": "measured"})
     head = validation_part(report.build({**inputs, "validation": v, "product_points": None, "person_labels": None}))
     assert "|  | Recall | 0.80 | 12 of 15 | 0.50–0.95 | measured |" in head
     assert "Precision of the product map v3 from people's labels" not in text  # no longer listed as not measured
+
+
+def test_fifty_points_are_not_called_met_without_recall_and_f1(inputs):
+    """Amendment 20: at least 50 points with precision only is "partly met", never "met"."""
+    v = copy.deepcopy(inputs["validation"])
+    v["label_source"] = {"person": 82, "ai": 0}
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    v3["precision"].update({"labels": {"person": 49}, "k": 30, "n": 49, "value": 0.6, "lo": 0.45, "hi": 0.73, "status": "measured"})
+    lp = {**inputs["label_points"], "person": 82}
+    text = report.build({**inputs, "validation": v, "label_points": lp, "product_points": None, "person_labels": None})
+    assert "): partly met: at least 50 points, but only precision is measured" in text
+    assert "The requirement is met." not in text and "): met:" not in text
+    v3["precision"].update({"labels": {"person": 40, "ai": 9}, "status": "partly_ai_read"})
+    text = report.build({**inputs, "validation": v, "label_points": lp, "product_points": None, "person_labels": None})
+    assert "): not met yet: at least 50 points, but the precision of the product map from people is still" in text
 
 
 def test_hansen_file_pending_or_rendered(inputs):

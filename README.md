@@ -25,7 +25,7 @@ Archa turns Sentinel-2 summer images of Bostanlyk and Zaamin districts (Uzbekist
 **Validation**
 
 - Human blind validation of the map: scheduled for 6 Dec 07:00–08:30, 61 points inside the map plus 21 controls; the result replaces this line.
-- Recall and F1 of the product map from people: not measured, because the plan counts them as measured only with at least 10 loss points found outside the map (`docs/scoring_plan.md`, amendment 1), which the blind batch (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen below and the two missed wildfires (section "What it catches and what it misses").
+- Recall and F1 of the product map from people: not measured, because the plan counts them as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (`docs/scoring_plan.md`, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen below and the two missed wildfires (section "What it catches and what it misses").
 - Forest/non-forest mask accuracy (map-independent points labelled by people): not measured yet.
 - Agreement with Hansen GFC 2019–2024, tree cover ≥ 10 %, by area (Hansen is not ground truth and is one of v3's tree priors): precision-like 11.6 % (10.80 / 93.21 ha), recall-like 44.2 % (10.80 / 24.43 ha), F1-like 18.4 % (2 × overlap / (ours + Hansen)); Zaamin 0 of 5.68 ha (`results/hansen_comparison.csv`).
 
