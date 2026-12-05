@@ -49,7 +49,7 @@ export function PlaceLabels() {
       const m = new Marker({ element: box, anchor: p.kind === 'peak' ? 'bottom' : 'center' })
         .setLngLat(f.geometry.coordinates as [number, number])
         .addTo(map);
-      const major = MAJOR.findIndex((r) => r.test(p.name));
+      const major = p.kind === 'town' || p.kind === 'reservoir' ? MAJOR.findIndex((r) => r.test(p.name)) : -1;
       markers.push({
         m,
         kind: p.kind,

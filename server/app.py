@@ -109,7 +109,14 @@ def build_stamp():
     if stamp.exists():
         try:
             b = json.loads(stamp.read_text(encoding="utf-8"))
-            return {"commit": b.get("commit", "unknown"), "built_at": b.get("built_at", "")[:16].replace("T", " ")}
+            from datetime import datetime
+
+            when = b.get("built_at", "")
+            try:  # the build writes UTC; show the laptop's local time
+                when = datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+            except ValueError:
+                when = when[:16].replace("T", " ")
+            return {"commit": b.get("commit", "unknown"), "built_at": when}
         except ValueError:
             pass
     try:
