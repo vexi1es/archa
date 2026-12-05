@@ -182,6 +182,11 @@ def cmd_serve(args):
 
 
 def main():
+    import sys
+
+    for stream in (sys.stdout, sys.stderr):  # "≥", "–" on a cp1251 / cp866 console: print, never crash
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     p = argparse.ArgumentParser(prog="archa")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("level", help="L2A or L1C for July-August 2018").set_defaults(func=cmd_level)

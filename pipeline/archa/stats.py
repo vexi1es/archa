@@ -55,6 +55,21 @@ def forest_areas():
     return rows
 
 
+def analysed_share(districts, outlines):
+    """Share of the two districts' area that was analysed: each district's share weighted by its outline area
+    (true m² on EPSG:32642). A plain mean of the two shares (the earlier formula) gave 0.9861 instead of 0.9826."""
+    if not districts:
+        return None
+    import pyproj
+    from shapely.ops import transform
+
+    to_utm = pyproj.Transformer.from_crs("EPSG:4326", config.CRS, always_xy=True).transform
+    w = {u["unit"]: transform(to_utm, outlines[u["unit"]]).area for u in districts if u["unit"] in outlines}
+    if len(w) != len(districts):
+        return sum(u["analysed_share"] for u in districts) / len(districts)
+    return sum(u["analysed_share"] * w[u["unit"]] for u in districts) / sum(w.values())
+
+
 def loss_tables(fc, units_rows):
     """Summary, by year, by cause and by unit from the patch layer (OSM outlines, approximate)."""
     feats = fc["features"]
@@ -78,7 +93,7 @@ def loss_tables(fc, units_rows):
     districts = [u for u in units_rows if u["unit_type"] == "district"]
     f18 = sum(u["forest_2018_ha"] for u in districts) or None
     f25 = sum(u["forest_2025_ha"] for u in districts) or None
-    share = sum(u["analysed_share"] for u in districts) / len(districts) if districts else None
+    share = analysed_share(districts, {name: g for kind, name, g in shapes if kind == "district"})
     base = sum(u.get("loss_baseline_ha") or 0 for u in districts) or None
     cand = sum(u.get("loss_v2_candidates_ha") or 0 for u in districts) or None
     summary = {"forest_2018_ha": f18, "forest_2025_ha": f25, "loss_ha": loss_ha, "loss_baseline_ha": base,

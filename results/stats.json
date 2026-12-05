@@ -8,7 +8,7 @@
   "loss_version": "v3: forest in 2018, not forest in 2024 and 2025, on tree land, outside cropland and settlements (docs/runs.md)",
   "loss_pct_forest_2018": 0.077,
   "patches": 226,
-  "analysed_share": 0.9861,
+  "analysed_share": 0.9826,
   "loss_ha_last_summer_only": 0.48,
   "patches_confirmed": 224
  },

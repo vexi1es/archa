@@ -20,8 +20,8 @@
   "source": "results/stats.json summary.patches"
  },
  "analysed_share": {
-  "value": 0.9861,
-  "text": "99 %",
+  "value": 0.9826,
+  "text": "98 %",
   "source": "results/stats.json summary.analysed_share"
  },
  "bostanlyk_patches": {
@@ -133,6 +133,111 @@
   "value": "pending_human",
   "text": "Human blind validation of the map: scheduled for 6 Dec 07:00–08:30, 61 points inside the map plus 21 controls; the result replaces this line.",
   "source": "no person label inside the map in results/validation.json"
+ },
+ "human_v3_precision": {
+  "value": null,
+  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
+  "source": "results/validation.json loss[v3].precision"
+ },
+ "human_v3_points": {
+  "value": null,
+  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
+  "source": "human_v3_precision"
+ },
+ "human_v3_counts": {
+  "value": null,
+  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
+  "source": "results/validation_points.csv"
+ },
+ "human_v3_recall": {
+  "value": null,
+  "text": "pending: 38 AI-read labels are counted in the loss sample",
+  "source": "results/validation.json loss[v3].recall"
+ },
+ "human_v3_f1": {
+  "value": null,
+  "text": "pending: 38 AI-read labels are counted in the loss sample",
+  "source": "results/validation.json loss[v3].f1"
+ },
+ "forest_mask_person": {
+  "value": null,
+  "text": "pending: no decided map-independent point labelled by a person (the team's 251-point sheets)",
+  "source": "results/validation.json forest_mask[0]"
+ },
+ "ai_tier_patches": {
+  "value": 122,
+  "text": "122",
+  "source": "results/patch_ai_evidence.csv (ai_tier = high, count)"
+ },
+ "ai_tier_ha": {
+  "value": 72.37,
+  "text": "72.4 ha",
+  "source": "results/patch_ai_evidence.csv (ai_tier = high, sum of area)"
+ },
+ "ai_tier_low_patches": {
+  "value": 104,
+  "text": "104",
+  "source": "results/patch_ai_evidence.csv (ai_tier = low, count)"
+ },
+ "ai_tier_low_ha": {
+  "value": 20.84,
+  "text": "20.8 ha",
+  "source": "results/patch_ai_evidence.csv (ai_tier = low, sum of area)"
+ },
+ "ai_tier_person": {
+  "value": null,
+  "text": "pending: no decided person label in the high tier yet",
+  "source": "results/validation.json v3_precision_by_ai_tier.high"
+ },
+ "ai_tier_low_person": {
+  "value": null,
+  "text": "pending: no decided person label in the low tier yet",
+  "source": "results/validation.json v3_precision_by_ai_tier.low"
+ },
+ "false_alarm_example": {
+  "value": null,
+  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
+  "source": "results/validation_points.csv"
+ },
+ "draw_area_counts": {
+  "value": {
+   "sites": 36,
+   "ha": 19.55,
+   "polygon": [
+    [
+     70.235,
+     41.8
+    ],
+    [
+     70.315,
+     41.8
+    ],
+    [
+     70.315,
+     41.845
+    ],
+    [
+     70.235,
+     41.845
+    ]
+   ],
+   "years": [
+    2019,
+    2024
+   ],
+   "rule": "sites that intersect the polygon, year in the period (the app's selection rule)"
+  },
+  "text": "36 sites, 19.6 ha",
+  "source": "results/loss_patches.geojson, polygon headline.DRAW_AREA = storyboard step 'draw'"
+ },
+ "v2_screening": {
+  "value": {
+   "real": 10,
+   "decided": 38,
+   "labels": "ai"
+  },
+  "text": "10 of 38 decided points inside v2 are real loss (ai labels)",
+  "source": "results/validation.json loss[v2].precision"
  },
  "ai_reviewer_v3": {
   "value": {

@@ -17,6 +17,15 @@ def inputs():
     return headline.load(ROOT)
 
 
+def without_people(v):
+    """The committed results before people's labels (forest mask, tiers), whatever labels/ holds today."""
+    for r in v.get("forest_mask", []):
+        for m in ("ua", "pa", "f1"):
+            r[m].update({"value": None, "lo": None, "hi": None, "status": "not_measured"})
+    v.get("v3_precision_by_ai_tier", {})["person_labels"] = 0
+    return v
+
+
 def test_numbers_come_from_the_results(inputs):
     out, _ = headline.build(inputs)
     stats = json.loads((ROOT / "results" / "stats.json").read_text(encoding="utf-8"))
@@ -31,10 +40,11 @@ def test_numbers_come_from_the_results(inputs):
 
 
 def test_ai_labels_never_appear_as_validation(inputs):
-    v = copy.deepcopy(inputs["validation"])
+    v = without_people(copy.deepcopy(inputs["validation"]))
     v3 = next(r for r in v["loss"] if r["version"] == "v3")
     v3["precision"]["labels"] = {"ai": 23}
-    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None})
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None,
+                                 "validation_points": []})
     assert out["validation_state"]["value"] == "pending_human"
     assert "v3_precision_human" not in out
     validation_part = block.split("**AI reviewer")[0]
@@ -45,14 +55,17 @@ def test_ai_labels_never_appear_as_validation(inputs):
 
 
 def test_human_labels_not_measured_are_preliminary_with_n(inputs):
-    v = copy.deepcopy(inputs["validation"])
+    v = without_people(copy.deepcopy(inputs["validation"]))
     v3 = next(r for r in v["loss"] if r["version"] == "v3")
     v3["precision"].update({"labels": {"person": 30}, "k": 12, "n": 30, "value": 0.4, "lo": 0.25, "hi": 0.58,
                             "status": "n_too_small"})
     v3["recall"].update({"value": 1.0, "lo": None, "hi": None, "n": 12})
-    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None})
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None,
+                                 "validation_points": []})
     assert out["validation_state"]["value"] == "human"
-    assert "preliminary precision 12/30" in block and "n = 30 blind human points inside the map" in block
+    assert "preliminary precision by area 0.40, 95 % interval 0.25–0.58" in block
+    assert "12 of 30 blind human points inside the map are real loss" in block
+    assert out["v3_precision_human"]["value"] == 0.4  # the area estimate, the value its interval belongs to
     assert "Recall of the product map: not measured yet (12 reference-loss points so far)" in block
     assert "1.00" not in block
     assert "≥50-point manual validation requirement is met across" in block
