@@ -23,7 +23,7 @@ export default defineConfig(async ({ command, mode }) => {
     plugins.push(mockApi());
   }
 
-  const api = env.ARCHA_API ?? 'http://127.0.0.1:8000';
+  const api = env.ARCHA_API ?? 'http://127.0.0.1:8010';
 
   return {
     root: webDir,

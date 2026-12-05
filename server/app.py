@@ -1,7 +1,8 @@
 """Archa API (SPEC §14.4): one FastAPI process on 127.0.0.1, files only, no database.
 
 Run from the repository root:  python -m server            (or add --offline: cached tiles only, no Earth Engine)
-Environment: ARCHA_OFFLINE=1 never calls Earth Engine; ARCHA_TILE_CACHE moves the tile cache (default data/tiles).
+Environment: ARCHA_OFFLINE=1 never calls Earth Engine; ARCHA_DATA_DIR moves data/ (default <repo>/data);
+ARCHA_TILE_CACHE moves the tile cache (default <data>/tiles); ARCHA_PORT sets the port of `python -m server` (default 8010).
 """
 import csv
 import io
@@ -28,7 +29,9 @@ from archa import config
 
 ROOT = config.ROOT
 RESULTS = ROOT / "results"
-TILE_CACHE = Path(os.environ.get("ARCHA_TILE_CACHE") or config.DATA / "tiles")  # <layer>/<z>/<x>/<y>.png
+DATA_DIR = Path(os.environ.get("ARCHA_DATA_DIR") or config.DATA)  # only aoi/ is read at run time
+AOI_FILE = DATA_DIR / config.AOI_FILE.relative_to(config.DATA)
+TILE_CACHE = Path(os.environ.get("ARCHA_TILE_CACHE") or DATA_DIR / "tiles")  # <layer>/<z>/<x>/<y>.png
 WEB_DIST = ROOT / "web" / "dist"
 OFFLINE = os.environ.get("ARCHA_OFFLINE") == "1"  # serve cached tiles only, never call Earth Engine
 EE_RETRY_AFTER_S = 60  # after an Earth Engine failure, do not try again for this long
@@ -67,7 +70,7 @@ def patches_fc():
 
 def units():
     """District and protected-area outlines with canonical English names (SPEC §14.4)."""
-    fc = json.loads(config.AOI_FILE.read_text(encoding="utf-8"))
+    fc = json.loads(AOI_FILE.read_text(encoding="utf-8"))
     d, p = [], []
     for f in fc["features"]:
         osm = f["properties"]["osm"]
