@@ -214,7 +214,8 @@ def _fetch(job):
             r = requests.get(url, timeout=30)
         except requests.RequestException as e:
             r, msg = None, str(e)
-        if r is not None and r.status_code == 200 and r.content.startswith(b"\x89PNG"):
+        # Earth Engine sends JPEG for fully opaque tiles, PNG otherwise; both are kept as is (browsers sniff the type)
+        if r is not None and r.status_code == 200 and r.content[:3] in (b"\x89PN", b"\xff\xd8\xff"):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(r.content)
             with err_lock:
@@ -260,9 +261,35 @@ def main():
     say("already cached:", len(jobs) - len(todo), "| to fetch:", len(todo))
     if a.plan:
         return
+    # map ids first, one layer at a time in this thread (a hanging Earth Engine call then shows here, not as a
+    # silent stall of every worker waiting on the server module's lock)
+    for layer in sorted({j[0] for j in todo} - {"terrain"}):
+        for attempt in range(3):
+            try:
+                app._ee_down_until = 0.0
+                app._tile_url(layer)
+                break
+            except Exception as e:
+                say("map id", layer, "failed:", str(e)[:200])
+                time.sleep(10)
+    say("map ids ready")
     done = {"ok": 0, "fail": 0, "skip": 0}
     nbytes = 0
     t0 = time.time()
+    progress = {"n": 0, "at": time.time()}
+
+    def watchdog():  # a heartbeat each minute; no tile for 6 minutes means a hang: exit so the run can resume
+        last = -1
+        while True:
+            time.sleep(60)
+            say(f"heartbeat: {progress['n']}/{len(todo)} done, ok {done['ok']} fail {done['fail']}")
+            if progress["n"] == last and time.time() - progress["at"] > 360:
+                say("STOPPED: no progress for 6 minutes (hang); run again to resume")
+                os._exit(3)
+            if progress["n"] != last:
+                last, progress["at"] = progress["n"], time.time()
+
+    threading.Thread(target=watchdog, daemon=True).start()
     try:
         with ThreadPoolExecutor(a.workers) as ex:
             futs = [ex.submit(fetch, j) for j in todo]
@@ -270,7 +297,8 @@ def main():
                 status, n = f.result()
                 done[status] += 1
                 nbytes += n
-                if i % 250 == 0 or i == len(todo):
+                progress["n"] = i
+                if i % 500 == 0 or i == len(todo):
                     rate = i / max(1e-6, time.time() - t0)
                     say(f"{i}/{len(todo)} ok {done['ok']} fail {done['fail']} | {nbytes / 1e6:.1f} MB | {rate:.1f}/s"
                         f" | ~{(len(todo) - i) / max(rate, 1e-6) / 60:.0f} min left")

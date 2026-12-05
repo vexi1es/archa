@@ -21,7 +21,7 @@ import { ErrorState } from '@/components/States';
 import { BRAND, CAUSES, CAUSE_GROUPS, causeLabel, yearPalette } from '@/lib/colors';
 import { formatArea } from '@/lib/format';
 import { geometryBBox, polygonCentroid, type AreaGeometry, type BBox } from '@/lib/geo';
-import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
+import { DUR, EASE_OUT, flyMs, prefersReducedMotion } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { resolveArea } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
@@ -45,6 +45,7 @@ const BASE_STYLE: StyleSpecification = {
 };
 const PATCH_LAYERS = [
   'patches-fill',
+  'patches-glow',
   'patches-halo',
   'patches-line',
   'patches-hover',
@@ -55,6 +56,51 @@ const PATCH_LAYERS = [
   'points-selected',
 ];
 const HIT_LAYERS = ['patches-fill', 'points'];
+
+type Ex = ExpressionSpecification;
+type Num = number | Ex;
+const mul = (a: Num, f: Num): Num => (f === 1 ? a : a === 1 ? f : (['*', a, f] as Ex));
+const inPeriod = (p: { from: number; to: number }): Ex => ['all', ['>=', ['get', 'year'], p.from], ['<=', ['get', 'year'], p.to]];
+const sqrtArea: Ex = ['sqrt', ['max', ['to-number', ['get', 'area'], 0.1], 0.01]];
+
+/**
+ * Opacity and size of the sites. `f` is each site's visibility (1 shown, 0 hidden, in between while the period
+ * changes: sites fade in and out instead of popping); `grow` scales the markers of sites that are appearing.
+ */
+function sitePaint(f: Num, grow: Num = 1): Record<string, Record<string, unknown>> {
+  return {
+    'patches-fill': {
+      // close in, the fill fades to an outline so the picture under the site stays visible
+      'fill-opacity': [
+        'interpolate', ['linear'], ['zoom'],
+        10, mul(hovered(0.7, 0.45), f),
+        13, mul(hovered(0.85, 0.62), f),
+        14, mul(hovered(0.5, 0.32), f),
+        15, mul(hovered(0.18, 0.06), f),
+      ],
+    },
+    'patches-glow': { 'line-opacity': mul(0.5, f) },
+    'patches-halo': { 'line-opacity': mul(0.8, f) },
+    'patches-line': { 'line-opacity': f },
+    points: {
+      // markers in proportion to the site's area (radius ∝ √area), so big sites read first
+      'circle-radius': [
+        'interpolate', ['linear'], ['zoom'],
+        7, mul(['+', 2.4, ['*', 1.9, sqrtArea], hovered(1.6, 0)], grow),
+        12, mul(['+', 4.2, ['*', 3.4, sqrtArea], hovered(2, 0)], grow),
+      ],
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, f, 13.8, 0],
+      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, f, 13.8, 0],
+    },
+  };
+}
+
+function applyPaint(map: MlMap, paint: Record<string, Record<string, unknown>>) {
+  for (const [layer, props] of Object.entries(paint)) {
+    if (!map.getLayer(layer)) continue;
+    for (const [k, v] of Object.entries(props)) map.setPaintProperty(layer, k as never, v as never);
+  }
+}
 
 function colorExpr(colorBy: ColorBy, years: Record<number, string>): ExpressionSpecification {
   if (colorBy === 'cause') {
@@ -210,6 +256,19 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
         ],
       },
     });
+    // a soft glow in the site's own colour: the outline reads on dark forest, bare slopes and snow alike
+    map.addLayer({
+      id: 'patches-glow',
+      type: 'line',
+      source: 'patches',
+      minzoom: 10,
+      paint: {
+        'line-color': color,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10],
+        'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 6],
+        'line-opacity': 0.5,
+      },
+    });
     // the deck's patch: a light halo under a dashed ink outline, readable on dark forest and on bare slopes
     map.addLayer({
       id: 'patches-halo',
@@ -267,7 +326,7 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       paint: {
         'circle-color': color,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, hovered(5, 3.5), 12, hovered(9, 7)],
-        'circle-stroke-color': BRAND.ink,
+        'circle-stroke-color': BRAND.ivory,
         'circle-stroke-width': hovered(2.2, 1.3),
         'circle-opacity': fadeOut,
         'circle-stroke-opacity': fadeOut,
@@ -280,9 +339,9 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       maxzoom: 14,
       filter: none,
       paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 9, 12, 13],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 15],
         'circle-color': 'rgba(200,243,106,0.35)',
-        'circle-stroke-color': BRAND.ink,
+        'circle-stroke-color': BRAND.signal,
         'circle-stroke-width': 2.5,
         'circle-stroke-opacity': fadeOut,
         'circle-opacity': fadeOut,
@@ -389,6 +448,13 @@ export function MapView({ active }: { active: boolean }) {
     if (!map || !ready) return;
     let raf = 0;
     const layers = () => HIT_LAYERS.filter((id) => map.getLayer(id));
+    // the map holds every year of the area (so sites can fade); only those in the period answer the pointer
+    const shownAt = (pt: { x: number; y: number }) => {
+      const { from, to } = useUi.getState().period;
+      return map
+        .queryRenderedFeatures([pt.x, pt.y], { layers: layers() })
+        .find((f) => Number(f.properties?.year) >= from && Number(f.properties?.year) <= to);
+    };
     const onMove = (e: { point: { x: number; y: number } }) => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
@@ -396,7 +462,7 @@ export function MapView({ active }: { active: boolean }) {
           setTip(null);
           return;
         }
-        const f = map.queryRenderedFeatures([e.point.x, e.point.y], { layers: layers() })[0];
+        const f = shownAt(e.point);
         const id = typeof f?.properties?.id === 'string' ? f.properties.id : null;
         useUi.getState().hover(id);
         map.getCanvas().style.cursor = id ? 'pointer' : '';
@@ -410,7 +476,7 @@ export function MapView({ active }: { active: boolean }) {
     };
     const onClick = (e: { point: { x: number; y: number } }) => {
       if (useUi.getState().drawing) return;
-      const f = map.queryRenderedFeatures([e.point.x, e.point.y], { layers: layers() })[0];
+      const f = shownAt(e.point);
       const id = typeof f?.properties?.id === 'string' ? f.properties.id : null;
       if (id) useUi.getState().select(id, 'map');
     };
@@ -446,22 +512,71 @@ export function MapView({ active }: { active: boolean }) {
   const points = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',
-      features: selection.features.map((f) => ({
+      features: selection.inArea.map((f) => ({
         type: 'Feature',
         properties: f.properties,
         geometry: { type: 'Point', coordinates: polygonCentroid(f.geometry) },
       })),
     }),
-    [selection.features],
+    [selection.inArea],
   );
   useEffect(() => {
     if (!map || !ready) return;
     void (map.getSource('patches') as GeoJSONSource | undefined)?.setData({
       type: 'FeatureCollection',
-      features: selection.features,
+      features: selection.inArea,
     });
     void (map.getSource('patch-points') as GeoJSONSource | undefined)?.setData(points);
-  }, [map, ready, selection.features, points]);
+  }, [map, ready, selection.inArea, points]);
+
+  // ---- the period: sites leaving it fade out, sites entering it fade in and grow (year playback reads as growth)
+  const shownPeriod = useRef<{ from: number; to: number } | null>(null);
+  useEffect(() => {
+    if (!map || !ready) return;
+    const p0 = shownPeriod.current;
+    const p1 = period;
+    shownPeriod.current = p1;
+    if (!p0 || (p0.from === p1.from && p0.to === p1.to) || prefersReducedMotion()) {
+      applyPaint(map, sitePaint(['case', inPeriod(p1), 1, 0]));
+      return;
+    }
+    const both: Ex = ['all', inPeriod(p0), inPeriod(p1)];
+    const start = performance.now();
+    const dur = 520;
+    let raf = 0;
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / dur);
+      const e = 1 - (1 - t) ** 3; // ease-out, the design system's curve family
+      if (t >= 1) return applyPaint(map, sitePaint(['case', inPeriod(p1), 1, 0]));
+      const f: Ex = ['case', both, 1, inPeriod(p1), e, inPeriod(p0), 1 - e, 0];
+      const grow: Ex = ['case', both, 1, inPeriod(p1), 0.35 + 0.65 * e + 0.25 * Math.sin(Math.PI * e), 1];
+      applyPaint(map, sitePaint(f, grow));
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      applyPaint(map, sitePaint(['case', inPeriod(p1), 1, 0]));
+    };
+  }, [map, ready, period]);
+
+  // ---- the selected site breathes gently (marker ring and outline glow), so the eye finds it
+  useEffect(() => {
+    if (!map || !ready || !selectedId || prefersReducedMotion()) return;
+    let raf = 0;
+    let last = 0;
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < 50) return; // ~20 fps is plenty for a slow pulse
+      last = now;
+      const s = 0.5 + 0.5 * Math.sin(((now - t0) / 1600) * Math.PI * 2);
+      map.setPaintProperty('points-selected', 'circle-radius', ['interpolate', ['linear'], ['zoom'], 7, 10 + 4 * s, 12, 15 + 5 * s]);
+      map.setPaintProperty('patches-selected-glow', 'line-opacity', 0.3 + 0.35 * s);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [map, ready, selectedId]);
 
   // ---- colour by year or cause
   useEffect(() => {
@@ -469,6 +584,7 @@ export function MapView({ active }: { active: boolean }) {
     const c = colorExpr(colorBy, yearColors);
     map.setPaintProperty('patches-fill', 'fill-color', c);
     map.setPaintProperty('points', 'circle-color', c);
+    map.setPaintProperty('patches-glow', 'line-color', c);
   }, [map, ready, colorBy, yearColors]);
 
   // ---- visibility of rasters and patches

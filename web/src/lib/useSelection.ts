@@ -15,6 +15,8 @@ export interface SelectionResult {
   /** area + period + causes, sorted by priority; empty while loading */
   features: PatchFeature[];
   summary: SelectionSummary;
+  /** area + causes for every loss year, ignoring the period (the map draws these and fades the period in) */
+  inArea: PatchFeature[];
   /** area + causes for every loss year, ignoring the period (year bars) */
   byYearAllPeriods: SelectionSummary['byYear'];
   /** the chosen named area is not in meta (e.g. renamed protected area) */
@@ -53,6 +55,7 @@ export function useSelection(): SelectionResult {
   return {
     ...derived,
     byYearAllPeriods,
+    inArea: base.inArea,
     areaMissing: base.areaMissing,
     all: base.all,
     isLoading: meta.isLoading || patches.isLoading,
