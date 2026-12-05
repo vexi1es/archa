@@ -1,0 +1,111 @@
+{
+  "version": 2.2,
+  "title": "Archa live demo, 60 s",
+  "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again",
+  "steps": [
+    {
+      "id": "overview",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025",
+      "caption": "{baseline_ha} of NDVI alarms narrowed to {all_sites} sites, {all_ha_1} to check",
+      "ms": 7000,
+      "fly_ms": 1500,
+      "drift": 0.12
+    },
+    {
+      "id": "forest",
+      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=70.522,41.972,13&sites=0",
+      "caption": "Task minimum: forest / non-forest map, 2018. It includes meadows",
+      "ms": 5000,
+      "fly_ms": 2200,
+      "xfade_ms": 600,
+      "drift": 0.12
+    },
+    {
+      "id": "gate-baseline",
+      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=70.522,41.972,13&sites=0",
+      "caption": "Gate 1, task minimum: NDVI difference 2018 vs 2025 inside forest 2018, our threshold: {baseline_ha}",
+      "ms": 5000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": -0.12
+    },
+    {
+      "id": "gate-v2",
+      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=70.522,41.972,13&sites=0",
+      "caption": "Gate 2, our rule: woody land in 2018, not cropland, NDVI drop ≥ 25 %: {v2_ha}",
+      "ms": 4500,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": -0.12
+    },
+    {
+      "id": "gate-v3",
+      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=70.522,41.972,13",
+      "caption": "Gate 3, our rule: still not forest in 2024 and 2025: {all_ha_1} in {all_sites} sites",
+      "ms": 5000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.12
+    },
+    {
+      "id": "draw",
+      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2022-2025&layer=loss_v3&pic=2025",
+      "caption": "Any area, any years (2022–2025 here): {sites} sites, {ha}",
+      "ms": 7000,
+      "fly_ms": 2000,
+      "drift": -0.12
+    },
+    {
+      "id": "card",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
+      "caption": "{patch.id}: {patch.area}, {patch.cause_label}. Requires a field check",
+      "ms": 9000,
+      "fly_ms": 2500,
+      "drift": 0.12
+    },
+    {
+      "id": "compare",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
+      "caption": "Summer 2018 left, 2025 right. Presumed, not proven: requires field check",
+      "ms": 6000,
+      "fly_ms": 800,
+      "swipe": {
+        "from": 0.15,
+        "to": 0.85,
+        "ms": 4000,
+        "at_ms": 0
+      }
+    },
+    {
+      "id": "export",
+      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2022-2025&layer=none&pic=2025&export=1",
+      "caption": "Drawn area, 2022–2025, one zip: GeoJSON, Shapefile, CSV, KML, GPX",
+      "ms": 6500,
+      "fly_ms": 0,
+      "drift": -0.12,
+      "spot": [
+        {
+          "target": "export",
+          "at_ms": 300
+        }
+      ]
+    },
+    {
+      "id": "validation",
+      "url": "#/validation",
+      "caption": "People are reading 82 random points blind. No accuracy is claimed before their count",
+      "ms": 5000,
+      "fly_ms": 500,
+      "action": "scroll",
+      "scroll_to": "How the check works",
+      "variants": {
+        "pending": {
+          "caption": "People are reading 82 random points blind. No accuracy is claimed before their count"
+        },
+        "result": {
+          "caption": "Precision per 10 m point, people only: {human.k} of {human.n}"
+        }
+      }
+    }
+  ]
+}

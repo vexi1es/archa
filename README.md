@@ -6,7 +6,9 @@ Archa turns Sentinel-2 summer images of Bostanlyk and Zaamin districts (Uzbekist
 
 **Result.** Plain NDVI differencing flags 34,305 ha as loss. Our rules cut that to 2,299 ha (v2) and then to **93.2 ha in 226 patches** (v3, the product): Bostanlyk 201 patches (88.3 ha), Zaamin 25 patches (4.9 ha). This answers the brief, which names recreational construction among the threats and describes its footprint (tree cover → bare soil → built-up, falling NDVI, rising NDBI, close to OSM roads): 73 % of the mapped area (139 patches, 68.2 ha) carries exactly that evidence (`cause_group = construction`). Every cause is presumed from satellite evidence and every site requires a field check.
 
-> Screenshot: `docs/img/map.png` (added with the final app build).
+![Archa web app: the candidate loss sites of Bostanlyk on the 2025 Sentinel-2 picture, with presumed causes, the list of sites to check and loss by year](docs/img/map.png)
+
+![A site card: 2018 and 2025 pictures, a plain-words summary and the presumed cause, with the site raised on 3D relief](docs/img/site_card.png)
 
 ## Headline numbers
 
