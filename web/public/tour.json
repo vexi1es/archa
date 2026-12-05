@@ -239,7 +239,7 @@
     {
       "id": "zaamin",
       "url": "#/map?area=district:Zaamin&years=2019-2025&layer=none&pic=2025",
-      "caption": "Missed: two known wildfires, open juniper in Zaamin (median NDVI 0.357 < our threshold 0.3845). Next: winter images, a burn-scar layer",
+      "caption": "Missed: two wildfires reported in the news, open juniper in Zaamin (median NDVI 0.357 < our threshold 0.3845). Next: winter images, a burn-scar layer",
       "ms": 6000,
       "fly_ms": 1200,
       "drift": -0.12
@@ -301,7 +301,7 @@
     {
       "id": "alerts",
       "url": "#/map?years=2019-2025&layer=none&pic=2025&cam=70.475,41.775,8&alerts=1",
-      "caption": "Bonus, experimental: Telegram alerts, {alerts.n_new} candidates from the 19 Jul 2025 scene, none validated",
+      "caption": "Bonus, experimental: Telegram alerts, {alerts.n_new} candidates from a partial replay of the 19 Jul 2025 scene, none validated",
       "ms": 7000,
       "fly_ms": 1500,
       "drift": -0.12,
