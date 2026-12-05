@@ -85,6 +85,8 @@ def load(root=ROOT):
         "ai_evidence": headline.read_csv(res / "patch_ai_evidence.csv"),
         "ai_reference": read_json(res / "ai_evidence_reference.json"),
         "dw": read_json(res / "dw_crosscheck.json"),
+        "hansen_by_year": headline.read_csv(res / "hansen_loss_by_year.csv"),
+        "hansen_findings": hansen_findings(root / "docs" / "hansen_comparison.md"),
     })
     return inp
 
@@ -270,10 +272,48 @@ def results_section(inp, out_headline):
     return L
 
 
+def hansen_summary(rows, by_year, findings):
+    """The Earth Engine comparison (results/hansen_comparison.csv, docs/hansen_comparison.md): main rows, a computed
+    summary line, and the findings of the source page verbatim, caveats included."""
+    main = [r for r in rows if r["hansen_years"].replace("–", "-") == "2019-2024"]
+    pc = lambda x: f"{100 * float(x):.2f} %" if 0 < float(x) < 0.01 else f"{100 * float(x):.1f} %"
+    L = ["Area comparison on the 10 m grid of the Archa assets, Hansen GFC v1.13 loss 2019–2024 (`results/hansen_comparison.csv`, "
+         "method and all variants in `docs/hansen_comparison.md`):", ""]
+    L += table(["District", "Hansen tree cover 2000", "Hansen loss (ha)", "Our map", "Our loss (ha)", "Overlap (ha)",
+                "Overlap / Hansen", "Overlap / ours"],
+               [[r["district"], f"≥ {r['hansen_treecover2000_min']} %", r["hansen_loss_ha"], r["our_map"], r["our_loss_ha"],
+                 r["overlap_ha"], pc(r["overlap_share_of_hansen"]), pc(r["overlap_share_of_ours"])] for r in main])
+    both = next((r for r in main if r["district"] == "Both" and r["our_map"] == "v3" and r["hansen_treecover2000_min"] == "10"), None)
+    zaa = next((r for r in main if r["district"] == "Zaamin" and r["our_map"] == "v3" and r["hansen_treecover2000_min"] == "10"), None)
+    if both:
+        years = sorted({r["hansen_year"] for r in by_year or [] if r["hansen_treecover2000_min"] == "10"
+                        and int(r["hansen_year"]) <= 2024 and float(r["overlap_v3_ha"]) > 0})
+        L += ["", f"In one line: Hansen 2019–2024 at tree cover ≥ 10 % maps {float(both['hansen_loss_ha']):.2f} ha in both districts; "
+              f"{float(both['overlap_ha']):.2f} ha ({pc(both['overlap_share_of_hansen'])}) of it lies inside v3"
+              + (f", all of it with Hansen year {', '.join(years)}" if years else "")
+              + (f"; Zaamin overlap {float(zaa['overlap_ha']):.2f} ha" if zaa else "") + "."]
+    if findings:
+        L += ["", "Findings and caveats, as written with the comparison (`docs/hansen_comparison.md`):", ""] + findings
+    return L
+
+
+def hansen_findings(path):
+    """The bullet list under '## Findings' of docs/hansen_comparison.md, verbatim."""
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8")
+    if "## Findings" not in text:
+        return None
+    part = text.split("## Findings", 1)[1].split("\n## ", 1)[0]
+    return [ln for ln in part.strip("\n").splitlines()]
+
+
 def hansen_section(inp):
     L = ["## 3. Comparison with Hansen Global Forest Change", ""]
     rows = inp["hansen"]
-    if rows:
+    if rows and "overlap_share_of_hansen" in rows[0]:
+        L += hansen_summary(rows, inp.get("hansen_by_year"), inp.get("hansen_findings"))
+    elif rows:
         cols = list(rows[0].keys())
         L += [f"`results/hansen_comparison.csv` ({len(rows)} rows):", ""]
         L += table(cols, [[r.get(c, "") for c in cols] for r in rows[:40]])

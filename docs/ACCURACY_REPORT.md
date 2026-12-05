@@ -112,7 +112,54 @@ Year agreement uses only loss points whose reference window is at most three cal
 
 ## 3. Comparison with Hansen Global Forest Change
 
-- Area comparison per district and year with Hansen GFC v1.13 (`results/hansen_comparison.csv`): **pending**; it needs an Earth Engine export. <!-- UPDATE: re-run python tools/accuracy_report.py when results/hansen_comparison.csv is committed -->
+Area comparison on the 10 m grid of the Archa assets, Hansen GFC v1.13 loss 2019–2024 (`results/hansen_comparison.csv`, method and all variants in `docs/hansen_comparison.md`):
+
+| District | Hansen tree cover 2000 | Hansen loss (ha) | Our map | Our loss (ha) | Overlap (ha) | Overlap / Hansen | Overlap / ours |
+|---|---|---|---|---|---|---|---|
+| Bostanlyk | ≥ 10 % | 18.75 | v3 | 88.32 | 10.8 | 57.6 % | 12.2 % |
+| Bostanlyk | ≥ 10 % | 18.75 | baseline | 21090.73 | 13.24 | 70.6 % | 0.06 % |
+| Zaamin | ≥ 10 % | 5.68 | v3 | 4.89 | 0.0 | 0.0 % | 0.0 % |
+| Zaamin | ≥ 10 % | 5.68 | baseline | 13225.14 | 2.7 | 47.5 % | 0.02 % |
+| Both | ≥ 10 % | 24.43 | v3 | 93.21 | 10.8 | 44.2 % | 11.6 % |
+| Both | ≥ 10 % | 24.43 | baseline | 34315.87 | 15.94 | 65.2 % | 0.05 % |
+| Bostanlyk | ≥ 30 % | 17.94 | v3 | 88.32 | 10.58 | 59.0 % | 12.0 % |
+| Bostanlyk | ≥ 30 % | 17.94 | baseline | 21090.73 | 12.79 | 71.3 % | 0.06 % |
+| Zaamin | ≥ 30 % | 5.68 | v3 | 4.89 | 0.0 | 0.0 % | 0.0 % |
+| Zaamin | ≥ 30 % | 5.68 | baseline | 13225.14 | 2.7 | 47.5 % | 0.02 % |
+| Both | ≥ 30 % | 23.62 | v3 | 93.21 | 10.58 | 44.8 % | 11.4 % |
+| Both | ≥ 30 % | 23.62 | baseline | 34315.87 | 15.49 | 65.6 % | 0.05 % |
+
+In one line: Hansen 2019–2024 at tree cover ≥ 10 % maps 24.43 ha in both districts; 10.80 ha (44.2 %) of it lies inside v3, all of it with Hansen year 2019; Zaamin overlap 0.00 ha.
+
+Findings and caveats, as written with the comparison (`docs/hansen_comparison.md`):
+
+- **Hansen sees little loss in these districts.** For 2019–2024 at tree cover ≥ 10 % it maps 18.75 ha in Bostanlyk
+  (16.36 ha of it in 2019) and 5.68 ha in Zaamin (all in 2022), together 24.43 ha:
+  26.2 % of the area of our product map v3 (93.21 ha) and 0.07 %
+  of the NDVI baseline (34,315.87 ha). At ≥ 30 % it maps 17.94 and 5.68 ha
+  (23.62 ha).
+- **Overlap (2019–2024, ≥ 10 %).** v3 contains 10.80 of Hansen's 24.43 ha (44.2 %:
+  57.6 % in Bostanlyk, 0 % in Zaamin); the baseline contains
+  15.94 ha (65.2 %: 70.6 % and
+  47.5 %). Seen from our side, 82.41 of v3's 93.21 ha
+  (88.4 %) and > 99.9 % of the baseline
+  have no Hansen loss under them.
+- **Year agreement is complete but rests on one year.** All 1,080 overlap pixels (10.80 ha) get
+  the same year from Hansen and from v3 (100 %). They lie in 17 of the
+  201 Bostanlyk patches, all with v3 year 2019; 621 of them are in one 8.84 ha patch, BOS-2019-0001.
+  No v3 loss dated after 2019 (60.35 ha, `results/stats.json`) overlaps Hansen loss, and none of Hansen's 2024–2025 loss in Bostanlyk (8.45 ha at ≥ 10 %) is in v3; v3 needs the drop to show already in the July–August 2024 composite, so Hansen loss after August 2024 cannot be in v3 by design.
+  Hansen therefore tests our dating for 2019 only.
+- **Zaamin has no overlap.** v3's 25 patches (4.89 ha) share no pixel with Hansen's 5.68 ha, and none of them lies within 30 m of it;
+  the baseline covers 2.70 ha of it.
+  The task itself notes that standard global tree-cover masks often under-detect Zaamin's open juniper woodland (Challenge 4,
+  section 7), so Hansen is a weak reference there.
+- **Not a fully independent check.** One of v3's three alternative tree priors is Hansen `treecover2000` ≥ 30 %
+  (`docs/runs.md`, 5 Dec 19:00), so part of the overlap is built in. Neither the v3 rule nor its dating reads Hansen's
+  `lossyear` (it only fills the display attributes `hansen_overlap` / `hansen_year`), so the year agreement is independent.
+- **Hansen cannot settle v3's precision.** Hansen maps stand-replacing tree-cover loss from Landsat (about 30 m) and, here, only
+  where its year-2000 tree cover reached the threshold; v3 patches are small (median 0.20 ha,
+  189 of 226 under 0.5 ha). v3 area without Hansen loss is therefore not evidence of
+  error, and not evidence of real loss either: `results/validation.json` has no person label yet (`label_source`: person 0, AI 38), and the project claims no precision for v3 until the human labels are in.
 
 **Map-to-map overlap per patch** (from `results/loss_patches.geojson`: `hansen_overlap` = share of the patch's pixels that Hansen maps as loss 2019–2025 with tree cover 2000 ≥ 10 %; `hansen_year` = Hansen's loss year there). This is agreement between two maps, not accuracy:
 
@@ -180,7 +227,6 @@ Agreement of the AI labeller with people on the same points (calibration points 
 - Precision of the product map v3 from people's labels (blind batch scheduled 6 Dec 07:00–08:30).
 - Recall and F1 of v3 as measured values: they need at least 10 reference-loss points found outside the map.
 - Forest / non-forest mask accuracy: the team's sheets for the 153 map-independent points are not committed yet.
-- Area comparison with Hansen GFC per district and year (`results/hansen_comparison.csv`).
 - Month of loss: not estimated (July–August composites only).
 - Accuracy of the cause classes beyond the agreement line in 2.3; `natural_degradation` and the cause confidence are rule outputs.
 - Loss outside the analysed pixels (snow, cloud, terrain shadow, fewer than 3 clear views): analysed share 99 % (`results/stats.json`).

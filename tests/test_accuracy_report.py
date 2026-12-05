@@ -83,6 +83,17 @@ def test_hansen_file_pending_or_rendered(inputs):
     assert "| district | year | archa_ha | hansen_ha |" in text and "**pending**" not in text.split("## 4.")[0].split("## 3.")[1]
 
 
+def test_hansen_comparison_states_the_source_caveats(inputs):
+    if not inputs["hansen"] or "overlap_share_of_hansen" not in inputs["hansen"][0]:
+        pytest.skip("results/hansen_comparison.csv of the Earth Engine comparison not present")
+    sec = report.build(inputs).split("## 3. ")[1].split("## 4. ")[0]
+    assert "maps 24.43 ha in both districts; 10.80 ha (44.2 %) of it lies inside v3, all of it with Hansen year 2019" in sec
+    assert "Zaamin overlap 0.00 ha" in sec
+    for words in ("621 of them are in one 8.84 ha patch", "Hansen therefore tests our dating for 2019 only",
+                  "Zaamin has no overlap", "Hansen `treecover2000` ≥ 30 %"):
+        assert words in sec, words
+
+
 def test_overlap_numbers_come_from_the_patches(inputs):
     text = report.build(inputs)
     feats = inputs["features"]
