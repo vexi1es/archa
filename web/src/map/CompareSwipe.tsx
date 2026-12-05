@@ -168,7 +168,7 @@ export function CompareSwipe() {
           <button
             type="button"
             onClick={() => setCompare(null)}
-            className="pointer-events-auto absolute bottom-[52px] left-1/2 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border bg-paper/95 px-3 text-[12.5px] font-semibold text-ink shadow-lg backdrop-blur hover:bg-sage"
+            className="pointer-events-auto absolute bottom-[52px] left-1/2 flex h-8 max-sm:top-[100px] max-sm:bottom-auto max-sm:h-11 -translate-x-1/2 items-center gap-1.5 rounded-full border bg-paper/95 px-3 text-[12.5px] font-semibold text-ink shadow-lg backdrop-blur hover:bg-sage"
           >
             <X className="size-3.5" aria-hidden />
             Close comparison
