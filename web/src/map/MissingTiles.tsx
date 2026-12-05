@@ -105,7 +105,7 @@ export function MissingTiles() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: DUR.panel, ease: EASE_OUT }}
-          className="pointer-events-none absolute bottom-12 left-3 z-20 flex max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full border bg-paper/95 px-3 py-1.5 text-[12.5px] text-ink-2 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md"
+          className="pointer-events-none absolute top-[60px] left-1/2 z-20 flex max-w-[calc(100%-6rem)] -translate-x-1/2 items-center gap-2 rounded-full border bg-paper/95 px-3 py-1.5 text-[12.5px] text-ink-2 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md"
         >
           <ImageOff className="size-3.5 shrink-0 text-ink-3" aria-hidden />
           <span className="line min-w-0">
