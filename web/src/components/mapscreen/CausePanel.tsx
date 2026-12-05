@@ -116,7 +116,7 @@ export function CausePanel() {
                 <p className="-mt-1 mb-1 flex h-5 min-w-0 items-center gap-2 pr-[30px] pl-[54px] text-[12px] text-ink-3">
                   <CONSTRUCTION.icon className="size-3.5 shrink-0" aria-hidden />
                   <span className="line min-w-0 flex-1">
-                    of which <span className="text-ink-2">{CONSTRUCTION.label.toLowerCase()}</span> (presumed),{' '}
+                    incl. <span className="text-ink-2">construction</span> by roads,{' '}
                     <span className="num">{formatInt(build.n)}</span> {plural(build.n, 'patch', 'patches')}
                   </span>
                   <span className="num shrink-0 text-ink-2">{formatArea(build.ha)}</span>

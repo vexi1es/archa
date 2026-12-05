@@ -204,8 +204,8 @@ def meta():
              "legend": [], "attribution": ATTRIBUTION[0]}
             for k, v in TILE_LAYERS.items()
         ],
-        "priority_rule": "Flagged patches last; then priority points (protected area +2, slope ≥ 25° +1, near water +1, year ≥ 2023 +1, area ≥ 1 ha +1, high confidence +1), then area",
-        "method_version": "0.1.0",
+        "priority_rule": "Flagged patches last; then priority points (protected area +2, slope ≥ 25° +1, near water +1, year ≥ 2023 +1, area ≥ 1 ha +1, strong rule match +1), then area",
+        "method_version": "v3",
         "build": build_stamp(),
         "attribution": ATTRIBUTION,
         "thresholds": stats.get("thresholds"),
@@ -378,7 +378,7 @@ def export(req: ExportRequest):
         z.writestr("loss_patches_shp/loss_patches.cpg", "UTF-8")
         z.writestr("loss_patches_shp/loss_patches.prj", 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]')
         z.writestr("loss_patches_shp/fieldmap.json", json.dumps(SHP_NAMES, indent=1))
-        z.writestr("README.txt", "Archa export\nPeriod (loss years): {}–{}\nArea: {}\nPatches: {}\nMethod version: 0.1.0\n"
+        z.writestr("README.txt", "Archa export\nPeriod (loss years): {}–{}\nArea: {}\nPatches: {}\nMethod version: v3 (forest lost, held two summers)\n"
                    "Each patch is a presumed physical change from satellite evidence and requires a field check.\n\n{}\n"
                    .format(lo, hi, label, len(feats), "\n".join(ATTRIBUTION)))
     buf.seek(0)

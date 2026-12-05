@@ -28,6 +28,7 @@ const LINK =
   'font-semibold text-ink underline decoration-satellite underline-offset-4 outline-none transition-colors duration-(--duration-hover) hover:decoration-forest focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50';
 const PANEL = 'rounded-3xl bg-sage';
 const BONE = 'bg-ink/[0.06]';
+const AI_USAGE = 'https://github.com/vexi1es/archa/blob/main/docs/ai_usage.md';
 
 function Num({ children }: { children: ReactNode }) {
   return <span className="num">{children}</span>;
@@ -65,7 +66,7 @@ export default function AboutPage() {
   return (
     <PageShell
       kicker="About Archa"
-      title="A map of presumed forest loss"
+      title="A map of presumed tree-cover loss"
       lead={
         <p>
           In Bostanlyk and Zaamin districts, Uzbekistan, from summer <Num>{base}</Num> to summer <Num>{last}</Num>.
@@ -102,7 +103,11 @@ export default function AboutPage() {
         </div>
       </PageSection>
 
-      <PageSection index={3} kicker="Data" title="Data and licences">
+      <PageSection index={3} kicker="Limitations" title="What the map cannot see">
+        <Limits />
+      </PageSection>
+
+      <PageSection index={4} kicker="Data" title="Data and licences">
         {loading ? (
           <LoadingState rows={4} label="Loading data credits" />
         ) : failed ? (
@@ -155,47 +160,55 @@ function MethodSteps({ meta, loading }: { meta: Meta | undefined; loading: boole
   const crs = text(meta?.sensor?.area_crs) || 'EPSG:32642';
   const rule = text(meta?.priority_rule);
 
+  // v3, the method behind the patches on the map (docs/runs.md); six steps, as in the README
   const steps: ReactNode[] = [
     <>
-      {sensorLabel(meta)} summer composites: <Keep>July–August</Keep> of each year,{' '}
+      Every {sensorLabel(meta)} scene from <Keep>1 July to 31 August</Keep>,{' '}
       <Keep>
         <Num>{base}</Num>–<Num>{last}</Num>
       </Keep>
-      .
+      , is masked for clouds (Cloud Score+), snow, water and terrain shadow before a median composite is built. Pixels with
+      fewer than <Num>3</Num> clear views are "no data", not "no forest".
     </>,
     <>
-      A forest mask for <Num>{base}</Num> is the baseline.
+      Task baseline, kept as a layer and scored on the same points: summer NDVI of at least <Num>0.45</Num> in{' '}
+      <Num>{base}</Num> and a drop of <Num>0.15</Num> or more by <Num>{last}</Num>. It flags <Num>34,305</Num> ha, mostly
+      green meadows and fields that browned in summer <Num>{last}</Num>.
     </>,
-    <>Change between summers: ΔNDVI, plus NBR as fire evidence and NDBI and brightness as construction evidence.</>,
     <>
-      Loss patches from about <Keep><Num>0.1</Num> ha</Keep>; areas are computed in <Num>{crs}</Num>
+      Archa loss map: a baseline pixel stays only if NDVI is also below the forest threshold in both summer{' '}
+      <Num>{last - 1}</Num> and summer <Num>{last}</Num>, the drop is at least <Num>25</Num>% of the <Num>{base}</Num>{' '}
+      value, the land had trees in <Num>{base}</Num> by a strict prior (Hansen tree cover 2000 ≥ <Num>30</Num>%, ESA
+      WorldCover trees or Dynamic World trees), and it is neither cropland nor within <Num>100</Num> m of a{' '}
+      <Num>{base}</Num> settlement. A drop seen only in <Num>{last}</Num> is not counted yet.
+    </>,
+    <>
+      Patches of at least <Keep><Num>0.1</Num> ha</Keep>, areas in <Num>{crs}</Num>
       {crs === 'EPSG:32642' ? (
         <>
           {' '}
           <Keep>(UTM zone 42N)</Keep>
         </>
       ) : null}
-      .
+      . Year: the summer with the largest NDVI drop after which NDVI stays down; loss dated <Num>2023</Num> became visible
+      between summer <Num>2022</Num> and summer <Num>2023</Num>.
     </>,
     <>
-      Each patch is dated to a year window: loss dated <Num>2023</Num> became visible between summer <Num>2022</Num> and
-      summer <Num>2023</Num>.
-    </>,
-    <>A presumed cause by rules: logging, fire (NBR drop and FIRMS hotspots) or natural degradation.</>,
-    <>
-      A priority score orders the patches for field checks.
+      Presumed cause by transparent rules on NBR, brightness, FIRMS fire detections, shape, the yearly trend and the
+      distance to OpenStreetMap roads; each patch lists the rules it passed. Causes are presumed and not validated in the
+      field.
       {rule ? (
-        <span className="mt-1 block text-sm leading-relaxed text-ink-3 2xl:text-[15px]">{rule}</span>
+        <span className="mt-1 block text-sm leading-relaxed text-ink-3 2xl:text-[15px]">Priority label: {rule}</span>
       ) : loading ? (
         <Skeleton className={cn('mt-2 block h-3.5 w-4/5', BONE)} />
       ) : null}
     </>,
     <>
-      Compared with Hansen GFC and checked against labelled points on the{' '}
+      Compared with Hansen GFC and checked against blind-labelled sample points on the{' '}
       <a href="#/validation" className={LINK}>
         Validation
       </a>{' '}
-      screen.
+      screen, which states who labelled them.
     </>,
   ];
 
@@ -210,6 +223,40 @@ function MethodSteps({ meta, loading }: { meta: Meta | undefined; loading: boole
         </li>
       ))}
     </ol>
+  );
+}
+
+const LIMITS: string[] = [
+  'It needs trees in a global tree map in 2018, and those maps miss much of the sparse juniper the task is about: in Zaamin the map sees little.',
+  'Regrown clearings, selective logging, fires that left the canopy green, and anything first seen in summer 2025 are not mapped.',
+  'Causes are presumed by rules; "construction" means a clearing within 200 m of an OpenStreetMap road. None was checked on the ground.',
+  'Accuracy comes from a small labelled sample; while it rests on AI labels only, it is not a validated figure.',
+  'The forest layers are the task-minimum mask (summer NDVI ≥ 0.45), which includes meadows and fields: they are not a forest area.',
+];
+
+/** Limitations in plain words; the measured ones are on the Validation screen. */
+function Limits() {
+  return (
+    <div className="grid gap-5 lg:@4xl:grid-cols-[minmax(0,8fr)_minmax(0,4fr)] 2xl:gap-6">
+      <ul className={cn(PANEL, 'flex min-w-0 flex-col px-6 py-3 sm:px-8 sm:py-4')}>
+        {LIMITS.map((t, i) => (
+          <li key={i} className="border-b border-ink/10 py-4 text-[15px] leading-6 text-ink last:border-b-0 2xl:text-base">
+            {t}
+          </li>
+        ))}
+      </ul>
+      <div className={cn(PANEL, 'flex min-w-0 flex-col gap-3 self-start p-6 sm:p-8')}>
+        <p className="caps text-forest">AI use</p>
+        <p className="text-[15px] leading-relaxed text-ink 2xl:text-base">
+          AI tools drafted code and labelled part of the validation sample. What they did and what people checked is
+          written down in{' '}
+          <a href={AI_USAGE} target="_blank" rel="noreferrer" className={LINK}>
+            docs/ai_usage.md
+          </a>
+          .
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -303,7 +350,7 @@ function Team() {
         className="grid min-w-0 overflow-hidden rounded-3xl bg-forest lg:@4xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]"
       >
         <div className="flex min-w-0 flex-col justify-center px-7 py-10 sm:px-10 lg:py-12 2xl:px-14">
-          <Kicker index={4} className="text-signal">
+          <Kicker index={5} className="text-signal">
             Team
           </Kicker>
           <h2
