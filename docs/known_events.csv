@@ -1,0 +1,3 @@
+id,district,type,date,lat,lon,precision_m,how_located,source_url
+FD-09,Zaamin,fire,2021-08-01,39.6475,68.5092,1000,"mean of two VIIRS S-NPP hotspots, NASA FIRMS, 2021-08-01 08:05 UTC (39.64772 68.50787; 39.64723 68.51056)",https://kun.uz/kr/news/2021/08/24/bir-boyvachchaning-ogli-shu-ishni-qilibdi-prezident-zomindagi-ormon-yongini-haqida-gapirdi
+BOS-F3,Bostanlyk,fire,2023-07-11,41.32328,70.29868,12000,"centroid of the OSM outline of Chatkal Reserve, relation 15635713; the report names the Maidantal and Lailakchi sections only, the burn location is unknown",https://kun.uz/ru/news/2023/07/12/krupnyy-pojar-vspyxnul-na-territorii-chatkalskogo-gosudarstvennogo-biosfernogo-zapovednika

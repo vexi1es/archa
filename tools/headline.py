@@ -2,7 +2,8 @@
 
     python tools/headline.py            (from the repository root; no Earth Engine, no network)
 
-Reads results/stats.json, results/validation.json, results/loss_patches.geojson, the label tables in labels/ and,
+Reads results/stats.json, results/validation.json, results/loss_patches.geojson, results/patch_ai_evidence.csv,
+results/dw_crosscheck.json, the label tables in labels/ and,
 if present, results/hansen_comparison.csv, results/product_points.csv and results/all_person_labels.csv (the last
 two are written by tools/tally_blind_batch.py into its unblinded/ folder; copy them to results/ after the tally).
 Writes results/headline.json (flat keys, each {value, text, source}) and rewrites the block between
@@ -12,7 +13,9 @@ Rules of the block:
 - the precision of the product map is printed only from labels made by people, blind; AI-read labels appear only
   in a separate paragraph "AI reviewer (experiment, not validation)";
 - a metric whose status in validation.json is not "measured" is printed with the word "preliminary" and its n;
-- recall and F1 are printed with their number of loss points and their interval, or as "not measured yet".
+- recall and F1 are printed with their number of loss points and their interval, or as "not measured yet";
+- the two pretrained models that also look at every site (AlphaEarth tier, Dynamic World drop) get their own paragraph
+  "AI second opinion (not validation)", from results/patch_ai_evidence.csv; it never carries a label or an accuracy.
 """
 import csv
 import json
@@ -32,7 +35,7 @@ CAUSE_ORDER = ["construction", "other_human_clearing", "natural_degradation", "f
 # The polygon and the period of the storyboard step "draw" (TEAM/pitch/video/storyboard.json, url
 # "#/map?area=poly:…&years=2019-2024"). draw_area_counts counts it the way the app does, so the narration says what
 # the screen shows. tools/morning_update.py warns when the storyboard and this constant differ.
-DRAW_AREA = {"polygon": [(70.235, 41.800), (70.315, 41.800), (70.315, 41.845), (70.235, 41.845)], "years": (2019, 2024)}
+DRAW_AREA = {"polygon": [(70.235, 41.800), (70.315, 41.800), (70.315, 41.845), (70.235, 41.845)], "years": (2019, 2025)}
 SEEN_FALLBACK = "no tree loss between 2018 and the latest image"
 
 
@@ -92,6 +95,8 @@ def load(root=ROOT):
         "person_labels": read_csv(res / "all_person_labels.csv"),
         "validation_points": read_csv(res / "validation_points.csv"),
         "ai_evidence": read_csv(res / "patch_ai_evidence.csv"),
+        "dw_crosscheck": json.loads((res / "dw_crosscheck.json").read_text(encoding="utf-8"))
+        if (res / "dw_crosscheck.json").exists() else None,
         "label_points": {"person": people, "ai": ai, "person_calibration": cal},
         "ai_on_types": ai_on_types,
         "person_comments": comments,
@@ -114,6 +119,56 @@ def recall_text(m, what, unit="reference-loss points"):
         n = (m or {}).get("n")
         return f"{what}: not measured yet" + (f" ({n} {unit} so far)" if n else "")
     return metric_text(m, what, unit=unit)
+
+
+RECALL_RULE_SHORT = ("the plan counts recall and F1 as measured only with at least 10 loss points found outside the map "
+                     "(docs/scoring_plan.md, amendment 1), which the blind batch (61 points inside v3, 21 in v2 outside v3) "
+                     "cannot give")
+RECALL_RULE = ("Recall and F1 of the product map from people: not measured, because the plan counts them as measured only "
+               "with at least 10 loss points found outside the map (`docs/scoring_plan.md`, amendment 1), which the blind "
+               "batch (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the "
+               "agreement with Hansen below and the two missed wildfires (section \"What it catches and what it misses\").")
+
+
+def ls_ai(v):
+    return bool(v.get("label_source", {}).get("ai"))
+
+
+def recall_measured(v3):
+    """Recall and F1 of the map may be printed as numbers only when the scorer marks both 'measured'."""
+    return all((v3.get(m) or {}).get("status") == "measured" and (v3.get(m) or {}).get("value") is not None
+               for m in ("recall", "f1"))
+
+
+def hansen_agreement(rows, years="2019-2024", tc="10"):
+    """Area agreement of v3 with Hansen GFC loss, with Hansen as the reference (not ground truth):
+    precision-like = overlap / ours, recall-like = overlap / Hansen, F1-like = 2 overlap / (ours + Hansen)."""
+    def pick(district):
+        return next((r for r in rows or [] if r["district"] == district and r["our_map"] == "v3"
+                     and r["hansen_years"].replace("–", "-") == years and r["hansen_treecover2000_min"] == tc), None)
+
+    out = {}
+    for d in ("Both", "Bostanlyk", "Zaamin"):
+        r = pick(d)
+        if not r:
+            return None
+        o, a, h = float(r["overlap_ha"]), float(r["our_loss_ha"]), float(r["hansen_loss_ha"])
+        out[d.lower()] = {"overlap_ha": o, "ours_ha": a, "hansen_ha": h,
+                          "precision_like": r4(o / a) if a else None, "recall_like": r4(o / h) if h else None,
+                          "f1_like": r4(2 * o / (a + h)) if a + h else None}
+    out.update({"years": years.replace("-", "–"), "hansen_treecover2000_min": int(tc),
+                "formula": "precision-like = overlap / ours; recall-like = overlap / Hansen; F1-like = 2 overlap / (ours + Hansen)"})
+    return out
+
+
+def hansen_agreement_text(ag):
+    b, z = ag["both"], ag["zaamin"]
+    p = lambda x: f"{100 * x:.1f} %"
+    return (f"Agreement with Hansen GFC {ag['years']}, tree cover ≥ {ag['hansen_treecover2000_min']} %, by area (Hansen is not "
+            f"ground truth and is one of v3's tree priors): precision-like {p(b['precision_like'])} "
+            f"({b['overlap_ha']:.2f} / {b['ours_ha']:.2f} ha), recall-like {p(b['recall_like'])} "
+            f"({b['overlap_ha']:.2f} / {b['hansen_ha']:.2f} ha), F1-like {p(b['f1_like'])} (2 × overlap / (ours + Hansen)); "
+            f"Zaamin {z['overlap_ha']:.0f} of {z['hansen_ha']:.2f} ha")
 
 
 def r4(x):
@@ -218,9 +273,10 @@ def people_fields(inp, put):
     else:
         put("human_v3_counts", None, "pending: " + no_people, "results/validation_points.csv")
 
-    # 3. recall and F1 of v3 (only when no AI label is counted anywhere in the loss sample)
+    # 3. recall and F1 of v3: only when no AI label is counted anywhere in the loss sample AND the scorer says
+    #    "measured" (docs/scoring_plan.md amendment 1: at least 10 loss points found outside the map)
     ls = v.get("label_source", {})
-    if ls.get("person", 0) > 0 and not ls.get("ai") and v3["recall"].get("value") is not None:
+    if ls.get("person", 0) > 0 and not ls.get("ai") and recall_measured(v3):
         rc, f1 = v3["recall"], v3["f1"]
         put("human_v3_recall", {k: rc.get(k) for k in ("value", "lo", "hi", "k", "n", "floor", "misses", "status")},
             recall_text(rc, "recall") + f"; floor {rc.get('floor')}; {rc.get('n')} reference-loss points; status {rc.get('status')}",
@@ -228,9 +284,10 @@ def people_fields(inp, put):
         put("human_v3_f1", {k: f1.get(k) for k in ("value", "lo", "hi", "n", "status")},
             metric_text(f1, "F1") + f"; status {f1.get('status')}", "results/validation.json loss[v3].f1 (label_source.ai = 0)")
     else:
-        why = f"{ls.get('ai', 0)} AI-read labels are counted in the loss sample" if ls.get("ai") else "no reference-loss point labelled by a person"
-        put("human_v3_recall", None, "pending: " + why, "results/validation.json loss[v3].recall")
-        put("human_v3_f1", None, "pending: " + why, "results/validation.json loss[v3].f1")
+        why = (f"{ls.get('ai', 0)} AI-read labels are counted in the loss sample" if ls.get("ai")
+               else "not measured: " + RECALL_RULE_SHORT)
+        put("human_v3_recall", None, ("pending: " if ls.get("ai") else "") + why, "results/validation.json loss[v3].recall")
+        put("human_v3_f1", None, ("pending: " if ls.get("ai") else "") + why, "results/validation.json loss[v3].f1")
 
     # 4. forest / non-forest mask (Stage A), map-independent points labelled by people
     fm = (v.get("forest_mask") or [None])[0]
@@ -306,14 +363,41 @@ def people_fields(inp, put):
                              "rule": "sites that intersect the polygon, year in the period (the app's selection rule)"},
         f"{len(sel)} sites, {ha(a, 1)}", "results/loss_patches.geojson, polygon headline.DRAW_AREA = storyboard step 'draw'")
 
-    # optional: the v2 screening for the funnel slide
-    p2 = next(r for r in v["loss"] if r["version"] == "v2")["precision"]
-    l2 = p2.get("labels") or {}
-    if p2.get("n"):
-        kind = "ai" if l2.get("ai") and not l2.get("person") else "person" if l2.get("person") and not l2.get("ai") else "mixed"
-        put("v2_screening", {"real": p2["k"], "decided": p2["n"], "labels": kind},
-            f"{p2['k']} of {p2['n']} decided points inside v2 are real loss ({kind} labels)", "results/validation.json loss[v2].precision")
+    # (no v2 screening key: loss[v2].precision mixes S6 with the S7 points drawn inside v3, so its "k of n" is no
+    # count of a v2 check; the AI-read v2 spot check, 0 of 23, is in docs/runs.md 19:00 and the README method)
     return controls, ctl
+
+
+def ai_second_opinion(inp, put, people_by_tier=False):
+    """The paragraph on the two pretrained Google models that also look at every site (AlphaEarth tier, Dynamic
+    World drop), from results/patch_ai_evidence.csv. Never a validation: it holds no label of any kind, and it
+    points to people's precision by tier only when that exists (people_by_tier)."""
+    ev = inp.get("ai_evidence")
+    if not ev:
+        return None
+    high = [r for r in ev if r.get("ai_tier") == "high"]
+    a = sum(float(r["area"]) for r in high)
+    by_d = Counter(r["district"] for r in high)
+    where = (f"all in {next(iter(by_d))}" if len(by_d) == 1 else
+             ", ".join(f"{d} {n}" for d, n in sorted(by_d.items())) if by_d else "none in either district")
+    put("ai_second_opinion", {"patches": len(high), "of": len(ev), "ha": round(a, 2), "by_district": dict(sorted(by_d.items()))},
+        f"AlphaEarth embedding change above the stable-forest 99th percentile at {len(high)} of {len(ev)} sites, "
+        f"{ha(a)}, {where}; rule fixed before the human check (docs/scoring_plan.md amendment 17)",
+        "results/patch_ai_evidence.csv (ai_tier = high)")
+    text = (f"A second, independent model (Google's AlphaEarth Foundations satellite embeddings, which never saw our "
+            f"NDVI rule) also sees a strong change 2018→2025 at **{len(high)} of {len(ev)} sites, {ha(a)}** ({where}); "
+            f"rule fixed before the human check (`docs/scoring_plan.md`, amendment 17).")
+    thr = float((inp.get("dw_crosscheck") or {}).get("threshold", 0.10))
+    if all(r.get("dw_trees_drop") not in (None, "") for r in ev):
+        dw = [r for r in ev if float(r["dw_trees_drop"]) >= thr]
+        b = sum(float(r["area"]) for r in dw)
+        put("dw_drop_patches", len(dw), f"{len(dw)}", f"results/patch_ai_evidence.csv (dw_trees_drop >= {thr:.2f}, count)")
+        put("dw_drop_ha", round(b, 2), ha(b), f"results/patch_ai_evidence.csv (dw_trees_drop >= {thr:.2f}, sum of area)")
+        text += (f" Dynamic World (whose 2018 tree probability is also one of the tree priors of the v3 rule) shows a fall "
+                 f"of at least {thr:.2f} in tree probability from summer 2018 to summer 2025 at {len(dw)} sites ({ha(b)}).")
+    text += " Agreement between models is not accuracy; accuracy comes only from people's labels"
+    text += " (by tier: see Validation above)." if people_by_tier else "."
+    return text
 
 
 def build(inp):
@@ -412,12 +496,15 @@ def build(inp):
         if n_in < 50:
             lines.append(f"- The ≥50-point manual validation requirement is met across {lp['person']} points labelled by people "
                          f"(sample points with a person label in `labels/`; inside the map: {n_in}).")
-        lines.append("- " + recall_text(v3["recall"], "Recall of the product map") + ".")
-        lines.append("- " + recall_text(v3["f1"], "F1 of the product map") + ".")
+        if recall_measured(v3) and not ls_ai(v):
+            lines.append("- " + recall_text(v3["recall"], "Recall of the product map") + ".")
+            lines.append("- " + recall_text(v3["f1"], "F1 of the product map") + ".")
+        else:
+            lines.append("- " + RECALL_RULE)
     else:
         put("validation_state", "pending_human", PENDING, "no person label inside the map in results/validation.json")
         lines.append(f"- {PENDING}")
-        lines.append("- Recall and F1 of the product map: not measured yet.")
+        lines.append("- " + RECALL_RULE)
 
     forest = v.get("forest_mask") or []
     fm = forest[0] if forest else None
@@ -435,7 +522,16 @@ def build(inp):
         lines.append("- AI evidence tier (pre-registered secondary analysis, amendment 17; not a validation of the AI): "
                      + "; ".join(x["text"].split("; ", 1)[0] for x in tiers) + ".")
     if inp["hansen"]:
-        lines.append(f"- Comparison with Hansen GFC: `results/hansen_comparison.csv` ({len(inp['hansen'])} rows).")
+        ag = hansen_agreement(inp["hansen"])
+        if ag:
+            put("hansen_agreement", ag, hansen_agreement_text(ag), "results/hansen_comparison.csv (2019–2024, tree cover ≥ 10 %, v3)")
+            lines.append(f"- {hansen_agreement_text(ag)} (`results/hansen_comparison.csv`).")
+        else:
+            lines.append(f"- Comparison with Hansen GFC: `results/hansen_comparison.csv` ({len(inp['hansen'])} rows).")
+
+    second = ai_second_opinion(inp, put, people_by_tier=bool(tiers))
+    if second:
+        lines += ["", f"**AI second opinion (not validation).** {second}"]
 
     # AI reviewer: never as validation
     ai_n = src.get("ai", 0)

@@ -12,4 +12,6 @@ web/dist/
 # GeoTIFFs are committed only as products in results/
 *.tif
 !results/*.tif
+# demo tile cache (tools/demo_bundle.py fetch), published as a release asset, not in git
+tile_cache/
 logs/

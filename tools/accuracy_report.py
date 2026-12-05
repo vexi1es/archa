@@ -39,7 +39,7 @@ DESIGN_FILES = [
 ]
 GROUP_ORDER = ["types", "loss", "s6", "s7", "s8", "other"]
 GROUP_SHORT = {"types": "map-independent", "loss": "S1–S5", "s6": "S6", "s7": "S7", "s8": "S8", "other": "other P-"}
-VERSION_NAMES = {"baseline": "Baseline (plain NDVI differencing)", "v2": "v2 (woody-land rule, rejected)",
+VERSION_NAMES = {"baseline": "Baseline (plain NDVI differencing)", "v2": "v2 (woody-land rule, set aside)",
                  "v3": "v3, the product map", "hansen": "Hansen GFC loss 2019–2025 (tree cover 2000 ≥ 10 %)"}
 STATUS = {"measured": "measured", "n_too_small": "n too small", "indicative": "indicative",
           "not_measured": "not measured", None: "not measured"}
@@ -201,15 +201,20 @@ def results_section(inp, out_headline):
     for r in v["loss"]:
         name = VERSION_NAMES.get(r["version"], r["version"])
         p = cells(r["precision"], precision_allowed(r["precision"]), precision_reason(r["precision"]))
-        rec = cells(r["recall"], global_human, WITHHELD)
-        f1 = cells(r["f1"], global_human, WITHHELD)
+        # recall and F1 only as measured values (amendment 1: at least 10 loss points found outside the map)
+        rec_ok = global_human and headline.recall_measured(r)
+        why = WITHHELD if not global_human else "not measured (amendment 1: at least 10 loss points found outside the map and a floor of at least half the estimate)"
+        rec = cells(r["recall"], rec_ok, why)
+        f1 = cells(r["f1"], rec_ok, why)
         rows.append([name, "Precision"] + p)
         rows.append(["", "Recall"] + rec)
         rows.append(["", "F1"] + f1)
     L += table(["Map", "Metric", "Value", "k of n", "95 % interval", "Status"], rows)
     L += ["", "k of n: for precision, decided points inside the map that are real loss; for recall, reference-loss points "
-          "found by the map. Values are area-weighted (Stehman), so they can differ from k / n. Recall and F1 count as "
-          "measured only with at least 10 reference-loss points found outside the map (amendment 1)."]
+          "found by the map. Values are area-weighted (Stehman), so they can differ from k / n."]
+    if not (global_human and headline.recall_measured(next(r for r in v["loss"] if r["version"] == "v3"))):
+        L += ["", headline.RECALL_RULE.replace("the agreement with Hansen below", "the agreement with Hansen in section 3")
+          .replace('(section "What it catches and what it misses")', "(README, \"What it catches and what it misses\")")]
 
     v3 = next(r for r in v["loss"] if r["version"] == "v3")
     if precision_allowed(v3["precision"]):
@@ -292,6 +297,15 @@ def hansen_summary(rows, by_year, findings):
               f"{float(both['overlap_ha']):.2f} ha ({pc(both['overlap_share_of_hansen'])}) of it lies inside v3"
               + (f", all of it with Hansen year {', '.join(years)}" if years else "")
               + (f"; Zaamin overlap {float(zaa['overlap_ha']):.2f} ha" if zaa else "") + "."]
+    ag = headline.hansen_agreement(rows)
+    if ag:
+        L += ["", "Agreement in the task's terms, by area, with Hansen as the reference "
+              "(" + ag["formula"] + "). Hansen is not ground truth: it is 30 m Landsat stand-replacing loss, and its tree "
+              "cover 2000 is one of v3's tree priors, so this is agreement between two maps, not accuracy:", ""]
+        L += table(["District", "Overlap (ha)", "Ours (ha)", "Hansen (ha)", "Precision-like", "Recall-like", "F1-like"],
+                   [[d.capitalize() if d != "both" else "Both", f"{x['overlap_ha']:.2f}", f"{x['ours_ha']:.2f}", f"{x['hansen_ha']:.2f}"]
+                    + ["–" if x[k] is None else f"{100 * x[k]:.1f} %" for k in ("precision_like", "recall_like", "f1_like")]
+                    for d, x in ((d, ag[d]) for d in ("both", "bostanlyk", "zaamin"))])
     if findings:
         L += ["", "Findings and caveats, as written with the comparison (`docs/hansen_comparison.md`):", ""] + findings
     return L
@@ -447,7 +461,8 @@ def not_measured_section(inp):
     if not precision_allowed(v3["precision"]):
         items.append("Precision of the product map v3 from people's labels (blind batch scheduled 6 Dec 07:00–08:30).")
     if not (ls.get("person", 0) > 0 and not ls.get("ai")) or v3["recall"].get("status") != "measured":
-        items.append("Recall and F1 of v3 as measured values: they need at least 10 reference-loss points found outside the map.")
+        items.append("Recall and F1 of v3 from people: " + headline.RECALL_RULE_SHORT + "; reported instead: precision from "
+                     "people, the agreement with Hansen (section 3), the two missed wildfires.")
     if not any(r["ua"].get("value") is not None for r in v.get("forest_mask", [])):
         items.append("Forest / non-forest mask accuracy: the team's sheets for the 153 map-independent points are not committed yet.")
     if not inp["hansen"]:

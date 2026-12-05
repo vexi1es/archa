@@ -223,21 +223,67 @@
    ],
    "years": [
     2019,
-    2024
+    2025
    ],
    "rule": "sites that intersect the polygon, year in the period (the app's selection rule)"
   },
   "text": "36 sites, 19.6 ha",
   "source": "results/loss_patches.geojson, polygon headline.DRAW_AREA = storyboard step 'draw'"
  },
- "v2_screening": {
+ "hansen_agreement": {
   "value": {
-   "real": 10,
-   "decided": 38,
-   "labels": "ai"
+   "both": {
+    "overlap_ha": 10.8,
+    "ours_ha": 93.21,
+    "hansen_ha": 24.43,
+    "precision_like": 0.1159,
+    "recall_like": 0.4421,
+    "f1_like": 0.1836
+   },
+   "bostanlyk": {
+    "overlap_ha": 10.8,
+    "ours_ha": 88.32,
+    "hansen_ha": 18.75,
+    "precision_like": 0.1223,
+    "recall_like": 0.576,
+    "f1_like": 0.2017
+   },
+   "zaamin": {
+    "overlap_ha": 0.0,
+    "ours_ha": 4.89,
+    "hansen_ha": 5.68,
+    "precision_like": 0.0,
+    "recall_like": 0.0,
+    "f1_like": 0.0
+   },
+   "years": "2019–2024",
+   "hansen_treecover2000_min": 10,
+   "formula": "precision-like = overlap / ours; recall-like = overlap / Hansen; F1-like = 2 overlap / (ours + Hansen)"
   },
-  "text": "10 of 38 decided points inside v2 are real loss (ai labels)",
-  "source": "results/validation.json loss[v2].precision"
+  "text": "Agreement with Hansen GFC 2019–2024, tree cover ≥ 10 %, by area (Hansen is not ground truth and is one of v3's tree priors): precision-like 11.6 % (10.80 / 93.21 ha), recall-like 44.2 % (10.80 / 24.43 ha), F1-like 18.4 % (2 × overlap / (ours + Hansen)); Zaamin 0 of 5.68 ha",
+  "source": "results/hansen_comparison.csv (2019–2024, tree cover ≥ 10 %, v3)"
+ },
+ "ai_second_opinion": {
+  "value": {
+   "patches": 122,
+   "of": 226,
+   "ha": 72.37,
+   "by_district": {
+    "Bostanlyk": 122
+   }
+  },
+  "text": "AlphaEarth embedding change above the stable-forest 99th percentile at 122 of 226 sites, 72.4 ha, all in Bostanlyk; rule fixed before the human check (docs/scoring_plan.md amendment 17)",
+  "source": "results/patch_ai_evidence.csv (ai_tier = high)"
+ },
+ "dw_drop_patches": {
+  "value": 185,
+  "text": "185",
+  "source": "results/patch_ai_evidence.csv (dw_trees_drop >= 0.10, count)"
+ },
+ "dw_drop_ha": {
+  "value": 85.6,
+  "text": "85.6 ha",
+  "source": "results/patch_ai_evidence.csv (dw_trees_drop >= 0.10, sum of area)"
  },
  "ai_reviewer_v3": {
   "value": {
