@@ -6,6 +6,7 @@ comes from here or from /api/validation, never from the frontend.
     GET /api/downloads              every deliverable that exists: title, group, format, size, licence, url
     GET /api/downloads/{file_id}    the file itself (only ids from the catalogue below, never a free path)
     GET /api/headline               results/headline.json (written by tools/headline.py)
+    GET /api/ai_evidence            AlphaEarth tier reference and the Dynamic World cross-check, for About
     GET /api/validation/people      the people's blind check of the map: schedule, protocol times, per-zone counts,
                                     pins, read-twice counts, Hansen comparison rows; empty parts while no label exists
 """
@@ -30,7 +31,7 @@ LABELS = ROOT / "labels"
 router = APIRouter()
 
 OURS = "CC BY 4.0"
-OURS_OSM = "CC BY 4.0; OSM-derived fields ODbL 1.0"
+OURS_OSM = "CC BY 4.0, ODbL (OSM fields)"
 CODE = "MIT"
 
 # (id, group, title, glob relative to the repository root, licence, note). A glob may match several files

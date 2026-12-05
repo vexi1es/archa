@@ -1,4 +1,4 @@
-// API contract with the FastAPI server (FRONTEND_BRIEF v1.1 §5, SPEC §12.2, server/app.py).
+// API contract with the FastAPI server (FRONTEND_BRIEF v1.1 §5, server/app.py).
 // Patch field names match the server exactly. Change a field only together with vexi1es.
 // Fields typed `| null` can arrive as null from the pipeline: the UI shows "not available" for them.
 // Relative imports only: web/mock/plugin.ts imports this file under Node.

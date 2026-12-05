@@ -118,7 +118,9 @@ function FileList({ rows }: { rows: DownloadItem[] }) {
               >
                 <FileText className="size-[18px]" aria-hidden />
               </a>
-            ) : null}
+            ) : (
+              <span aria-hidden className="size-10 shrink-0 max-sm:hidden" />
+            )}
             <a
               href={r.url}
               download={r.name}

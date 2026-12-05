@@ -1,4 +1,4 @@
-// Forest totals for the chosen area, from /api/stats (brief v1.1 §3.1, SPEC §9.8): `summary` for both districts,
+// Forest totals for the chosen area, from /api/stats (brief v1.1 §3.1): `summary` for both districts,
 // `units` for one district or protected area. A drawn area or the map view has no forest figures.
 import type { ExportArea, Stats } from '@/api/types';
 
