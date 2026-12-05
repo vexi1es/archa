@@ -185,7 +185,11 @@ export interface Metric {
   /** present for precision, recall, ua, pa and missed_share when measured; never for F1 */
   k?: number;
   n?: number;
-  status: 'measured' | 'not_measured' | 'n_too_small' | 'indicative';
+  status: 'measured' | 'not_measured' | 'n_too_small' | 'indicative' | 'ai_read' | 'partly_ai_read';
+  /** the status by n alone, when `status` says the labels behind it are (partly) AI-read (amendment 19) */
+  status_n?: 'measured' | 'n_too_small' | 'indicative';
+  /** decided labels behind the number, by source */
+  labels?: { person?: number; ai?: number };
 }
 
 export interface Validation {

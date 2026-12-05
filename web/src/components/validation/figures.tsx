@@ -45,7 +45,12 @@ const STATUS_NOTE: Record<string, string> = {
   n_too_small: 'Too few points for a firm number',
   indicative: 'Indicative only: fewer than 10 points',
   not_measured: 'Not measured yet',
+  ai_read: 'Every label behind it is AI-read: an experiment, not validation',
+  partly_ai_read: 'Some labels behind it are AI-read: not validation',
 };
+
+/** A number with any AI-read label behind it (amendment 19): never printed as a result. */
+export const aiRead = (m: Metric | null | undefined): boolean => m?.status === 'ai_read' || m?.status === 'partly_ai_read';
 
 export function statusNote(m: Metric | null | undefined): string | null {
   if (!m) return STATUS_NOTE.not_measured;
@@ -75,14 +80,15 @@ export function Figure({
 }) {
   const m = metric ?? null;
   const hasCi = !!m && ok(m.lo) && ok(m.hi);
-  const show = !!m && ok(m.value) && m.status !== 'not_measured' && (!requireInterval || hasCi);
+  const ai = aiRead(m);
+  const show = !!m && !ai && ok(m.value) && m.status !== 'not_measured' && (!requireInterval || hasCi);
   const kn =
-    m && ok(m.k) && ok(m.n) && m.n > 0 ? (
+    show && m && ok(m.k) && ok(m.n) && m.n > 0 ? (
       <>
         <span className="font-semibold text-ink tabular-nums">{m.k}</span> of <span className="font-semibold text-ink tabular-nums">{m.n}</span>{' '}
         {unit}
       </>
-    ) : m && ok(m.n) && m.n > 0 ? (
+    ) : !ai && m && ok(m.n) && m.n > 0 ? (
       <>
         rests on <span className="font-semibold text-ink tabular-nums">{m.n}</span> {unit}
       </>
@@ -109,11 +115,13 @@ export function Figure({
             size === 'lg' ? 'text-[34px]' : size === 'md' ? 'text-[26px]' : 'text-[20px]',
           )}
         >
-          Not measured
+          {ai ? 'Not validation' : 'Not measured'}
         </p>
       )}
       {kn ? <p className="mt-2 text-[14px] leading-5 text-ink-2">{kn}</p> : null}
-      {note !== undefined ? (
+      {ai ? (
+        <p className="mt-1 text-[12.5px] leading-[18px] text-ink-3">{small}</p>
+      ) : note !== undefined ? (
         note ? <p className="mt-1 text-[12.5px] leading-[18px] text-ink-3">{note}</p> : null
       ) : show && small ? (
         <p className="mt-1 text-[12.5px] leading-[18px] text-ink-3">{small}</p>
@@ -386,6 +394,7 @@ export function Rows<T>({
 export function Inline({ metric, requireInterval = false }: { metric: (Metric & { k?: number; n?: number }) | null | undefined; requireInterval?: boolean }) {
   const m = metric;
   const hasCi = !!m && ok(m.lo) && ok(m.hi);
+  if (aiRead(m)) return <span className="text-ink-3">AI-read, not validation</span>;
   if (!m || !ok(m.value) || m.status === 'not_measured' || (requireInterval && !hasCi)) {
     return (
       <span className="text-ink-3">
@@ -411,6 +420,9 @@ export function Inline({ metric, requireInterval = false }: { metric: (Metric & 
         <span className="text-[13px] whitespace-nowrap text-ink-3">
           <span className="num">{m.k}</span> of <span className="num">{m.n}</span>
         </span>
+      ) : null}
+      {m.status === 'n_too_small' || m.status === 'indicative' ? (
+        <span className="text-[13px] whitespace-nowrap text-ink-3">{m.status === 'n_too_small' ? 'n too small' : 'indicative'}</span>
       ) : null}
     </span>
   );
