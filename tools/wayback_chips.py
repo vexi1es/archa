@@ -21,7 +21,6 @@ from PIL import Image, ImageDraw, ImageFont
 
 CONFIG = "https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json"
 ZOOM = 18
-META_LAYER = {18: 5, 17: 6}  # metadata layer of the matching map scale
 WINDOW_M = 200
 BLOCK_M = 30
 CUTOFF = dt.date(2018, 9, 1)
@@ -44,18 +43,18 @@ def get(url, **kw):
 
 
 def releases():
-    """Every release from 2016 to 2019 (to find the last capture before the 2018 cutoff), then the last
-    release of each later year and the newest; sorted by release date."""
+    """Every release from January 2017 to June 2019 (to find the capture closest to summer 2018), the last
+    release of every other year, and the newest; sorted by release date."""
     cfg = get(CONFIG).json()
     items = []
     for num, it in cfg.items():
         d = dt.date.fromisoformat(it["itemTitle"].split("Wayback ")[1].rstrip(")"))
         items.append((d, int(num), it))
     items.sort()
-    picked = [x for x in items if 2016 <= x[0].year <= 2019]
+    picked = [x for x in items if dt.date(2017, 1, 1) <= x[0] <= dt.date(2019, 6, 30)]
     by_year = {}
     for x in items:
-        if x[0].year >= 2020:
+        if x[0].year <= 2016 or x[0] > dt.date(2019, 6, 30):
             by_year[x[0].year] = x
     picked += sorted(by_year.values())
     if picked[-1][1] != items[-1][1]:
@@ -63,18 +62,23 @@ def releases():
     return picked
 
 
-def capture(it, lon, lat, zoom=ZOOM):
-    """Capture date, source and resolution of the imagery a release shows at the point."""
-    url = f"{it['metadataLayerUrl']}/{META_LAYER[zoom]}/query"
-    r = get(url, params={"geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint", "inSR": 4326,
-                         "spatialRel": "esriSpatialRelIntersects", "outFields": "SRC_DATE2,NICE_DESC,SRC_RES",
-                         "returnGeometry": "false", "f": "json"})
-    try:
-        f = r.json()["features"][0]["attributes"]
-        d = dt.datetime.fromtimestamp(f["SRC_DATE2"] / 1000, dt.timezone.utc).date()
-        return d, f.get("NICE_DESC") or "", f.get("SRC_RES")
-    except Exception:
-        return None
+def capture(it, lon, lat):
+    """Capture date, source and resolution of the imagery a release shows at the point.
+
+    Older releases often describe their imagery only in the 1.2 m layer (6), newer ones also in 0.6 m (5).
+    """
+    for layer in (6, 5, 7):
+        url = f"{it['metadataLayerUrl']}/{layer}/query"
+        r = get(url, params={"geometry": f"{lon},{lat}", "geometryType": "esriGeometryPoint", "inSR": 4326,
+                             "spatialRel": "esriSpatialRelIntersects", "outFields": "SRC_DATE2,NICE_DESC,SRC_RES",
+                             "returnGeometry": "false", "f": "json"})
+        try:
+            f = r.json()["features"][0]["attributes"]
+            d = dt.datetime.fromtimestamp(f["SRC_DATE2"] / 1000, dt.timezone.utc).date()
+            return d, f.get("NICE_DESC") or "", f.get("SRC_RES")
+        except Exception:
+            continue
+    return None
 
 
 def tile_xy(lon, lat, z):
@@ -159,7 +163,7 @@ def main():
     except OSError:
         font = ImageFont.load_default()
     rows = list(csv.DictReader(open(pts, encoding="utf-8")))
-    with ThreadPoolExecutor(8) as ex:
+    with ThreadPoolExecutor(12) as ex:
         results = list(ex.map(lambda r: one(r, rels, out_dir, font), rows))
     with open(out_dir / "captures.json", "w", encoding="utf-8") as f:
         json.dump(dict(results), f, indent=1)

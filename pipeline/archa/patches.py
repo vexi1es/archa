@@ -171,3 +171,24 @@ def export_series(name, region, source=None, kind="improved"):
     ee.data.setWorkloadTag(f"archa-patches-{name}")
     task.start()
     return task.id
+
+
+def export_improved_raster(name, region, source=None):
+    """The improved loss map v2 as a 10 m uint8 asset improved_<name> (for map tiles and GeoTIFF export)."""
+    from . import improved
+
+    dw = stored_series(source or name).select(["dw18_trees", "dw18_crops"], ["trees", "crops"])
+    img = improved.mask(name, dw).toUint8()
+    task = ee.batch.Export.image.toAsset(
+        image=img.set({"rule": "improved v2, docs/runs.md 5 Dec 18:22"}),
+        description=f"archa_improved_{name}",
+        assetId=f"{config.ASSET_ROOT}/improved_{name}",
+        region=region,
+        scale=config.SCALE,
+        crs=config.CRS,
+        maxPixels=1e13,
+        pyramidingPolicy={".default": "max"},
+    )
+    ee.data.setWorkloadTag(f"archa-improved-{name}")
+    task.start()
+    return task.id

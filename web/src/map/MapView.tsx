@@ -9,7 +9,7 @@ import type { Meta, PatchCollection } from '../api/types'
 import { useStore } from '../store'
 import { CAUSE_COLOR, YEAR_COLORS } from '../lib/format'
 
-const RASTERS = ['truecolor_2018', 'truecolor_2025', 'forest_2018', 'forest_2025', 'dndvi_2018_2025', 'loss_2018_2025', 'hansen_loss']
+const RASTERS = ['truecolor_2018', 'truecolor_2025', 'forest_2018', 'forest_2025', 'dndvi_2018_2025', 'loss_2018_2025', 'loss_improved', 'hansen_loss']
 const abs = (u: string) => new URL(u, window.location.origin).href.replace(/%7B/g, '{').replace(/%7D/g, '}')
 
 const yearColor: ExpressionSpecification = [

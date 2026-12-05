@@ -18,7 +18,8 @@ from . import aoi, config, patches
 DONE = {"COMPLETED", "FAILED", "CANCELLED"}
 KIND = "improved"  # which loss map is vectorised into patches: "improved" (v2) or "baseline"
 CAPS = {"archa_series_bostanlyk": 30, "archa_series_zaamin": 12,
-        "archa_patches_bostanlyk": 10, "archa_patches_zaamin": 5, "archa_patches_tuning": 4}
+        "archa_patches_bostanlyk": 10, "archa_patches_zaamin": 5, "archa_patches_tuning": 4,
+        "archa_improved_bostanlyk": 6, "archa_improved_zaamin": 3}
 
 
 def log(*a):
@@ -101,6 +102,8 @@ def main():
             for name, src in (("bostanlyk", "bostanlyk"), ("zaamin", "zaamin"), ("tuning", "bostanlyk")):
                 region = aoi.tuning_zone() if name == "tuning" else aoi.district(name.capitalize())
                 log("queued patch table for", name, KIND, patches.export_series(name, region, src, KIND))
+            for name in ("bostanlyk", "zaamin"):
+                log("queued improved raster for", name, patches.export_improved_raster(name, aoi.district(name.capitalize())))
             queued = True
         if queued:
             ts = watch(tables)

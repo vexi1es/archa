@@ -165,7 +165,8 @@ function Filters({ meta }: { meta: Meta }) {
 const LAYER_TOGGLES: [string, string][] = [
   ['forest_2018', 'Forest 2018'],
   ['forest_2025', 'Forest 2025'],
-  ['loss_2018_2025', 'Loss mask 2018→2025'],
+  ['loss_improved', 'Loss on woody land 2018→2025'],
+  ['loss_2018_2025', 'NDVI-only loss (baseline)'],
   ['dndvi_2018_2025', 'NDVI change 2018→2025'],
   ['hansen_loss', 'Hansen loss 2019–2025'],
 ]
