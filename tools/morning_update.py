@@ -561,7 +561,14 @@ def update(a):
             cmd += ["--out", str(a.deck_out)]
         if a.deck_html_only:
             cmd.append("--no-chrome")
-        out = run(cmd, cwd=a.deck_build.parent, show=False)
+        try:
+            out = run(cmd, cwd=a.deck_build.parent, show=False)
+        except Stop as e:
+            if a.deck_html_only:
+                raise
+            # Chrome (PDF, screenshots) can hang or find its port taken; the HTML deck and the numbers do not need it
+            say(f"  the full deck build failed ({e}); building the HTML deck only (no PDF): re-run build.mjs later for the PDF")
+            out = run(cmd + ["--no-chrome"], cwd=a.deck_build.parent, show=False)
         lines = out.splitlines()
         for ln in lines:
             if ln.startswith(("data:", "deck:", "pdf:", "placeholders", "UNFILLED", "OVERFLOW", "WARNING", "draw step")):
