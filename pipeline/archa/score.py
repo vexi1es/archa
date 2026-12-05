@@ -515,6 +515,104 @@ def patch_cause(props):
     return {"logging": "logging", "fire": "fire", "natural_degradation": "degradation"}.get(props.get("presumed_cause"))
 
 
+# ---------- AI evidence tier (amendment 17, pre-registered secondary analysis) ----------
+
+def ai_tier_precision(labels, point_tiers=None, tier_px=None):
+    """Precision of v3 inside the high and the low AI evidence tier, from person labels only (amendment 17).
+
+    labels: {point_id: [label rows]} as read_labels gives them; only rows with source "person" are used.
+    point_tiers: {point_id: (cell, tier)} from labels/point_ai_tier.csv (the points fixed before labelling).
+    tier_px: {(cell, tier): 10 m pixels of v3}; by default rasterised from results/loss_patches.geojson and
+    results/patch_ai_evidence.csv on the 10 m UTM grid, the cell of a Bostanlyk pixel being "Bostanlyk TZ" inside
+    the tuning box + 500 m (as tools/make_blind_batch.py). Cells: Bostanlyk (outside the box), Zaamin, Bostanlyk TZ.
+    Estimator: sum over cells of N_ct * k_ct / n_ct divided by the sum of N_ct over the cells with a decided label;
+    Wilson limits per cell combined by the MOVER rule (as whole_cell_ci). A cell with tier pixels but no decided
+    person label makes the tier "n_too_small" (or "not_measured" when no cell has one).
+    """
+    if point_tiers is None:
+        point_tiers = {r["point_id"].upper(): (r["cell"], r["ai_tier"]) for r in read_table(config.LABELS / "point_ai_tier.csv")}
+    if tier_px is None:
+        import pyproj
+        from shapely.geometry import Point, Polygon, shape
+        from shapely.ops import transform
+        from shapely.prepared import prep
+
+        to_utm = pyproj.Transformer.from_crs("EPSG:4326", config.CRS, always_xy=True).transform
+        w, s, e, n = config.TUNING_BBOX
+        k = 200
+        ring = ([(w + (e - w) * t / k, s) for t in range(k)] + [(e, s + (n - s) * t / k) for t in range(k)]
+                + [(e - (e - w) * t / k, n) for t in range(k)] + [(w, n - (n - s) * t / k) for t in range(k)])
+        zone = prep(transform(to_utm, Polygon(ring)).buffer(config.TRAIN_BUFFER_M, 32))
+        tiers = {r["id"]: r["ai_tier"] for r in read_table(config.ROOT / "results" / "patch_ai_evidence.csv")}
+        tier_px = collections.Counter()
+        px = config.SCALE
+        for f in json.loads((config.ROOT / "results" / "loss_patches.geojson").read_text(encoding="utf-8"))["features"]:
+            p = f["properties"]
+            g = transform(to_utm, shape(f["geometry"]))
+            gp = prep(g)
+            x0, y0, x1, y1 = g.bounds
+            for i in range(math.floor(x0 / px), math.ceil(x1 / px)):
+                for j in range(math.floor(y0 / px), math.ceil(y1 / px)):
+                    c = Point(i * px + px / 2, j * px + px / 2)
+                    if gp.contains(c):
+                        cell = "Bostanlyk TZ" if p["district"] == "Bostanlyk" and zone.contains(c) else p["district"]
+                        tier_px[(cell, tiers[p["id"]])] += 1
+    counts = collections.defaultdict(lambda: [0, 0, 0])  # (cell, tier) -> yes, no, unclear (person labels)
+    n_people = 0
+    for pid, (cell, tier) in point_tiers.items():
+        people = [r for r in labels.get(pid, []) if r["source"] == "person"]
+        row = primary(pid, people)
+        if row is None:
+            continue
+        n_people += 1
+        counts[(cell, tier)][{YES: 0, NO: 1}.get(row["loss"], 2)] += 1
+    out = {"rule": "docs/scoring_plan.md amendment 17; tiers fixed in labels/point_ai_tier.csv before any human label inside v3 was read",
+           "person_labels": n_people}
+    for tier in ("high", "low"):
+        cells = sorted(c for c, t in tier_px if t == tier and tier_px[(c, t)])
+        parts, unchecked, rows = [], [], []
+        k_all = n_all = u_all = 0
+        for c in cells:
+            yes, no, unc = counts[(c, tier)]
+            n_c = tier_px[(c, tier)]
+            rows.append({"cell": c, "pixels": int(n_c), "yes": yes, "no": no, "unclear": unc})
+            k_all, n_all, u_all = k_all + yes, n_all + yes + no, u_all + unc
+            if yes + no:
+                parts.append((n_c, yes / (yes + no)) + wilson(yes, yes + no) + (yes, no, unc))
+            else:
+                unchecked.append(c)
+        total = sum(q[0] for q in parts)
+        value = ci = None
+        if total:
+            value = sum(q[0] * q[1] for q in parts) / total
+            lo = value - math.sqrt(sum((q[0] / total * (q[1] - q[2])) ** 2 for q in parts))
+            hi = value + math.sqrt(sum((q[0] / total * (q[3] - q[1])) ** 2 for q in parts))
+            ci = (max(0.0, lo), min(1.0, hi))
+        m = metric(value, None, k=k_all, n=n_all, ci=ci)
+        if value is not None:
+            labelled = [(tier_px[(r["cell"], tier)], r["yes"], r["no"], r["unclear"]) for r in rows if r["yes"] + r["no"] + r["unclear"]]
+            for name, ref in (("worst", 0), ("best", 1)):  # every unclear point "no" / "yes", as the main precision
+                v = sum(q[0] * (q[1] + ref * q[3]) / (q[1] + q[2] + q[3]) for q in labelled) / sum(q[0] for q in labelled)
+                m[name] = round(v, 4)
+            if unchecked:
+                m["status"] = "n_too_small"
+                m["unchecked"] = unchecked
+        m["uncertain"] = u_all
+        m["pixels"] = int(sum(tier_px[(c, tier)] for c in cells))
+        m["cells"] = rows
+        out[tier] = m
+        if n_people == 0:
+            line = "not measured yet (0 human labels)"
+        elif value is None:
+            line = f"not measured ({n_all} decided person labels, {u_all} unclear)"
+        else:
+            line = (f"precision {m['value']} [{m['lo']}, {m['hi']}] ({k_all} of {n_all} decided person labels; if unclear = no "
+                    f"{m['worst']}, if unclear = yes {m['best']}; {m['status']}"
+                    + (f"; no decided label yet in: {', '.join(unchecked)}" if unchecked else "") + ")")
+        m["line"] = f"AI evidence tier {tier}: {line}"
+    return out
+
+
 # ---------- main ----------
 
 def score(resample=False, out_path=None):
@@ -731,6 +829,10 @@ def score(resample=False, out_path=None):
         "command": "PYTHONPATH=pipeline python -m archa.cli score",
         "sizes": {f"{d} {s}": round(n) for (d, s), n in sorted(sizes.items())},
     }
+    if (config.LABELS / "point_ai_tier.csv").exists():  # amendment 17: secondary analysis, never changes the map
+        out["v3_precision_by_ai_tier"] = ai_tier_precision(labels)
+        for tier in ("high", "low"):
+            print(out["v3_precision_by_ai_tier"][tier]["line"])
     path = out_path or config.ROOT / "results" / "validation.json"
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     with open(path.with_name("validation_points.csv"), "w", newline="", encoding="utf-8") as f:
