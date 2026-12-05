@@ -27,7 +27,7 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Archa"
-      className="relative z-30 flex shrink-0 flex-col overflow-hidden bg-forest text-ivory lg:w-[212px] 2xl:w-[248px] max-lg:flex-row max-lg:items-center max-lg:gap-4 max-lg:px-4 max-lg:py-2"
+      className="relative z-30 flex shrink-0 flex-col overflow-hidden bg-forest text-ivory lg:w-[212px] 2xl:w-[248px] max-lg:flex-row max-lg:items-center max-lg:gap-4 max-lg:px-4 max-lg:py-2 max-sm:gap-2"
     >
       <a
         href="#/map"
@@ -57,7 +57,7 @@ export function Sidebar() {
                 />
               ) : null}
               <Icon className="relative size-[18px] shrink-0" aria-hidden />
-              <span className="relative line">{r.label}</span>
+              <span className="relative line max-sm:sr-only">{r.label}</span>
             </a>
           );
         })}

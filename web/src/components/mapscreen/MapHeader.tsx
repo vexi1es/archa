@@ -101,7 +101,7 @@ export function MapHeader() {
               {plural(sel.summary.count, 'patch', 'patches')} to check
             </span>
             <Dot />
-            <span className="line min-w-0 shrink">
+            <span className="line min-w-0 shrink max-sm:hidden">
               held two summers; causes presumed, <span className="font-semibold text-ink">each site needs a field check</span>
             </span>
             <span className="hidden shrink-0 items-center gap-2 2xl:flex">
@@ -111,7 +111,7 @@ export function MapHeader() {
           </>
         )}
         {!sel.error && !sel.isLoading ? (
-          <>
+          <span className="contents max-sm:hidden">
             <Dot />
             <Tooltip>
               <TooltipTrigger asChild>
@@ -129,7 +129,7 @@ export function MapHeader() {
                 Loss is counted only where both summers had enough clear views to compare.
               </TooltipContent>
             </Tooltip>
-          </>
+          </span>
         ) : null}
         {sel.error ? (
           <Button variant="outline" size="sm" onClick={sel.refetch} className="ml-1 rounded-full">

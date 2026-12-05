@@ -409,7 +409,7 @@ function Coordinates() {
 
   if (!pos) return null;
   return (
-    <div className={cn('absolute right-[42px] bottom-3 rounded-full px-2.5 py-1', GLASS)} aria-hidden>
+    <div className={cn('absolute right-[42px] bottom-3 rounded-full px-2.5 py-1 max-md:hidden', GLASS)} aria-hidden>
       <p className="num text-[11px] whitespace-nowrap text-ink-2">
         {pos.cursor ? '' : 'Centre '}
         {formatLat(pos.lat)}, {formatLon(pos.lng)}
