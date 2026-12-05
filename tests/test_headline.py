@@ -172,6 +172,20 @@ def test_no_recall_number_without_the_plan_and_no_v2_screening(inputs):
     assert "Recall of the product map (outside the tuning box plus 500 m, amendment 18): 0.83" in block
 
 
+def test_inside_protected_areas_from_the_patches(inputs):
+    out, block = headline.build(inputs)
+    props = [f["properties"] for f in inputs["features"]]
+    inside = [p for p in props if p.get("protected_area")]
+    assert out["inside_protected_sites"]["value"] == len(inside)
+    assert abs(out["inside_protected_ha"]["value"] - sum(p["area"] for p in inside)) < 0.01
+    by = out["inside_protected_by_area"]["value"]
+    assert sum(x["sites"] for x in by.values()) == len(inside)
+    assert out["inside_protected_pct"]["value"] == round(out["inside_protected_ha"]["value"] / out["loss_ha"]["value"], 2) or \
+        abs(out["inside_protected_pct"]["value"] - sum(p["area"] for p in inside) / sum(p["area"] for p in props)) < 1e-3
+    line = next(x for x in block.split("\n") if x.startswith("- **Inside protected areas, by OSM outlines:**"))
+    assert "not that the clearing is unlawful" in line
+
+
 def test_readme_block_is_replaced_in_place():
     text = "a\n<!-- numbers:start -->\nold\n<!-- numbers:end -->\nb\n"
     new = headline.replace_block(text, "NEW")

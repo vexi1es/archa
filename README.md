@@ -13,6 +13,7 @@ Archa turns Sentinel-2 summer images of Bostanlyk and Zaamin districts (Uzbekist
 <!-- numbers:start -->
 - **Funnel:** plain NDVI differencing flags 34,305 ha; the woody-land rule (v2) leaves 2,299 ha; the product (v3) maps **93.2 ha in 226 patches**.
 - **By district:** Bostanlyk 201 patches, 88.3 ha; Zaamin 25 patches, 4.9 ha.
+- **Inside protected areas, by OSM outlines:** 81.3 ha of 93.2 ha (87 %) in 170 sites (Ugam-Chatkal National Park 80.66 ha in 166 sites; Zaamin National Park 0.37 ha in 2 sites; Chatkal Reserve 0.12 ha in 1 site; Zaamin State Reserve 0.11 ha in 1 site); the outline says where a site is, not that the clearing is unlawful.
 - **By presumed cause** (`cause_group`; every cause is presumed from satellite evidence):
 
 | cause_group | patches | area | share of area |

@@ -44,6 +44,43 @@
   "text": "4.9 ha",
   "source": "results/loss_patches.geojson (sum of area by district)"
  },
+ "inside_protected_sites": {
+  "value": 170,
+  "text": "170",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines), count"
+ },
+ "inside_protected_ha": {
+  "value": 81.26,
+  "text": "81.3 ha",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines), sum of area"
+ },
+ "inside_protected_pct": {
+  "value": 0.8718,
+  "text": "87 %",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines), area / total"
+ },
+ "inside_protected_by_area": {
+  "value": {
+   "Ugam-Chatkal National Park": {
+    "sites": 166,
+    "ha": 80.66
+   },
+   "Zaamin National Park": {
+    "sites": 2,
+    "ha": 0.37
+   },
+   "Chatkal Reserve": {
+    "sites": 1,
+    "ha": 0.12
+   },
+   "Zaamin State Reserve": {
+    "sites": 1,
+    "ha": 0.11
+   }
+  },
+  "text": "Ugam-Chatkal National Park 80.66 ha in 166 sites; Zaamin National Park 0.37 ha in 2 sites; Chatkal Reserve 0.12 ha in 1 site; Zaamin State Reserve 0.11 ha in 1 site",
+  "source": "results/loss_patches.geojson protected_area (OSM outlines)"
+ },
  "cause_construction_patches": {
   "value": 139,
   "text": "139",

@@ -472,6 +472,21 @@ def build(inp):
         k = d.lower()
         put(f"{k}_patches", n, f"{n}", "results/loss_patches.geojson (count by district)")
         put(f"{k}_ha", round(a, 2), ha(a), "results/loss_patches.geojson (sum of area by district)")
+    # sites inside a protected area by the OSM outlines (`protected_area` of every patch); where, not unlawful
+    by_pa = defaultdict(lambda: [0, 0.0])
+    for f in feats:
+        pa = f["properties"].get("protected_area")
+        if pa:
+            by_pa[pa][0] += 1
+            by_pa[pa][1] += f["properties"]["area"]
+    pa_n, pa_ha = sum(n for n, _ in by_pa.values()), sum(a for _, a in by_pa.values())
+    src_pa = "results/loss_patches.geojson protected_area (OSM outlines)"
+    put("inside_protected_sites", pa_n, f"{pa_n}", src_pa + ", count")
+    put("inside_protected_ha", round(pa_ha, 2), ha(pa_ha), src_pa + ", sum of area")
+    put("inside_protected_pct", round(pa_ha / total, 4) if total else None, pct(pa_ha / total) if total else "–",
+        src_pa + ", area / total")
+    put("inside_protected_by_area", {k: {"sites": n, "ha": round(a, 2)} for k, (n, a) in sorted(by_pa.items(), key=lambda x: -x[1][1])},
+        "; ".join(f"{k} {ha(a, 2)} in {n} site{'s' if n != 1 else ''}" for k, (n, a) in sorted(by_pa.items(), key=lambda x: -x[1][1])), src_pa)
     labels = {}
     for f in feats:
         labels[f["properties"]["cause_group"]] = f["properties"]["cause_label"]
@@ -607,6 +622,9 @@ def build(inp):
         f"leaves {out['funnel_v2_ha']['text']}; the product (v3) maps **{out['loss_ha']['text']} in {out['patches']['text']} patches**.",
         f"- **By district:** Bostanlyk {out['bostanlyk_patches']['text']} patches, {out['bostanlyk_ha']['text']}; "
         f"Zaamin {out['zaamin_patches']['text']} patches, {out['zaamin_ha']['text']}.",
+        f"- **Inside protected areas, by OSM outlines:** {out['inside_protected_ha']['text']} of {out['loss_ha']['text']} "
+        f"({out['inside_protected_pct']['text']}) in {out['inside_protected_sites']['text']} sites ({out['inside_protected_by_area']['text']}); "
+        "the outline says where a site is, not that the clearing is unlawful.",
         "- **By presumed cause** (`cause_group`; every cause is presumed from satellite evidence):",
         "",
         "| cause_group | patches | area | share of area |",
