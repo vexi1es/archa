@@ -18,7 +18,8 @@ const PRINT_CSS = `
   aside[aria-label="Archa"], .maplibregl-map, [data-no-print] { display: none !important; }
   body * { visibility: hidden; }
   #passport, #passport * { visibility: visible; }
-  #passport { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none; }
+  #passport { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none; zoom: 0.84; break-inside: avoid; }
+  main, main * { overflow: visible !important; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }`;
 
