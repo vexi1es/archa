@@ -58,6 +58,7 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
   const drawing = useUi((s) => s.drawing);
   // during the tour the caption sits at the bottom of the map: the legend and the small print step aside
   const touring = useView((s) => s.touring);
+  const tourLayer = useUi((s) => Object.values(s.overlays).some(Boolean));
   if (!meta.data) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
@@ -70,11 +71,12 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
       </div>
       {touring ? null : <Caption meta={meta.data} />}
       <AnimatePresence>
-        {!drawing && !touring ? (
+        {!drawing && (!touring || tourLayer) ? (
           <motion.div
             key="legend"
-            // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw
-            className="absolute right-[56px] bottom-[42px]"
+            // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw;
+            // in a tour (layer steps only) it sits above the caption
+            className={cn('absolute right-[56px]', touring ? 'bottom-[150px]' : 'bottom-[42px]')}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}

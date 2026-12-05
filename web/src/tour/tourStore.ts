@@ -63,7 +63,11 @@ function spotsOf(s: TourStep & { overlay?: unknown }): TourStep['spot'] {
 
 type Variant = { url?: string; caption?: string; skip?: boolean; ms?: number };
 /** Picks each step's variant and fills {false_alarm} (the server's rule-chosen site); unusable result -> pending. */
-function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?: string | null }): unknown[] {
+function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?: string | null; values?: Record<string, string> }): unknown[] {
+  const vals = state.values ?? {};
+  // a people's or headline number the server cannot fill yet: that text must not be shown
+  const unfilled = (t?: string) =>
+    !!t && (t.match(/\{([\w.]+)\}/g) ?? []).some((m) => /^\{(human|headline)\./.test(m) && !(m.slice(1, -1) in vals));
   const out: unknown[] = [];
   for (const raw of steps) {
     const s = { ...(raw as Record<string, unknown>) };
@@ -73,6 +77,8 @@ function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?:
       let pick = state.human ? (v.result ?? v.human ?? pending) : pending;
       const needsSite = (x?: Variant) => !!x && [x.url, x.caption].some((t) => typeof t === 'string' && t.includes('{false_alarm}'));
       if (pick && needsSite(pick) && !state.false_alarm) pick = pending;
+      if (pick && pick !== pending && unfilled(pick.caption ?? (s.caption as string))) pick = pending;
+      if (!pick && unfilled(s.caption as string)) continue;
       if (pick?.skip) continue;
       if (pick?.url) s.url = pick.url;
       if (pick?.caption !== undefined) s.caption = pick.caption;

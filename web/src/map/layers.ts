@@ -78,7 +78,7 @@ const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: L
   { test: /^loss_v3/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Forest lost, held two summers (the map)' }] },
   { test: /^loss_improved/, kind: 'categorical', items: [{ value: '1', color: '#E8A33D', label: 'Woody land, one summer (v2)' }] },
   { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#87938B', label: 'NDVI drop ≥ 0.15 (task baseline)' }] },
-  { test: /^hansen/, kind: 'categorical', items: [{ value: '1', color: '#E8590C', label: 'Hansen GFC loss' }] },
+  { test: /^hansen/, kind: 'categorical', items: [{ value: '1', color: '#E8590C', label: 'Hansen GFC loss, years 2019–2025' }] },
 ];
 
 /** The legend to show for a layer: the server's, else the fallback above; `gradient` draws a continuous ramp. */

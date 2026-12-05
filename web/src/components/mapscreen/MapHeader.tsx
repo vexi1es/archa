@@ -26,7 +26,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 function Headline(props: ComponentProps<'h1'>) {
   const route = useRoute();
-  return route === 'map' ? <h1 {...props} /> : <p {...props} />;
+  // the passport (#/site/<id>/passport) is drawn over the map and has its own h1
+  return route === 'map' && !window.location.hash.startsWith('#/site/') ? <h1 {...props} /> : <p {...props} />;
 }
 
 export function MapHeader() {
@@ -105,7 +106,7 @@ export function MapHeader() {
             <span data-tour="headline-ha" className="text-forest tabular-nums">
               <CountUp value={sel.summary.areaHa} format={haOne} /> ha
             </span>{' '}
-            of probable tree-cover loss,{' '}
+            of candidate tree-cover loss,{' '}
             <span data-tour="headline-sites" className="tabular-nums">
               <CountUp value={sel.summary.count} format={formatInt} />
             </span>{' '}

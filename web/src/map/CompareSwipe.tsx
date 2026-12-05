@@ -24,6 +24,7 @@ export function CompareSwipe() {
   const setCompare = useView((s) => s.setCompare);
   const terrain = useView((s) => s.terrain3d);
   const selectedId = useUi((s) => s.selectedId);
+  const showSites = useUi((s) => s.showPatches);
   const sel = useSelection();
   const holder = useRef<HTMLDivElement>(null);
   const [m2, setM2] = useState<MlMap | null>(null);
@@ -94,8 +95,9 @@ export function CompareSwipe() {
 
   useEffect(() => {
     if (!m2) return;
-    (m2.getSource('sites') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: sel.features });
-  }, [m2, sel.features]);
+    // the 2018 half shows the sites only when the main map does (`sites=0` hides both)
+    (m2.getSource('sites') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features: showSites ? sel.features : [] });
+  }, [m2, sel.features, showSites]);
   useEffect(() => {
     if (!m2) return;
     m2.setFilter('sites-selected', ['==', ['get', 'id'], selectedId ?? '']);

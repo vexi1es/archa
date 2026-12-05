@@ -420,7 +420,12 @@ def tour_state():
                 if best is None or cand < best:
                     best = cand
     values = {}
-    hp = _read_json("headline.json", {}).get("human_v3_points") or {}
+    head = _read_json("headline.json", {})
+    # every headline number that is set, as {headline.<key>} (its ready text); unset (pending) keys are absent
+    for k, v in head.items():
+        if isinstance(v, dict) and v.get("value") is not None and v.get("text"):
+            values[f"headline.{k}"] = str(v["text"])
+    hp = head.get("human_v3_points") or {}
     if hp.get("k") is not None and hp.get("n"):
         values["human.k"], values["human.n"] = str(hp["k"]), str(hp["n"])
         if hp.get("lo") is not None and hp.get("hi") is not None:
