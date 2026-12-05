@@ -19,8 +19,8 @@
     },
     {
       "id": "area-period",
-      "url": "#/map?years=2019-2025&layer=none&pic=2018&cam=70.522,41.972,13",
-      "caption": "One valley near Charvak, summer 2018",
+      "url": "#/map?years=2019-2025&layer=none&pic=2018&cam=70.522,41.972,13&sites=0",
+      "caption": "One mountain valley on the Pskem river, summer 2018",
       "ms": 6500,
       "fly_ms": 2500,
       "xfade_ms": 600,
@@ -28,7 +28,7 @@
     },
     {
       "id": "pic-2025",
-      "url": "#/map?years=2019-2025&layer=none&pic=2025&cam=70.522,41.972,13",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025&cam=70.522,41.972,13&sites=0",
       "caption": "The same valley, summer 2025: the same season every year",
       "ms": 5500,
       "fly_ms": 0,
@@ -43,7 +43,7 @@
     },
     {
       "id": "gate-baseline",
-      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=70.522,41.972,13",
+      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=70.522,41.972,13&sites=0",
       "caption": "Gate 1, the task's NDVI difference with our thresholds: {baseline_ha} of alarms",
       "ms": 12000,
       "fly_ms": 0,
@@ -58,7 +58,7 @@
     },
     {
       "id": "forest",
-      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=70.522,41.972,13",
+      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=70.522,41.972,13&sites=0",
       "caption": "The task's forest / non-forest map: where trees stood in 2018",
       "ms": 5000,
       "fly_ms": 0,
@@ -67,7 +67,7 @@
     },
     {
       "id": "gate-v2",
-      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=70.522,41.972,13",
+      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=70.522,41.972,13&sites=0",
       "caption": "Loss counts only inside that forest: {v2_ha}, still too noisy on sharper images",
       "ms": 9000,
       "fly_ms": 0,

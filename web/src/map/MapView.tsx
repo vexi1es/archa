@@ -701,7 +701,6 @@ export function MapView({ active }: { active: boolean }) {
       const from = on ? 0 : (map.getPaintProperty(lid, 'raster-opacity') as number) ?? target(l.id, isBasemap(l));
       fades.push({ id: l.id, from, to: on ? target(l.id, isBasemap(l)) : 0 });
     }
-    for (const id of PATCH_LAYERS) if (id !== 'patches-fill') map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
     if (!fades.length) return;
     const start = performance.now();
     let raf = 0;
@@ -722,6 +721,49 @@ export function MapView({ active }: { active: boolean }) {
       }
     };
   }, [map, ready, meta.data, basemapId, overlays, showPatches]);
+
+  // ---- the loss sites on/off (legend switch, `sites=0` in a link): a fade over the cross-fade time, not a cut,
+  // so gate 3 of the funnel can reveal them
+  const sitesShown = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!map || !ready) return;
+    const was = sitesShown.current;
+    sitesShown.current = showPatches;
+    const comparingNow = useView.getState().compare !== null;
+    const setVis = (on: boolean) => {
+      for (const id of PATCH_LAYERS) {
+        const show = on && !(id === 'patches-fill' && comparingNow);
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
+      }
+    };
+    const p = useUi.getState().period;
+    const full = () => applyPaint(map, sitePaint(['case', inPeriod(p), 1, 0]));
+    const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
+    if (was === null || was === showPatches || ms === 0) {
+      setVis(showPatches);
+      full();
+      return;
+    }
+    setVis(true);
+    const start = performance.now();
+    let raf = 0;
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / ms);
+      const e = showPatches ? t : 1 - t;
+      applyPaint(map, sitePaint(['case', inPeriod(p), e, 0], ['case', inPeriod(p), 0.6 + 0.4 * e, 1]));
+      if (t < 1) raf = requestAnimationFrame(frame);
+      else {
+        full();
+        if (!showPatches) setVis(false);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      full();
+      setVis(useUi.getState().showPatches);
+    };
+  }, [map, ready, showPatches]);
 
   // ---- funnel scene: while a funnel mask (baseline, v2, loss) is the shown overlay, the pictures go quiet
   // (desaturated, darker) so the mask reads from the back of a room; v3 sites get a pulsing lime ring
@@ -797,8 +839,8 @@ export function MapView({ active }: { active: boolean }) {
   const comparing = useView((st) => st.compare !== null);
   useEffect(() => {
     if (!map || !ready || !map.getLayer('patches-fill')) return;
-    map.setLayoutProperty('patches-fill', 'visibility', comparing || !showPatches ? 'none' : 'visible');
-  }, [map, ready, comparing, showPatches]);
+    map.setLayoutProperty('patches-fill', 'visibility', comparing || !useUi.getState().showPatches ? 'none' : 'visible');
+  }, [map, ready, comparing]);
 
   // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
   useEffect(() => {
