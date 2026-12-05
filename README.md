@@ -189,10 +189,10 @@ Python 3.10 or newer (tested on 3.10.6, Windows 11). All versions are pinned in 
 ```powershell
 python -m venv .venv; Set-ExecutionPolicy -Scope Process Bypass; .venv\Scripts\Activate.ps1; python -m pip install -r requirements.txt
 python -m pytest tests -q
-cd pipeline; python -m archa.cli score; cd ..; python tools/headline.py
+cd pipeline; python -m archa.cli score; cd ..; python tools/headline.py; python tools/accuracy_report.py
 ```
 
-On macOS or Linux use `source .venv/bin/activate`. Expect 33 passed tests; `archa score` must leave `results/validation.json` unchanged (`git diff results`). `archa score` rewrites `results/validation.json` from the committed labels and map values; `tools/headline.py` rewrites `results/headline.json` and the numbers block of this README. To rebuild the vector exports and GeoTIFFs: `python tools/export_products.py` then `python tools/make_geotiff.py results/loss_patches.geojson results`.
+On macOS or Linux use `source .venv/bin/activate`. Expect every test to pass; `archa score` must leave `results/validation.json` unchanged (`git diff results`). `archa score` rewrites `results/validation.json` from the committed labels and map values; `tools/headline.py` rewrites `results/headline.json` and the numbers block of this README; `tools/accuracy_report.py` rewrites `docs/ACCURACY_REPORT.md`. To rebuild the vector exports and GeoTIFFs: `python tools/export_products.py` then `python tools/make_geotiff.py results/loss_patches.geojson results`.
 
 **B. Web app:** `cd pipeline; python -m archa.cli serve`, then open http://127.0.0.1:8000.
 
@@ -219,7 +219,8 @@ python -m archa.cli process bostanlyk zaamin --forest --version v3
 | `results/loss_by_year_unit.csv`, `results/loss_by_year_district_cause.csv` | Loss tables |
 | `results/stats.json` | Areas per unit, by year, by cause; thresholds |
 | `results/patch_details.json`, `results/patch_series.csv` | Yearly NDVI/NBR series and the cause checklist per patch |
-| `results/validation.json`, `results/validation_points.csv` | Accuracy report and the label behind every point |
+| `docs/ACCURACY_REPORT.md` | Accuracy report (design, P / R / F1, Hansen, cross-checks, what is not measured), generated from `results/validation.json` |
+| `results/validation.json`, `results/validation_points.csv` | Accuracy numbers and the label behind every point |
 | `results/headline.json` | The headline numbers, one source for README, slides and video |
 
 ## 7. Disclosure of AI-assisted components
