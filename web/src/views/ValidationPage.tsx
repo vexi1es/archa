@@ -335,25 +335,39 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
   const five = p?.five ?? null;
   const pins: PinState[] = (p?.pins ?? []).map((x) => (x.person === 'yes' || x.person === 'no' || x.person === 'unclear' ? x.person : 'open'));
   const sites = p?.sites && p.sites.checked > 0 ? p.sites : null;
-  const title = sites
-    ? `${sites.confirmed} of ${sites.checked} sites confirmed by people`
-    : prec && ok(prec.k) && ok(prec.n)
-      ? `${prec.k} of ${prec.n} map points confirmed by people`
-      : 'Checked by people, blind';
-  const decided = five ? five.yes + five.no : null;
+  // the unit of the validation is the random point (a 10 m pixel), as pre-registered; sites only as a side note
+  const k = prec && ok(prec.k) && ok(prec.n) ? prec.k : five ? five.yes : null;
+  const n = prec && ok(prec.k) && ok(prec.n) ? prec.n : five ? five.yes + five.no : null;
+  const title = k !== null && n ? `${k} of ${n} points confirmed by people` : 'Checked by people, blind';
   void h;
   return (
     <PageShell
       title={title}
       lead={
-        five ? (
+        <>
           <p>
-            People labelled random points inside the map without seeing it: <Num>{five.yes}</Num> of <Num>{decided}</Num>{' '}
-            decided points are tree-cover loss, <Num>{five.unclear}</Num> more were unclear.
+            Random 10 m points inside the map, labelled by people without seeing the map. Of the decided points,{' '}
+            {k !== null && n ? (
+              <>
+                <Num>{k}</Num> of <Num>{n}</Num> are tree-cover loss
+              </>
+            ) : (
+              'the share that is tree-cover loss is below'
+            )}
+            {five ? (
+              <>
+                ; <Num>{five.unclear}</Num> more were unclear
+              </>
+            ) : null}
+            .
           </p>
-        ) : (
-          <p>People labelled random points inside the map without seeing it.</p>
-        )
+          {sites ? (
+            <p className="mt-3 text-[15px] leading-relaxed text-ink-3">
+              These points fall in <Num>{sites.checked}</Num> different sites; in <Num>{sites.confirmed}</Num> of them at
+              least one point is confirmed.
+            </p>
+          ) : null}
+        </>
       }
       aside={<Sketch name="target" size={220} className="size-[172px] 2xl:size-[208px]" />}
       finePrint={<SourceLine />}
