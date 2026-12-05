@@ -769,7 +769,11 @@ export function MapView({ active }: { active: boolean }) {
   // (desaturated, darker) so the mask reads from the back of a room; v3 sites get a pulsing lime ring
   const funnelMask = useMemo(() => Object.keys(overlays).find((id) => overlays[id] && FUNNEL_MASKS.includes(id)) ?? null, [overlays]);
   // the forest map belongs to the same dark stage (it sits between the funnel's gates)
-  const quietStage = useMemo(() => !!funnelMask || Object.keys(overlays).some((id) => overlays[id] && (id.startsWith('forest_') || id === 'hansen_loss')), [overlays, funnelMask]);
+  // a site card is never on the dark stage: with a site open, the picture stays in full colour
+  const quietStage = useMemo(
+    () => !selectedId && (!!funnelMask || Object.keys(overlays).some((id) => overlays[id] && (id.startsWith('forest_') || id === 'hansen_loss'))),
+    [overlays, funnelMask, selectedId],
+  );
   useEffect(() => {
     if (!map || !ready || !meta.data) return;
     const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;

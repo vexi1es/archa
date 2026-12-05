@@ -29,7 +29,7 @@ from shapely.geometry.polygon import orient
 from archa import config
 
 ROOT = config.ROOT
-RESULTS = ROOT / "results"
+RESULTS = Path(os.environ.get("ARCHA_RESULTS_DIR") or ROOT / "results")  # a fixture copy for tests only
 DATA_DIR = Path(os.environ.get("ARCHA_DATA_DIR") or config.DATA)  # only aoi/ is read at run time
 AOI_FILE = DATA_DIR / config.AOI_FILE.relative_to(config.DATA)
 TILE_CACHE = Path(os.environ.get("ARCHA_TILE_CACHE") or DATA_DIR / "tiles")  # <layer>/<z>/<x>/<y>.png
@@ -663,7 +663,8 @@ def export(req: ExportRequest):
     return StreamingResponse(buf, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
 
-from server.downloads import router as _pages_router; app.include_router(_pages_router)  # noqa: E402,E702 (Data, Validation, About)
+from server.downloads import router as _pages_router; app.include_router(_pages_router)
+import server.downloads as _pages; _pages.RESULTS = RESULTS  # noqa: E402,E702 (the same results folder)  # noqa: E402,E702 (Data, Validation, About)
 
 if WEB_DIST.exists():
     app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
