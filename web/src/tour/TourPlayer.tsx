@@ -18,7 +18,9 @@ import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
 import { useTour, type TourStep } from './tourStore';
 
-const ha = (x: number | null | undefined) => (typeof x === 'number' && x >= 1000 ? `${formatInt(x)} ha` : formatArea(x));
+// as the headline: thousands whole, else one decimal ("19.6 ha"); two decimals only in tables and exports
+const ha = (x: number | null | undefined) =>
+  typeof x !== 'number' || !Number.isFinite(x) ? '' : x >= 1000 ? `${formatInt(x)} ha` : `${x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`;
 const ORBIT_DEG_PER_S = 2.2;
 const easeInOut3 = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -124,6 +126,7 @@ export function TourPlayer() {
     if (step.action === 'compare_sweep' && useView.getState().compare === null) view.setCompare(0.5);
     if (step.swipe) view.setCompare(step.swipe.from);
     clock.current = { start: performance.now(), pausedAt: 0, pausedTotal: 0 };
+    scrollPlan.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a step restarts only on `run`
   }, [run, active, meta]);
 
@@ -176,6 +179,7 @@ export function TourPlayer() {
         const u = Math.min(1, Math.max(0, (act - w.at_ms) / w.ms));
         useView.getState().setCompare(w.from + (w.to - w.from) * easeInOut3(u));
       } else if (step.action === 'compare_sweep' && t > fly) useView.getState().setCompare(sweep(Math.min(1, act / span)));
+      if (step.action === 'scroll' && step.scroll_to && t > fly + 300) scrollStep(step.scroll_to, Math.min(1, (t - fly - 300) / Math.max(1, step.ms - fly - 1800)));
       const m = useMapStore.getState().map;
       if (step.drift && m && t > fly) {
         // slow linear drift over the hold, from the camera the flight ended on
@@ -287,6 +291,28 @@ export function TourPlayer() {
     </AnimatePresence>
     </>
   );
+}
+
+/** `action: "scroll"`: the scroll box holding `scroll_to` glides from where it was to that element (eased). */
+const scrollPlan = new Map<string, { box: HTMLElement; from: number; to: number }>();
+function scrollStep(target: string, u: number): void {
+  let plan = scrollPlan.get(target);
+  if (!plan) {
+    const el =
+      document.querySelector<HTMLElement>(`[data-tour="${target}"]`) ??
+      [...document.querySelectorAll<HTMLElement>('h1, h2, h3')].find((h) => h.textContent?.trim() === target) ??
+      null;
+    if (!el) return;
+    let box: HTMLElement | null = el.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    const scroller = box ?? (document.scrollingElement as HTMLElement | null);
+    if (!scroller) return;
+    const from = scroller.scrollTop;
+    const to = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, from + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 24));
+    plan = { box: scroller, from, to };
+    scrollPlan.set(target, plan);
+  }
+  plan.box.scrollTop = plan.from + (plan.to - plan.from) * easeInOut3(u);
 }
 
 /** The spotlight: a lime ring that finds [data-tour=<target>] and follows it (the same names the video overlays use). */

@@ -1,64 +1,73 @@
 {
-  "version": 2,
+  "version": 2.1,
   "title": "Archa live demo, 60 s",
   "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again",
   "steps": [
     {
       "id": "overview",
-      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025",
-      "caption": "{baseline_ha} of NDVI alarms narrowed to {all_sites} sites, {all_ha_1}",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025",
+      "caption": "{baseline_ha} of NDVI alarms narrowed to {all_sites} sites, {all_ha_1} to check",
       "ms": 7000,
       "fly_ms": 1500,
-      "drift": 0.04
+      "drift": 0.12
     },
     {
       "id": "gate-baseline",
-      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=69.94,41.49,12.5",
-      "caption": "Gate 1, NDVI difference with our thresholds: {baseline_ha}",
-      "ms": 6500,
+      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=70.522,41.972,13&sites=0",
+      "caption": "Gate 1, the task's NDVI difference with our thresholds: {baseline_ha}",
+      "ms": 6000,
       "fly_ms": 2200,
       "xfade_ms": 600,
-      "drift": 0.04
+      "drift": -0.12
+    },
+    {
+      "id": "forest",
+      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=70.522,41.972,13&sites=0",
+      "caption": "The forest map: where trees stood in 2018",
+      "ms": 4000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.12
     },
     {
       "id": "gate-v2",
-      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=69.94,41.49,12.5",
-      "caption": "Gate 2, trees in 2018: {v2_ha}",
-      "ms": 5500,
+      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=70.522,41.972,13&sites=0",
+      "caption": "Gate 2, loss only inside that forest: {v2_ha}",
+      "ms": 4500,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04
+      "drift": -0.12
     },
     {
       "id": "gate-v3",
-      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=69.94,41.49,12.5",
-      "caption": "Gate 3, held two summers: {all_ha_1} in {all_sites} sites",
-      "ms": 6000,
+      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=70.522,41.972,13",
+      "caption": "Gate 3, still not forest in 2024 and 2025: {all_ha_1} in {all_sites} sites",
+      "ms": 5500,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04
+      "drift": 0.12
     },
     {
       "id": "draw",
-      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2025&layer=loss_v3&pic=2025",
+      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2025&layer=none&pic=2025",
       "caption": "Any area: {sites} sites, {ha}",
-      "ms": 8000,
+      "ms": 7000,
       "fly_ms": 2000,
-      "drift": 0.04
+      "drift": -0.12
     },
     {
       "id": "card",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none&pic=2025",
       "caption": "{patch.id}: {patch.area}, {patch.cause_label}. Requires a field check",
-      "ms": 10000,
+      "ms": 9000,
       "fly_ms": 2500,
-      "drift": 0.04
+      "drift": 0.12
     },
     {
       "id": "compare",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none",
       "caption": "Summer 2018 on the left, summer 2025 on the right",
-      "ms": 7000,
+      "ms": 6000,
       "fly_ms": 800,
       "swipe": {
         "from": 0.15,
@@ -68,26 +77,36 @@
       }
     },
     {
+      "id": "export",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none&pic=2025&export=1",
+      "caption": "Export for the field, one zip: GeoJSON, Shapefile, CSV, KML for Google Earth, GPX for a GPS or phone",
+      "ms": 5000,
+      "fly_ms": 0,
+      "drift": -0.12,
+      "spot": [
+        {
+          "target": "export-dialog",
+          "at_ms": 300
+        }
+      ]
+    },
+    {
       "id": "validation",
       "url": "#/validation",
-      "caption": "People are checking random points inside the map, blind",
-      "ms": 5000,
+      "caption": "People are checking random points inside the map, blind. The result is on this page",
+      "ms": 6000,
       "fly_ms": 500,
+      "action": "scroll",
+      "scroll_to": "How the check works",
       "variants": {
         "pending": {
-          "caption": "People are checking random points inside the map, blind"
+          "caption": "People are checking random points inside the map, blind. The result is on this page",
+          "ms": 9000
         },
         "result": {
           "caption": "{human.k} of {human.n} random points inside the map, read blind by people: real loss"
         }
       }
-    },
-    {
-      "id": "export",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
-      "caption": "Export for the field: GeoJSON, Shapefile, GeoPackage, GeoTIFF, CSV",
-      "ms": 5000,
-      "fly_ms": 0
     }
   ]
 }

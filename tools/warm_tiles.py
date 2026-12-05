@@ -150,6 +150,8 @@ def plan(cap, n_sites):
     # 2c relief for the whole map at overview zooms (the 2D hillshade under everything): terrain only, no Earth Engine
     for z in range(5, 12):
         add("terrain", bbox_tiles(BOUNDS, z))
+    for z in range(5, 11):  # and a wider frame, so a wide overview never ends in a flat band
+        add("terrain", bbox_tiles((65.5, 38.0, 74.5, 44.0), z))
     groups.append(("terrain over the layer bounds z5-11", len(jobs)))
     # 3 largest sites: true colour z13–16, the loss map z13–15, terrain z11–15
     for c in centres:

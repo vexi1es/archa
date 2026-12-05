@@ -26,7 +26,7 @@ $py = (Get-Command python -ErrorAction SilentlyContinue)
 Say "python: $($py.Source)" ($null -ne $py)
 Say "web app built (web\dist\index.html)" (Test-Path "web\dist\index.html")
 $stamp = "web\dist\build.json"
-if (Test-Path $stamp) { $b = Get-Content $stamp -Raw | ConvertFrom-Json; Say "build $($b.commit), $($b.built_at)" $true } else { Say "build stamp missing (rebuild: cd web; npm run build)" $false }
+if (Test-Path $stamp) { $b = Get-Content $stamp -Raw | ConvertFrom-Json; $when = ([datetime]::Parse($b.built_at, $null, [Globalization.DateTimeStyles]::RoundtripKind)).ToLocalTime().ToString("yyyy-MM-dd HH:mm"); Say "build $($b.commit), $when (local time)" $true } else { Say "build stamp missing (rebuild: cd web; npm run build)" $false }
 foreach ($f in "results\loss_patches.geojson", "results\stats.json", "results\validation.json", "results\patch_details.json", "web\dist\tour.json") {
     Say $f (Test-Path $f)
 }
@@ -51,6 +51,7 @@ try {
         $log = Join-Path $LogDir ("server_{0}.log" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
         $p = Start-Process -FilePath python -ArgumentList $serverArgs -WorkingDirectory $Root -PassThru -NoNewWindow `
             -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        $null = $p.Handle  # keeps the process handle, so ExitCode is known after it ends
         $up = $false
         for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
             try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $Url).StatusCode -eq 200) { $up = $true; break } } catch { }

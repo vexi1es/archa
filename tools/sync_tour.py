@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PITCH = Path("D:/Hackathon/UzSpace/TEAM/pitch/video")
-FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action", "xfade_ms", "drift", "swipe")  # contract v1 + v2
+FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action", "xfade_ms", "drift", "swipe", "scroll_to")  # contract v1 + v2
 
 
 PENDING = "People are checking random points inside the map, blind"
@@ -50,7 +50,7 @@ def app_tour(src):
         step = {k: s[k] for k in FIELDS if k in s and s[k] is not None}
         for a, b in BRACKETS.items():
             step["caption"] = step.get("caption", "").replace(a, b)
-        variants = {k: {f: v[f] for f in ("url", "caption", "skip") if f in v}
+        variants = {k: {f: v[f] for f in ("url", "caption", "skip", "ms") if f in v}
                     for k, v in (s.get("variants") or {}).items() if k in ("pending", "result") and isinstance(v, dict)}
         for v in variants.values():
             for a, b in BRACKETS.items():

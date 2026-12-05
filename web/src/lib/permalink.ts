@@ -18,7 +18,7 @@ import type * as GeoJSON from 'geojson';
 import type { Meta } from '@/api/types';
 import { geometryBBox, type BBox } from '@/lib/geo';
 import { flyMs } from '@/lib/motion';
-import { featureNames, resolveArea } from '@/lib/select';
+import { CAUSE_ORDER, featureNames, resolveArea } from '@/lib/select';
 import { isBasemap, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING } from '@/map/view';
@@ -46,6 +46,7 @@ export interface Link {
   color: ColorBy | null;
   compare: number | null | undefined; // undefined = not in the link
   sites: boolean | null; // the loss sites layer; null = not in the link (a whole view: shown)
+  exportOpen: boolean | null; // export=1 opens the Export dialog
 }
 
 export const SITE_PITCH = 58;
@@ -135,6 +136,7 @@ export function parseLink(hash: string, meta: Meta): Link {
     color: col === 'year' || col === 'cause' ? col : null,
     compare,
     sites: sitesRaw === '0' ? false : sitesRaw === '1' ? true : null,
+    exportOpen: p.get('export') === '1' ? true : p.get('export') === '0' ? false : null,
   };
 }
 
@@ -181,6 +183,7 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
   if (link.d3 !== null) view.set3d(link.d3);
   if (link.compare !== undefined) view.setCompare(link.compare);
   if (link.sites !== null && link.sites !== ui.showPatches) ui.setShowPatches(link.sites);
+  if (link.exportOpen !== null && link.exportOpen !== ui.exportOpen) ui.setExportOpen(link.exportOpen);
   if (link.patch !== ui.selectedId) ui.select(link.patch, 'map'); // 'map': the link moves the camera itself
 
   if (!map) return;
@@ -257,11 +260,16 @@ export function currentHash(): string {
   return `#/map?${p.toString().replace(/%3A/g, ':').replace(/%2C/g, ',').replace(/%3B/g, ';')}`;
 }
 
+let writtenSite: string | null = null;
 function write(): void {
   if (!onMap() || useView.getState().touring) return;
   const hash = currentHash();
   lastWritten = hash;
-  if (window.location.hash !== hash) window.history.replaceState(null, '', hash);
+  const site = useUi.getState().selectedId;
+  // opening a card is a step of its own in the history: Back closes it instead of leaving the app
+  const push = !!site && site !== writtenSite && !writtenSite;
+  writtenSite = site;
+  if (window.location.hash !== hash) window.history[push ? 'pushState' : 'replaceState'](null, '', hash);
 }
 
 /** Go to a link from code (the tour): the hash changes (so the route follows) and the link is applied at once. */
@@ -278,6 +286,10 @@ export function goToLink(url: string, meta: Meta, ms: number): void {
     link.color ??= 'year';
     if (link.compare === undefined) link.compare = null;
     link.sites ??= true;
+    link.exportOpen ??= false;
+    // every piece of state a step depends on is set: no filter leaks in from an earlier step
+    link.years ??= { from: Math.min(...meta.years.loss), to: Math.max(...meta.years.loss) };
+    useUi.getState().setCauses([...CAUSE_ORDER]);
   }
   applyLink(link, meta, ms);
 }
