@@ -1,10 +1,10 @@
 # Archa on the demo laptop: pre-flight check, then the app server offline from the tile cache, restarted if it ever
 # exits, and the browser on the map.
-#   powershell -ExecutionPolicy Bypass -File tools\run_demo.ps1                      # cache in D:\Hackathon\UzSpace\tile_cache
+#   powershell -ExecutionPolicy Bypass -File tools\run_demo.ps1                      # cache: $env:ARCHA_TILE_CACHE, else tile_cache in the repository root
 #   powershell -ExecutionPolicy Bypass -File tools\run_demo.ps1 -Cache E:\tile_cache -NoBrowser
 # Ctrl+C stops the watchdog and the server.
 param(
-    [string]$Cache = "D:\Hackathon\UzSpace\tile_cache",
+    [string]$Cache = $(if ($env:ARCHA_TILE_CACHE) { $env:ARCHA_TILE_CACHE } else { "tile_cache" }),
     [int]$Port = 8010,
     [switch]$NoBrowser,
     [switch]$Online   # let the server fetch missing tiles from Earth Engine (needs an account); default: offline

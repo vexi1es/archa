@@ -1,6 +1,8 @@
 """Make the app's tours from the video storyboard, so the two never drift apart.
 
-The designer's storyboard (TEAM/pitch/video/storyboard.json, also a valid tour) is the source. This writes the fields
+The designer's storyboard (storyboard.json in the team's pitch folder, also a valid tour) is the source. The pitch
+folder is kept outside the repository: by default ../TEAM/pitch/video next to the checkout, or the folder named by
+ARCHA_PITCH_DIR; without it the committed web/public/tour.json stays as it is. This writes the fields
 the app plays (id, url, caption, ms, fly_ms, action) plus `spot` (the storyboard's ring overlays, so the app's
 spotlight uses the same data-tour names) into web/public/tour.json; the live-demo tour likewise.
 
@@ -10,12 +12,13 @@ spotlight uses the same data-tour names) into web/public/tour.json; the live-dem
 """
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PITCH = Path("D:/Hackathon/UzSpace/TEAM/pitch/video")
+PITCH = Path(os.environ.get("ARCHA_PITCH_DIR") or ROOT.parent / "TEAM" / "pitch" / "video")
 FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action", "xfade_ms", "drift", "swipe", "scroll_to")  # contract v1 + v2
 
 
@@ -95,7 +98,7 @@ def main():
     for src, dst in ((a.video, ROOT / "web/public/tour.json"), (a.demo, ROOT / "web/public/tour_demo.json")):
         p = Path(src)
         if not p.exists():
-            print("missing", p)
+            print(f"storyboard not found: {p} (set ARCHA_PITCH_DIR or pass --video / --demo); {dst.name} left as it is")
             continue
         tour = app_tour(json.loads(p.read_text(encoding="utf-8")))
         text = json.dumps(tour, ensure_ascii=False, indent=2) + "\n"

@@ -5,8 +5,8 @@ Runs without the web server: it renders through the same code as `server/app.py`
 stored assets, the same versions and cache folders) and writes into ARCHA_TILE_CACHE. Tiles already on disk are
 skipped, so a second run resumes where the first stopped.
 
-    $env:ARCHA_TILE_CACHE="D:/Hackathon/UzSpace/tile_cache"; python tools/warm_tiles.py --plan      # counts only
-    $env:ARCHA_TILE_CACHE="D:/Hackathon/UzSpace/tile_cache"; python tools/warm_tiles.py --log warm.log
+    $env:ARCHA_TILE_CACHE="tile_cache"; python tools/warm_tiles.py --plan      # counts only
+    $env:ARCHA_TILE_CACHE="tile_cache"; python tools/warm_tiles.py --log warm.log
 
 Order of work (most needed first): tour views, district overviews, the largest sites (true colour, then the loss
 map, then the other overlays), terrain. --cap stops the plan at that many tiles (default 25,000). The run stops
