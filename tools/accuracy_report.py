@@ -39,7 +39,7 @@ DESIGN_FILES = [
 ]
 GROUP_ORDER = ["types", "loss", "s6", "s7", "s8", "other"]
 GROUP_SHORT = {"types": "map-independent", "loss": "S1–S5", "s6": "S6", "s7": "S7", "s8": "S8", "other": "other P-"}
-VERSION_NAMES = {"baseline": "Baseline (plain NDVI differencing)", "v2": "v2 (woody-land rule, rejected)",
+VERSION_NAMES = {"baseline": "Baseline (plain NDVI differencing)", "v2": "v2 (woody-land rule, set aside)",
                  "v3": "v3, the product map", "hansen": "Hansen GFC loss 2019–2025 (tree cover 2000 ≥ 10 %)"}
 STATUS = {"measured": "measured", "n_too_small": "n too small", "indicative": "indicative",
           "not_measured": "not measured", None: "not measured"}

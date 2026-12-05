@@ -47,7 +47,7 @@ Assigned but not yet in the repository (from `results/validation.json` limitatio
 | Baseline (plain NDVI differencing) | Precision | – | – | – | withheld: 38 of 38 decided labels are AI-read (see the AI reviewer section) |
 |  | Recall | – | – | – | withheld: counts AI-read labels (see the AI reviewer section) |
 |  | F1 | – | – | – | withheld: counts AI-read labels (see the AI reviewer section) |
-| v2 (woody-land rule, rejected) | Precision | – | – | – | withheld: 38 of 38 decided labels are AI-read (see the AI reviewer section) |
+| v2 (woody-land rule, set aside) | Precision | – | – | – | withheld: 38 of 38 decided labels are AI-read (see the AI reviewer section) |
 |  | Recall | – | – | – | withheld: counts AI-read labels (see the AI reviewer section) |
 |  | F1 | – | – | – | withheld: counts AI-read labels (see the AI reviewer section) |
 | v3, the product map | Precision | – | – | – | withheld: 23 of 23 decided labels are AI-read (see the AI reviewer section) |
@@ -101,8 +101,8 @@ Year agreement uses only loss points whose reference window is at most three cal
 |---|---|---|---|---|---|---|
 | Bostanlyk | Baseline (plain NDVI differencing) | – | – | – | withheld: 27 of 27 decided labels are AI-read (see the AI reviewer section) | – |
 | Zaamin | Baseline (plain NDVI differencing) | – | – | – | withheld: 11 of 11 decided labels are AI-read (see the AI reviewer section) | – |
-| Bostanlyk | v2 (woody-land rule, rejected) | – | – | – | withheld: 27 of 27 decided labels are AI-read (see the AI reviewer section) | – |
-| Zaamin | v2 (woody-land rule, rejected) | – | – | – | withheld: 11 of 11 decided labels are AI-read (see the AI reviewer section) | – |
+| Bostanlyk | v2 (woody-land rule, set aside) | – | – | – | withheld: 27 of 27 decided labels are AI-read (see the AI reviewer section) | – |
+| Zaamin | v2 (woody-land rule, set aside) | – | – | – | withheld: 11 of 11 decided labels are AI-read (see the AI reviewer section) | – |
 | Bostanlyk | v3, the product map | – | – | – | withheld: 17 of 17 decided labels are AI-read (see the AI reviewer section) | – |
 | Zaamin | v3, the product map | – | – | – | withheld: 6 of 6 decided labels are AI-read (see the AI reviewer section) | – |
 | Bostanlyk | Hansen GFC loss 2019–2025 (tree cover 2000 ≥ 10 %) | – | – | – | withheld: 1 of 1 decided labels are AI-read (see the AI reviewer section) | – |
