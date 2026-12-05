@@ -96,11 +96,13 @@ function ForestStat() {
   const forest = forestFor(area, stats.data);
   const custom = isCustomArea(area);
   const f = forest?.funnel;
+  // the last row is the very sum the headline shows (the sites of this area and these years), never a second figure
+  const sel = useSelection();
   const rows = f
     ? [
-        { label: 'NDVI drop only', ha: f.baseline, tip: 'Summer NDVI ≥ 0.45 in 2018 and a drop of ≥ 0.15 by 2025 (task baseline)' },
-        { label: 'Woody land, one summer', ha: f.v2, tip: 'Baseline on woody land, outside cropland (v2, rejected after a blind check)' },
-        { label: 'Held two summers', ha: f.v3, tip: 'Forest in 2018, not forest in 2024 and 2025 (v3, the map)' },
+        { key: 'funnel-baseline', label: 'NDVI drop only', ha: f.baseline, tip: 'Summer NDVI ≥ 0.45 in 2018 and a drop of ≥ 0.15 by 2025 (task baseline)' },
+        { key: 'funnel-v2', label: 'Woody land, one summer', ha: f.v2, tip: 'Baseline on woody land, outside cropland (v2, rejected after a blind check)' },
+        { key: 'funnel-v3', label: 'Held two summers', ha: sel.isLoading ? f.v3 : sel.summary.areaHa, tip: 'Forest in 2018, not forest in 2024 and 2025 (v3, the map): the sites counted in the headline' },
       ]
     : [];
 
@@ -137,7 +139,7 @@ function ForestStat() {
             return (
               <div key={r.label} className="contents" title={r.tip}>
                 <dt className={cn('line text-[12px]', last ? 'font-semibold text-ink' : 'text-ink-3')}>{r.label}</dt>
-                <dd className={cn('num line text-right', last ? 'text-[16px] font-semibold text-forest' : 'text-[13px] text-ink-2')}>
+                <dd data-tour={r.key} className={cn('num line text-right', last ? 'text-[16px] font-semibold text-forest' : 'text-[13px] text-ink-2')}>
                   {r.ha === null ? '—' : last ? <CountUp value={r.ha} format={haText} /> : `${formatInt(r.ha)} ha`}
                 </dd>
               </div>
@@ -292,6 +294,7 @@ function LossByYear() {
               return (
                 <button
                   key={d.year}
+                  data-tour={`year-${d.year}`}
                   type="button"
                   tabIndex={0}
                   aria-pressed={inPeriod}

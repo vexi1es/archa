@@ -90,6 +90,7 @@ export function CausePanel() {
             <Fragment key={r.cause}>
               <button
                 type="button"
+                data-tour={`cause-${r.cause}`}
                 aria-pressed={on}
                 onClick={() => toggleCause(r.cause)}
                 className={cn(
@@ -143,7 +144,7 @@ export function CausePanel() {
                 </motion.span>
               </button>
               {r.cause === 'logging' && on && !failed && build.n > 0 ? (
-                <p className="-mt-1 mb-1 flex h-5 min-w-0 items-center gap-2 pr-[30px] pl-[54px] text-[12px] text-ink-3">
+                <p data-tour="cause-construction" className="-mt-1 mb-1 flex h-5 min-w-0 items-center gap-2 pr-[30px] pl-[54px] text-[12px] text-ink-3">
                   <CONSTRUCTION.icon className="size-3.5 shrink-0" style={{ color: CAUSE_GROUPS.construction.color }} aria-hidden />
                   <span className="line min-w-0 flex-1">
                     incl. <span className="text-ink-2">construction</span> by roads,{' '}

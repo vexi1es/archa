@@ -93,11 +93,11 @@ export function MapHeader() {
           'No loss sites match these filters'
         ) : (
           <>
-            <span className="text-forest tabular-nums">
+            <span data-tour="headline-ha" className="text-forest tabular-nums">
               <CountUp value={sel.summary.areaHa} format={formatHa} /> ha
             </span>{' '}
             of probable tree-cover loss,{' '}
-            <span className="tabular-nums">
+            <span data-tour="headline-sites" className="tabular-nums">
               <CountUp value={sel.summary.count} format={formatInt} />
             </span>{' '}
             {plural(sel.summary.count, 'site', 'sites')} to check
