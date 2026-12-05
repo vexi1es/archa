@@ -83,7 +83,18 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
 
   useEffect(() => {
     if (!map || !ready || !map.getSource('dem')) return;
-    map.setTerrain(on ? { source: 'dem', exaggeration: TERRAIN_EXAGGERATION } : null);
+    // Terrain is switched on only when the camera rests: enabling it during a flight (the tour's step to a 3D
+    // card) cost a 0.8 s frame. The flight itself already carries the pitch; the relief rises when it lands.
+    if (on && map.isMoving()) {
+      let done = false;
+      const land = () => {
+        if (done || !useView.getState().terrain3d) return;
+        done = true;
+        map.setTerrain({ source: 'dem', exaggeration: TERRAIN_EXAGGERATION });
+      };
+      map.once('moveend', land);
+      window.setTimeout(land, 4000); // a flight that never ends (interrupted): relief anyway
+    } else map.setTerrain(on ? { source: 'dem', exaggeration: TERRAIN_EXAGGERATION } : null);
     if (map.getLayer('hillshade')) {
       // 2D: under the pictures (the ground around the districts); 3D: over them, to model the slopes
       map.moveLayer('hillshade', on ? (map.getLayer(BEFORE) ? BEFORE : undefined) : firstRaster(map));

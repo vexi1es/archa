@@ -360,7 +360,7 @@ function MapLegend({ meta }: { meta: Meta }) {
   const colors = yearPalette(years, meta);
 
   return (
-    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3 max-sm:w-auto max-sm:p-1.5', GLASS)}>
+    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3 max-sm:w-auto max-sm:max-w-[calc(100vw-96px)] max-sm:p-1.5', GLASS)}>
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
         <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13.5px] font-semibold text-ink">
@@ -423,8 +423,9 @@ function MapLegend({ meta }: { meta: Meta }) {
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
             className="mt-3 border-t pt-2.5"
           >
-            <p className="line mb-1.5 text-[12px] font-semibold text-ink" title={overlay.title}>
-              {overlay.title}
+            {/* the server's title without the overview-zoom note (in the tooltip); wraps rather than being cut */}
+            <p className="mb-1.5 text-[12px] leading-4 font-semibold text-balance text-ink" title={overlay.title}>
+              {overlay.title.split('. Overview zooms')[0]}
             </p>
             <LayerLegend layer={overlay} />
             <OverlayOpacity id={overlay.id} />

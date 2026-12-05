@@ -1,5 +1,5 @@
 {
-  "version": 2.2,
+  "version": 2.3,
   "title": "Archa in 2:20 (pending) / 2:36.5 (result)",
   "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again",
   "steps": [
@@ -56,8 +56,12 @@
       "drift": -0.12,
       "spot": [
         {
-          "target": "funnel-baseline",
+          "target": "map",
           "at_ms": 0
+        },
+        {
+          "target": "funnel-baseline",
+          "at_ms": 6000
         }
       ]
     },
@@ -71,15 +75,19 @@
       "drift": -0.12,
       "spot": [
         {
-          "target": "funnel-v2",
+          "target": "map",
           "at_ms": 0
+        },
+        {
+          "target": "funnel-v2",
+          "at_ms": 6000
         }
       ]
     },
     {
       "id": "gate-v3",
       "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=70.522,41.972,13",
-      "caption": "Gate 3, our rule: trees in 2018 (Hansen 2000 ≥ 30 %, WorldCover or Dynamic World), not forest in 2024 and 2025, not within 100 m of a 2018 settlement, each ≥ 0.1 ha: {all_ha_1} in {all_sites} sites",
+      "caption": "Gate 3, our rule: below the forest line in 2024 and 2025 with the drop already in 2024, trees in 2018 (Hansen 2000 ≥ 30 %, WorldCover or Dynamic World), not cropland, outside 2018 settlements, each ≥ 0.1 ha: {all_ha_1} in {all_sites} sites",
       "ms": 9500,
       "fly_ms": 0,
       "xfade_ms": 600,
@@ -88,12 +96,16 @@
         {
           "target": "funnel-v3",
           "at_ms": 0
+        },
+        {
+          "target": "headline-sites",
+          "at_ms": 5000
         }
       ]
     },
     {
       "id": "hansen",
-      "url": "#/map?years=2019-2025&layer=hansen_loss&pic=2025&cam=70.522,41.972,13",
+      "url": "#/map?years=2019-2025&layer=hansen_loss&pic=2025&cam=69.9385,41.4945,14",
       "caption": "Hansen GFC v1.13 loss 2019–2025, as on the map: 30.7 ha, 10.8 ha inside Archa (2019–2024: 24.4 ha, 44 %). Not independent: Hansen tree cover 2000 is one of our priors",
       "ms": 7000,
       "fly_ms": 0,
@@ -103,6 +115,10 @@
         {
           "target": "legend",
           "at_ms": 0
+        },
+        {
+          "target": "map",
+          "at_ms": 4200
         }
       ]
     },
@@ -137,7 +153,7 @@
     {
       "id": "card",
       "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025&3d=1",
-      "caption": "{patch.id}: {patch.area}, lost in {patch.year}, {patch.cause_label}",
+      "caption": "{patch.id}: {patch.area}, largest lasting drop in summer {patch.year}, {patch.cause_label}",
       "ms": 10000,
       "fly_ms": 3000,
       "drift": 0.12,
@@ -145,6 +161,10 @@
         {
           "target": "card-before-after",
           "at_ms": 3000
+        },
+        {
+          "target": "cause",
+          "at_ms": 7000
         }
       ]
     },
@@ -162,8 +182,16 @@
       },
       "spot": [
         {
+          "target": "swipe-handle",
+          "at_ms": 5600
+        },
+        {
           "target": "card-check",
           "at_ms": 9000
+        },
+        {
+          "target": "card-header",
+          "at_ms": 12500
         }
       ]
     },
@@ -211,9 +239,9 @@
     {
       "id": "zaamin",
       "url": "#/map?area=district:Zaamin&years=2019-2025&layer=none&pic=2025",
-      "caption": "Missed: two known wildfires, open juniper in Zaamin (median NDVI 0.357 < our threshold 0.3845). Next: winter images, a burn-scar layer",
+      "caption": "Missed: two wildfires reported in the news, open juniper in Zaamin (median NDVI 0.357 < our threshold 0.3845). Next: winter images, a burn-scar layer",
       "ms": 6000,
-      "fly_ms": 2200,
+      "fly_ms": 1200,
       "drift": -0.12
     },
     {
@@ -273,7 +301,7 @@
     {
       "id": "alerts",
       "url": "#/map?years=2019-2025&layer=none&pic=2025&cam=70.475,41.775,8&alerts=1",
-      "caption": "Bonus, experimental: Telegram alerts, {alerts.n_new} candidates from the 19 Jul 2025 scene, none validated",
+      "caption": "Bonus, experimental: Telegram alerts, {alerts.n_new} candidates from a partial replay of the 19 Jul 2025 scene, none validated",
       "ms": 7000,
       "fly_ms": 1500,
       "drift": -0.12,
@@ -288,7 +316,7 @@
       "id": "export",
       "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2022-2025&layer=none&pic=2025&export=1",
       "caption": "Drawn area, 2022–2025, one zip: GeoJSON, Shapefile, CSV, KML, GPX. GeoTIFFs on the Data page",
-      "ms": 10000,
+      "ms": 8000,
       "fly_ms": 0,
       "drift": 0.12,
       "spot": [

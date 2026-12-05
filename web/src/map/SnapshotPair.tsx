@@ -251,7 +251,9 @@ function SnapshotFrame({
       role="img"
       aria-label={`True-colour image ${label} around patch ${patchId}`}
       data-snapshot-map
-      className="relative aspect-square overflow-hidden rounded-xl bg-sage-2"
+      className="relative aspect-square overflow-hidden rounded-xl"
+      // earth-coloured ground: a hole in the composite reads as shade, not as a pale block
+      style={{ backgroundColor: '#7a6a55' }}
     >
       {plan
         ? plan.tiles.map((t) => (

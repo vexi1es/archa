@@ -63,7 +63,7 @@ export function MapHeader() {
           <Button
             variant="ghost"
             onClick={() => resetFilters([...years])}
-            className="h-9 rounded-full px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink max-sm:size-11 max-sm:px-0"
+            className="h-9 rounded-full px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink max-sm:size-11 max-sm:px-0 max-[420px]:hidden"
             aria-label="Reset filters"
           >
             <RotateCcw aria-hidden />

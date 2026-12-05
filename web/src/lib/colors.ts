@@ -65,7 +65,9 @@ export function groupOf(p: { cause_group?: CauseGroup | null; cause_detail?: str
 }
 
 /** The cause as the UI states it: the site's cause_label, else the task class with "(presumed)". */
-export function causeLabel(p: { cause_label?: string | null; presumed_cause: Cause; cause_detail?: string | null }): string {
+export function causeLabel(p: { cause_label?: string | null; presumed_cause: Cause; cause_detail?: string | null; cause_group?: string | null }): string {
+  // the panel's name for this group (the data's label says "Tree removal by people, purpose unknown")
+  if (p.cause_group === 'other_human_clearing') return 'Other clearing by people (presumed)';
   if (p.cause_label) return p.cause_label;
   if (p.cause_detail === 'construction') return 'Clearing for construction (presumed)';
   return `${CAUSES[p.presumed_cause]?.label ?? p.presumed_cause} (presumed)`;

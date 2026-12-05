@@ -129,6 +129,7 @@ export function AlertsChip() {
 }
 
 function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: () => void }) {
+  const touringNow = useView((st) => st.touring);
   const [district, setDistrict] = useState(acq.find((x) => (x.n_new ?? 0) > 0)?.district ?? acq[0].district);
   const x = acq.find((d) => d.district === district) ?? acq[0];
   const f = x.funnel ?? {};
@@ -176,7 +177,10 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
       style={{ transformOrigin: 'top left' }}
       className={cn(
         SHEET,
-        'mt-2 flex max-h-[min(620px,calc(100dvh-220px))] w-[372px] flex-col overflow-hidden',
+        // never below the map card: at most the map's height minus the chip row (the list scrolls inside)
+        'mt-2 flex max-h-[min(620px,calc(100dvh-220px),var(--archa-map-h,620px))] w-[372px] flex-col overflow-hidden',
+        // in a tour the caption bar holds the bottom of the map: the sheet ends above it
+        touringNow && 'max-h-[min(620px,calc(var(--archa-map-h,620px)-150px))]',
         'max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:mt-0 max-sm:max-h-[78dvh] max-sm:w-auto',
       )}
     >
@@ -187,6 +191,15 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
             {a.mode === 'replay' ? 'Replay of' : 'Check of'} the Sentinel-2 scene of {formatDate(x.date)}
             {a.mode === 'replay' && sea ? `: the watcher runs in the season (${sea}), so it replays a summer scene.` : '.'}
           </p>
+        {(x as Acquisition & { truncated?: boolean; n_raw?: number }).truncated ? (
+          // honest about coverage: the replay stopped at the raw-polygon cap, so only part of the district was read
+          <p className="mt-1 text-[12px] leading-[18px] text-ink-3">
+            A partial run: the list stops at the first{' '}
+            {((x as Acquisition & { n_raw?: number }).n_raw ?? 3000).toLocaleString('en-US')} raw polygons, so{' '}
+            {x.district === 'Bostanlyk' ? 'the eastern 43 % of Bostanlyk' : `part of ${x.district}`} was not assessed and
+            these counts are a lower bound.
+          </p>
+        ) : null}
         </div>
         <button
           type="button"

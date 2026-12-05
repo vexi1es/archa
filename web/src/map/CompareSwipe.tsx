@@ -46,7 +46,7 @@ export function CompareSwipe() {
       sources: { pic: rasterSource(before) },
       layers: [
         // where the 2018 composite has no clear view: a neutral ground, not a glaring pale block
-        { id: 'bg', type: 'background', paint: { 'background-color': '#6b736d' } },
+        { id: 'bg', type: 'background', paint: { 'background-color': '#7a6a55' } },
         { id: 'pic', type: 'raster', source: 'pic', paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 150 } },
       ],
     };

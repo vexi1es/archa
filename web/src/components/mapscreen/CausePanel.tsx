@@ -161,7 +161,7 @@ export function CausePanel() {
           </Button>
         </motion.p>
       ) : null}
-      <p className="line mt-1.5 text-[12px] text-ink-3">Causes are presumed until someone checks on the ground.</p>
+      <p className="line mt-1.5 text-[12px] text-ink-3">Causes are presumed until checked on the ground.</p>
     </section>
   );
 }

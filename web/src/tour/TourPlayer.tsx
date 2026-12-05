@@ -226,6 +226,8 @@ export function TourPlayer() {
 
   const n = tour?.steps.length ?? 0;
   const place = useMapFramePlace(!!step);
+  const [openCap, setOpenCap] = useState(false);
+  useEffect(() => setOpenCap(false), [step?.id]);
   return (
     <>
     <SpotRing target={step ? spot : null} />
@@ -255,7 +257,19 @@ export function TourPlayer() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
                   transition={{ duration: 0.45, ease: EASE_OUT }}
-                  className="line-clamp-2 text-[19px] leading-[26px] font-bold tracking-[-0.01em] text-balance max-sm:text-[14.5px] max-sm:leading-[21px] 2xl:text-[22px] 2xl:leading-[30px]"
+                  // the whole sentence, never cut: the size steps down with its length and the bar grows upward
+                  // (desktop up to 4 lines; phone up to 5, a tap shows the rest)
+                  onClick={() => setOpenCap((o) => !o)}
+                  className={cn(
+                    'font-bold tracking-[-0.01em] text-balance',
+                    caption.length <= 95
+                      ? 'text-[19px] leading-[26px] 2xl:text-[22px] 2xl:leading-[30px]'
+                      : caption.length <= 170
+                        ? 'text-[16.5px] leading-[23px] 2xl:text-[19px] 2xl:leading-[26px]'
+                        : 'text-[15px] leading-[21px] 2xl:text-[17px] 2xl:leading-[24px]',
+                    'max-sm:text-[13px] max-sm:leading-[18px]',
+                    !openCap && 'max-sm:line-clamp-5',
+                  )}
                 >
                   {caption}
                 </motion.p>
@@ -375,7 +389,9 @@ function useMapFramePlace(on: boolean): React.CSSProperties {
       const r = el?.getBoundingClientRect();
       const W = window.innerWidth;
       const H = window.innerHeight;
-      const visible = r && r.width > 200 && r.height > 200 && r.bottom > 0 && r.top < H && el?.closest('[inert]') === null;
+      // with the Export dialog open the bar goes to the bottom of the window, below the dialog
+      const visible =
+        !useUi.getState().exportOpen && r && r.width > 200 && r.height > 200 && r.bottom > 0 && r.top < H && el?.closest('[inert]') === null;
       const m = W < 640 ? 8 : 14;
       const next: React.CSSProperties = visible
         ? { left: r.left + m, width: Math.min(r.width - 2 * m, 900), bottom: Math.max(m, H - r.bottom + m) }

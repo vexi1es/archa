@@ -59,6 +59,8 @@ const PATCH_LAYERS = [
   'points-selected',
 ];
 const HIT_LAYERS = ['patches-fill', 'points'];
+/** A mid earth tone near the mean of the summer pictures. */
+const GROUND = '#7a6a55';
 /** The funnel's three masks: baseline NDVI drop, v2 candidates, the v3 loss map. */
 const FUNNEL_MASKS = ['loss_2018_2025', 'loss_improved', 'loss_v3'];
 
@@ -199,6 +201,15 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       source: 'protected',
       paint: { 'line-color': BRAND.ivory, 'line-width': 1.3, 'line-opacity': 0.95, 'line-dasharray': [2.5, 2] },
     });
+  }
+  if (!map.getSource('districts-ground')) map.addSource('districts-ground', { type: 'geojson', data: meta.districts });
+  if (!map.getLayer('district-ground')) {
+    // earth-coloured ground under the pictures inside the districts: a hole in a composite (no clear summer view)
+    // reads as shade, not as a pale block
+    map.addLayer(
+      { id: 'district-ground', type: 'fill', source: 'districts-ground', paint: { 'fill-color': GROUND, 'fill-opacity': 1 } },
+      map.getStyle().layers.find((l) => l.type === 'raster')?.id,
+    );
   }
   if (!map.getSource('outside')) {
     // the world outside the two districts, dimmed: the districts read as lit islands on the relief
@@ -485,6 +496,14 @@ export function MapView({ active }: { active: boolean }) {
   }, []);
 
   const areaSeen = useRef(false);
+  // the map's height for panels inside it (the alerts sheet must never run below the map card)
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => el.style.setProperty('--archa-map-h', `${Math.max(240, el.clientHeight - 130)}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // ---- add sources and layers once meta is here
   useEffect(() => {
@@ -732,7 +751,8 @@ export function MapView({ active }: { active: boolean }) {
     const comparingNow = useView.getState().compare !== null;
     const setVis = (on: boolean) => {
       for (const id of PATCH_LAYERS) {
-        const show = on && !(id === 'patches-fill' && comparingNow);
+        // an opened site keeps its outline even while the sites are hidden (sites=0)
+        const show = (on || id.startsWith('patches-selected') || id === 'points-selected') && !(id === 'patches-fill' && comparingNow);
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
       }
     };
@@ -789,6 +809,7 @@ export function MapView({ active }: { active: boolean }) {
     // holes in the pictures (water, no clear view) must not glow pale on the quiet picture
     map.setPaintProperty('bg', 'background-color-transition', { duration: ms, delay: 0 });
     map.setPaintProperty('bg', 'background-color', quiet ? '#3a403c' : BRAND.sage);
+    if (map.getLayer('district-ground')) map.setPaintProperty('district-ground', 'fill-color', quiet ? '#3a403c' : GROUND);
     // the forest map (dark green tiles) is lifted to a light, saturated green on the dark stage, so "this much is
     // called forest" reads as clearly as the veil and the orange patches
     for (const id of ['forest_2018', 'forest_2025']) {

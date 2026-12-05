@@ -61,7 +61,7 @@ export default function AboutPage() {
 
   return (
     <PageShell
-      title="A map of presumed tree-cover loss"
+      title="A map of candidate tree-cover loss"
       lead={
         <p>
           In Bostanlyk and Zaamin districts, Uzbekistan, from summer <Num>{base}</Num> to summer <Num>{last}</Num>
@@ -135,7 +135,7 @@ const SHOWS: { icon: SketchName; label: string }[] = [
   { icon: 'patch', label: 'How many hectares' },
   { icon: 'calendar', label: 'In which year' },
   { icon: 'presumed', label: 'The presumed cause' },
-  { icon: 'field', label: 'Which patches to check, largest first' },
+  { icon: 'field', label: 'Which sites to check, largest first' },
 ];
 
 function MapShows() {
@@ -196,7 +196,8 @@ function MethodSteps({ meta, loading, h }: { meta: Meta | undefined; loading: bo
     </>,
     <>
       Woody land only: the pixel had trees in <Num>{base}</Num> by a strict prior (Hansen tree cover 2000, ESA WorldCover
-      or Dynamic World trees), is not cropland and lies over <Num>100</Num> m from a <Num>{base}</Num> settlement
+      or Dynamic World trees), is not cropland and lies outside <Num>{base}</Num> settlements (Dynamic World built-up
+      density within <Num>100</Num> m below <Num>0.15</Num>)
       {v2 ? (
         <>
           {' '}
@@ -221,8 +222,8 @@ function MethodSteps({ meta, loading, h }: { meta: Meta | undefined; loading: bo
       ) : null}
     </>,
     <>
-      Checked against random points labelled blind by people and compared with Hansen GFC, by rules written before the
-      labels: see{' '}
+      Checked against random points labelled blind by people and compared with Hansen GFC, by counting rules committed
+      before any person's label: see{' '}
       <a href="#/validation" className={LINK}>
         Validation
       </a>{' '}
@@ -279,7 +280,8 @@ function CatchMiss({ h }: { h: Headline | undefined }) {
         <div className={cn(PANEL, 'min-w-0 p-6 sm:p-7')}>
           <h3 className="text-[19px] leading-tight font-extrabold text-ink">Missed</h3>
           <p className="mt-3 text-[15px] leading-6 text-ink-2">
-            Two documented wildfires: Zaamin, August <Num>2021</Num>, and the Chatkal reserve, July <Num>2023</Num>. Burnt
+            Two wildfires reported in the news: Zaamin, 1 August <Num>2021</Num>, and the Chatkal reserve, July{' '}
+            <Num>2023</Num> (located only to about <Num>12</Num> km). Burnt
             ground that greens again, or sparse juniper the global tree maps do not count, drops out of the two-summer
             rule.
           </p>

@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 // Export dialog (brief §3.3, §5.6): choose the area, loss years and causes, see "N patches will be exported"
 // before pressing anything, then POST /api/export and save the zip.
 //
@@ -32,6 +33,7 @@ import { DUR, EASE_OUT } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { toExportRequest } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
+import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
 
 /** The option blocks fade in and rise 6 px, 40 ms apart, when the dialog opens. */
@@ -69,6 +71,7 @@ function fallbackName(area: ExportArea | null, names: string[], from: number, to
 }
 
 export function ExportDialog() {
+  const touring = useView((st) => st.touring);
   const open = useUi((s) => s.exportOpen);
   const setOpen = useUi((s) => s.setExportOpen);
   // What had focus when the dialog opened: the fallback when the header's Export button is not found.
@@ -102,7 +105,11 @@ export function ExportDialog() {
             t.focus();
           }
         }}
-        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-2xl bg-paper p-0 shadow-[0_24px_64px_-16px_rgb(11_13_12/0.3)] ring-ink/10 sm:max-w-[460px]"
+        className={cn(
+          'max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-2xl bg-paper p-0 shadow-[0_24px_64px_-16px_rgb(11_13_12/0.3)] ring-ink/10 sm:max-w-[460px]',
+          // in a tour the caption bar holds the bottom of the window: the dialog sits above it
+          touring && 'top-[calc(50%-60px)] max-h-[calc(100dvh-150px)]',
+        )}
       >
         <DialogHeader className="flex-row items-center gap-4 px-6 pt-5 pr-12 pb-0">
           <Sketch name="export" size={60} className="-my-1 -ml-1" />

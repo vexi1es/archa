@@ -138,7 +138,7 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
           {!sel.isLoading && !sel.error ? <span className="num text-[13.5px] text-ink-3">{formatInt(total)}</span> : null}
         </div>
         <OneLine
-          text="Sorted by area, largest first. Priority is a label, not a ranking."
+          text="Largest first. Priority is a label, not a ranking."
           tooltip={meta.data?.priority_rule ? `Sorted by area, largest first. Server priority rule: ${meta.data.priority_rule}` : undefined}
           className="mt-0.5 text-[12px] text-ink-3"
         />
@@ -252,7 +252,11 @@ const SiteRow = memo(function SiteRow({
       role="option"
       aria-selected={active}
       aria-label={`${n}. ${p.id}, ${formatArea(p.area)}, ${p.year}, ${causeLabel}${place ? `, ${place}` : ''}, ${p.priority_level} priority`}
-      onClick={() => onSelect(p.id, 'list')}
+      // a tap opens the row it started on, even if the page shifts under the finger before the click (phone)
+      onPointerDown={() => {
+        lastDown = { id: p.id, t: performance.now() };
+      }}
+      onClick={() => onSelect(lastDown && performance.now() - lastDown.t < 1000 ? lastDown.id : p.id, 'list')}
       onPointerEnter={() => onHover(p.id)}
       className={cn(
         'group relative flex cursor-pointer items-center gap-3 rounded-2xl px-2 py-2 transition-colors duration-(--duration-hover)',
@@ -298,6 +302,7 @@ const SiteRow = memo(function SiteRow({
 });
 
 const SHARED = { duration: 0.3, ease: EASE_OUT };
+let lastDown: { id: string; t: number } | null = null;
 
 const BADGE: Record<Level, string> = {
   High: 'bg-signal text-ink shadow-[inset_0_0_0_1px_rgb(57_83_26/0.25)]',
