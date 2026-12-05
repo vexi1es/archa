@@ -58,7 +58,7 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
           <Download className="size-[18px]" strokeWidth={2.25} aria-hidden />
         )}
         {/* "this patch": the header's Export opens the dialog for the whole selection; this one downloads at once */}
-        {exportZip.isPending ? 'Exporting…' : 'Export this patch'}
+        {exportZip.isPending ? 'Exporting…' : 'Export this site'}
       </Button>
       <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
         <Button variant="outline" onClick={() => useUi.getState().focusPatch(id)} className={QUIET}>

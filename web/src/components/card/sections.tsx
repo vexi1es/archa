@@ -145,11 +145,6 @@ export const CauseSection = memo(function CauseSection({
         <div className="min-w-0 flex-1">
           {/* the cause as we state it; the task's own class stays visible, small */}
           <p className="text-[16px] leading-[22px] font-extrabold text-balance text-ink">{causeLabel(p)}</p>
-          <OneLine
-            as="p"
-            text={`Task class: ${String(p.presumed_cause ?? 'unknown').replace(/_/g, ' ')}`}
-            className="mt-0.5 text-[12.5px] leading-5 text-ink-3"
-          />
           {conf ? <p className="line text-[12.5px] leading-5 text-ink-3">{conf}</p> : null}
         </div>
       </div>
@@ -194,7 +189,7 @@ function ChecklistSkeleton({ rows }: { rows: number }) {
 
 function Checklist({ items }: { items: ChecklistItem[] }) {
   if (!items.length) {
-    return <EmptyState title="No checks recorded" reason="The run sent an empty checklist for this patch." />;
+    return <EmptyState title="No checks recorded" reason="The run sent an empty checklist for this site." />;
   }
   return (
     <ul className="flex flex-col rounded-xl bg-sage/70 px-3 py-0.5">
@@ -287,7 +282,7 @@ const num3 = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 
 export const AI_TOOLTIP =
   "A second, independent model (Google DeepMind's AlphaEarth Foundations), which never saw our NDVI rule. 'Strong' means the change is above what 99 % of stable forest in the same district shows. The tier was fixed before people checked the map.";
 export const ZAAMIN_NOTE =
-  "In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin patch reaches 'strong'. That does not mean those patches are wrong.";
+  "In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin site reaches 'strong'. That does not mean those sites are wrong.";
 
 export function AiEvidenceSection({ p }: { p: PatchProps }) {
   const change = num3(p.ai_change);
@@ -368,6 +363,8 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
       label: 'Centre',
       value: centre ? <OneLine text={formatLatLon(centre[0], centre[1])} className="num" /> : '—',
     },
+    // the task's own class, kept for reference; the UI speaks in cause groups
+    { label: 'Task class (presumed_cause)', value: <OneLine text={String(p.presumed_cause ?? 'unknown')} className="num" /> },
   ];
   const copy = async () => {
     if (!centre) return;

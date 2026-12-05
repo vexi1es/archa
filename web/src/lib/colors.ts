@@ -31,7 +31,7 @@ export interface CauseStyle {
 }
 
 export const CAUSES: Record<Cause, CauseStyle> = {
-  logging: { label: 'Logging or clearing', color: '#2f7fd8', icon: Axe },
+  logging: { label: 'Clearing by people', color: '#2f7fd8', icon: Axe },
   fire: { label: 'Fire', color: '#d9601f', icon: Flame },
   natural_degradation: { label: 'Natural degradation', color: '#00967a', icon: Leaf },
 };
@@ -42,14 +42,27 @@ export const CAUSES: Record<Cause, CauseStyle> = {
  */
 // Design system (TEAM/design/DESIGN_SYSTEM.md): construction is the clearing colour plus the construction icon,
 // never a fourth hue. So both clearing groups share --cause-logging.
-export const CAUSE_GROUPS: Record<CauseGroup, { label: string; color: string }> = {
-  construction: { label: 'Clearing, incl. construction', color: '#2f7fd8' },
-  other_human_clearing: { label: 'Clearing, incl. construction', color: '#2f7fd8' },
-  fire: { label: 'Fire', color: '#d9601f' },
-  natural_degradation: { label: 'Natural degradation', color: '#00967a' },
+export const CAUSE_GROUPS: Record<CauseGroup, { label: string; short: string; color: string }> = {
+  construction: { label: 'Clearing for construction', short: 'Construction', color: '#2f7fd8' },
+  other_human_clearing: { label: 'Other clearing by people', short: 'Clearing', color: '#2f7fd8' },
+  natural_degradation: { label: 'Natural degradation', short: 'Natural', color: '#00967a' },
+  fire: { label: 'Fire', short: 'Fire', color: '#d9601f' },
 };
-/** Legend entries (one per hue). */
-export const CAUSE_GROUP_ORDER: readonly CauseGroup[] = ['other_human_clearing', 'fire', 'natural_degradation'];
+/** One cause vocabulary on every screen: four groups, always in this order. */
+export const CAUSE_GROUP_ORDER: readonly CauseGroup[] = ['construction', 'other_human_clearing', 'natural_degradation', 'fire'];
+/** The task's class behind each group: the cause filter and the export still work on presumed_cause. */
+export const GROUP_CLASS: Record<CauseGroup, Cause> = {
+  construction: 'logging',
+  other_human_clearing: 'logging',
+  natural_degradation: 'natural_degradation',
+  fire: 'fire',
+};
+/** A site's group: cause_group from the pipeline, else derived from the task class. */
+export function groupOf(p: { cause_group?: CauseGroup | null; cause_detail?: string | null; presumed_cause: Cause }): CauseGroup {
+  if (p.cause_group && Object.hasOwn(CAUSE_GROUPS, p.cause_group)) return p.cause_group;
+  if (p.cause_detail === 'construction') return 'construction';
+  return p.presumed_cause === 'logging' ? 'other_human_clearing' : p.presumed_cause;
+}
 
 /** The cause as the UI states it: the site's cause_label, else the task class with "(presumed)". */
 export function causeLabel(p: { cause_label?: string | null; presumed_cause: Cause; cause_detail?: string | null }): string {

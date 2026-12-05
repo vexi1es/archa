@@ -41,8 +41,8 @@ export function Story({ base, last }: { base: number; last: number }) {
     {
       src: SCENE.baMarked,
       kicker: 'Archa',
-      caption: 'Marks the patch and its presumed cause',
-      alt: 'Sketch: the patches of forest loss outlined in lime, each with a question mark for its presumed cause.',
+      caption: 'Marks the site and its presumed cause',
+      alt: 'Sketch: the sites of forest loss outlined in lime, each with a question mark for its presumed cause.',
     },
   ];
 

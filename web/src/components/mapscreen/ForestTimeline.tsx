@@ -240,7 +240,7 @@ function LossByYear() {
               <span className="tracking-normal text-ink-3 normal-case">
                 {' '}
                 · <span className="num text-ink-2">{formatArea(shown.ha)}</span> · <span className="num">{formatInt(shown.n)}</span>{' '}
-                {plural(shown.n, 'patch', 'patches')}
+                {plural(shown.n, 'site', 'sites')}
               </span>
             </>
           ) : (
@@ -295,7 +295,7 @@ function LossByYear() {
                   type="button"
                   tabIndex={0}
                   aria-pressed={inPeriod}
-                  aria-label={`${d.year}: ${formatArea(d.ha)}, ${formatInt(d.n)} ${plural(d.n, 'patch', 'patches')}`}
+                  aria-label={`${d.year}: ${formatArea(d.ha)}, ${formatInt(d.n)} ${plural(d.n, 'site', 'sites')}`}
                   onClick={onKeyClick(i)}
                   onKeyDown={onKey(i)}
                   onFocus={() => setHover(i)}

@@ -14,7 +14,7 @@ import type { LayerInfo, Meta } from '@/api/types';
 import { Segmented } from '@/components/Segmented';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, yearPalette } from '@/lib/colors';
+import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, CONSTRUCTION, yearPalette } from '@/lib/colors';
 import { formatLat, formatLon } from '@/lib/format';
 import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -104,7 +104,7 @@ function LayerTabs({ meta }: { meta: Meta }) {
   const activeKey = active ? (groups.find((g) => g.layers.includes(active))?.key ?? NONE) : NONE;
 
   const options = [
-    { value: NONE, label: 'Satellite', title: 'Only the satellite picture and the loss patches' },
+    { value: NONE, label: 'Satellite', title: 'Only the satellite picture and the loss sites' },
     ...groups.map((g) => ({ value: g.key, label: g.label, title: g.layers.map((l) => l.title).join(' · ') })),
   ];
   const pick = (key: string) => {
@@ -347,7 +347,7 @@ function MapLegend({ meta }: { meta: Meta }) {
         </label>
         <Segmented<ColorBy>
           shape="pill"
-          label="Colour loss patches by"
+          label="Colour loss sites by"
           layoutId="legend-colorby"
           value={colorBy}
           onChange={setColorBy}
@@ -376,8 +376,12 @@ function MapLegend({ meta }: { meta: Meta }) {
                 <ul className="flex flex-wrap gap-x-3 gap-y-1">
                   {CAUSE_GROUP_ORDER.map((c) => (
                     <li key={c} className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-ink-2">
-                      <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSE_GROUPS[c].color }} aria-hidden />
-                      {CAUSE_GROUPS[c].label}
+                      {c === 'construction' ? (
+                        <CONSTRUCTION.icon className="size-3 shrink-0" style={{ color: CAUSE_GROUPS[c].color }} aria-hidden />
+                      ) : (
+                        <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSE_GROUPS[c].color }} aria-hidden />
+                      )}
+                      <span title={CAUSE_GROUPS[c].label}>{CAUSE_GROUPS[c].short}</span>
                     </li>
                   ))}
                 </ul>

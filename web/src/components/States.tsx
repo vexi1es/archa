@@ -52,7 +52,7 @@ export function EmptyState({
   className,
 }: {
   title: string;
-  /** why it is empty, e.g. "No loss patches in 2019–2020 for this area" */
+  /** why it is empty, e.g. "No loss sites in 2019–2020 for this area" */
   reason?: ReactNode;
   action?: ReactNode;
   /** optional hand-drawn picture from the deck next to the text, e.g. "snow" when clouds hid the ground */

@@ -107,10 +107,10 @@ export function ExportDialog() {
           <Sketch name="export" size={60} className="-my-1 -ml-1" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <DialogTitle className="text-[20px] leading-6 font-extrabold tracking-[-0.01em] text-ink">
-              Export loss patches
+              Export loss sites
             </DialogTitle>
             <DialogDescription className="text-[13px] leading-5 text-ink-2">
-              One zip: patches as GeoJSON, Shapefile and CSV, with a summary, attribution and metadata.
+              One zip: the sites as GeoJSON, Shapefile and CSV, with a summary, attribution and metadata.
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -149,7 +149,7 @@ function ExportBody({ onDone }: { onDone: () => void }) {
         const name = !area || !filename ? fallbackName(area, districts, period.from, period.to) : filename;
         downloadBlob(blob, name);
         toast.success(`Saved ${name}`, {
-          description: `${formatInt(count)} ${count === 1 ? 'patch' : 'patches'}, ${formatArea(sel.summary.areaHa)}`,
+          description: `${formatInt(count)} ${count === 1 ? 'site' : 'sites'}, ${formatArea(sel.summary.areaHa)}`,
         });
         onDone();
       },
@@ -187,11 +187,11 @@ function ExportBody({ onDone }: { onDone: () => void }) {
             <p className="flex min-h-[34px] items-center gap-2.5 text-[13px] leading-5 text-ink">
               <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
               <span className="min-w-0 flex-1 break-words" title={errorMessage(sel.error)}>
-                Couldn't count the patches. {plainError(sel.error)}
+                Couldn't count the sites. {plainError(sel.error)}
               </span>
             </p>
           ) : counting ? (
-            <div className="flex h-[34px] items-center gap-3" role="status" aria-label="Counting patches">
+            <div className="flex h-[34px] items-center gap-3" role="status" aria-label="Counting sites">
               <Skeleton className="h-7 w-56 rounded-full bg-sage-2/80" />
               <Skeleton className="ml-auto h-3.5 w-20 rounded-full bg-sage-2/80" style={{ animationDelay: '110ms' }} />
             </div>
@@ -207,7 +207,7 @@ function ExportBody({ onDone }: { onDone: () => void }) {
                 {formatInt(count)}
               </motion.span>
               <span className="line min-w-0 text-[15px] font-bold text-ink">
-                {count === 1 ? 'patch' : 'patches'} will be exported
+                {count === 1 ? 'site' : 'sites'} will be exported
               </span>
               <span className="num ml-auto shrink-0 pl-2 text-[13px] text-ink-2">{formatArea(sel.summary.areaHa)}</span>
             </p>
@@ -217,7 +217,7 @@ function ExportBody({ onDone }: { onDone: () => void }) {
                 ? emptyReason({ areaMissing: true, area, period, causes })
                 : causes.length === 0
                   ? 'No cause is selected'
-                  : `No loss patches in ${period.from}–${period.to} for this area`}
+                  : `No loss sites in ${period.from}–${period.to} for this area`}
             </p>
           )}
 

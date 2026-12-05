@@ -10,7 +10,7 @@ import { splitReasons } from '@/components/card/text';
 import { OneLine } from '@/components/OneLine';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
-import { CAUSES, CAUSE_GROUPS, CONSTRUCTION } from '@/lib/colors';
+import { CAUSE_GROUPS, groupOf } from '@/lib/colors';
 import { formatArea, formatInt } from '@/lib/format';
 import { DUR, EASE_EXIT, EASE_IN_OUT, EASE_OUT, exitDur, prefersReducedMotion, stagger } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
@@ -223,9 +223,8 @@ const SiteRow = memo(function SiteRow({
 }) {
   const root = useContext(ListRoot);
   const p = f.properties;
-  const cause = CAUSES[p.presumed_cause];
-  const construction = p.cause_detail === 'construction';
-  const causeLabel = p.cause_label ?? (construction ? CONSTRUCTION.label : (cause?.label ?? p.presumed_cause));
+  const group = CAUSE_GROUPS[groupOf(p)];
+  const causeLabel = p.cause_label ?? group.label;
   const place = p.protected_area ?? p.district ?? '';
 
   return (
@@ -268,27 +267,16 @@ const SiteRow = memo(function SiteRow({
           </span>
           <PriorityBadge level={p.priority_level} score={p.priority_score} reasons={p.priority_reasons} />
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
+        <div className="mt-1 flex min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
           <motion.span layoutId={`site-area-${p.id}`} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
             {formatArea(p.area)}
           </motion.span>
-          <span aria-hidden>·</span>
           <span className="num shrink-0 text-ink-2">{p.year}</span>
-          <span aria-hidden>·</span>
-          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: p.cause_group ? CAUSE_GROUPS[p.cause_group]?.color : cause?.color }} aria-hidden />
-          <OneLine text={causeLabel} className="max-w-[48%] shrink text-ink-2" />
-          {place ? (
-            // The dot travels with the place and they show or hide as one, so a cut row never ends on a lone "·".
-            // With under 3.5rem left, the pair wraps onto a clipped second line (the zero-width first item keeps
-            // line one), and the cause keeps its room.
-            <span className="flex h-[1lh] min-w-0 flex-1 flex-wrap overflow-hidden">
-              <span className="h-full w-0" aria-hidden />
-              <span className="flex min-w-0 grow basis-14 items-baseline gap-1">
-                <span aria-hidden>·</span>
-                <OneLine text={place} className="min-w-0 flex-1" />
-              </span>
-            </span>
-          ) : null}
+          {/* the short group word with its colour dot; the full cause and the place are in the card */}
+          <span className="flex min-w-0 items-center gap-1.5 text-ink-2" title={causeLabel}>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} aria-hidden />
+            <span className="line min-w-0">{group.short}</span>
+          </span>
         </div>
       </div>
     </motion.li>
