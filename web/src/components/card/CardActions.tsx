@@ -1,6 +1,6 @@
 // Card actions (brief §3.2 item 9): Zoom, Export, Copy coordinates, Open in Google Earth (view only).
 // One primary action in Signal Lime (Export); the others are quiet outline buttons and a link.
-import { Download, ExternalLink, Loader2, Mountain, ZoomIn } from 'lucide-react';
+import { Download, ExternalLink, Loader2, Mountain, Printer, ZoomIn } from 'lucide-react';
 import { useView } from '@/map/viewStore';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
@@ -75,6 +75,12 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
           <span className="line">See it in 3D</span>
         </Button>
       </div>
+      <Button asChild variant="outline" className={cn(QUIET, 'w-full')}>
+        <a href={`#/site/${encodeURIComponent(id)}/passport`}>
+          <Printer aria-hidden />
+          <span className="line">Print passport</span>
+        </a>
+      </Button>
       {centre ? (
         <div className="flex h-8 min-w-0 items-center gap-2">
           <Button

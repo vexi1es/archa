@@ -24,6 +24,16 @@ export function useRoute(): Route {
   return useSyncExternalStore(subscribe, current, () => 'map');
 }
 
+/** "#/site/BOS-2019-0006/passport": the printable passport of one site, or null. */
+function passportId(): string | null {
+  const m = /^#\/site\/([^/?]+)\/passport/.exec(window.location.hash);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+export function usePassportId(): string | null {
+  return useSyncExternalStore(subscribe, passportId, () => null);
+}
+
 export function navigate(route: Route): void {
   const r = ROUTES.find((x) => x.id === route);
   if (r && window.location.hash !== r.hash) window.location.hash = r.hash;
