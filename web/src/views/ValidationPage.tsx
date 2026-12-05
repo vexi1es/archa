@@ -119,10 +119,17 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
         <Reveal>
           <div className="grid gap-8 lg:@4xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] lg:@4xl:gap-12">
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-ink">
+              {/* holds the place of the big "k of n points" number until people's labels are in */}
+              <p data-tour="validation-number" className="text-[15px] font-bold text-ink">
                 <Num>{s.in_map}</Num> points inside the map
               </p>
-              <PinRow className="mt-3" pins={Array(s.in_map).fill('open')} label={`${s.in_map} points, not labelled yet`} />
+              <PinRow
+                className="mt-3"
+                tour="validation-pins"
+                breathe
+                pins={Array(s.in_map).fill('open')}
+                label={`${s.in_map} points, not labelled yet`}
+              />
             </div>
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-ink">
@@ -381,7 +388,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
       <Reveal>
         {k !== null && n ? (
           // the page's one big number, in the pre-registered unit: points
-          <div className="mb-6 min-w-0">
+          <div data-tour="validation-number" className="mb-6 min-w-0">
             <p className="text-[48px] leading-none font-extrabold tracking-[-0.035em] text-forest tabular-nums sm:text-[56px]">
               <Count value={k} />
               <span className="ml-[0.2em] text-[0.42em] font-bold tracking-[-0.01em] text-ink-2">
@@ -400,7 +407,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
         ) : null}
         {pins.length ? (
           <>
-            <PinRow pins={pins} label={`${pins.length} points inside the map`} />
+            <PinRow tour="validation-pins" pins={pins} label={`${pins.length} points inside the map`} />
             <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
               <PinKey state="yes">loss</PinKey>
               <PinKey state="no">no loss</PinKey>

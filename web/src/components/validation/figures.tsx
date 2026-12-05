@@ -132,7 +132,13 @@ export function PinRow({
   className,
   muted = false,
   columns,
+  tour,
+  breathe = false,
 }: {
+  /** data-tour anchor (NIGHT/tour_contract.md) */
+  tour?: string;
+  /** waiting pins breathe very slightly, in a slow stagger, so a pending page is not a frozen frame */
+  breathe?: boolean;
   pins: PinState[];
   size?: number;
   label: string;
@@ -146,10 +152,12 @@ export function PinRow({
   const inView = useInView(ref, VIEWPORT);
   // people's outcomes fill one by one (40 ms apart, 300 ms each); waiting pins just appear
   const outcomes = pins.some((p) => p === 'yes' || p === 'no' || p === 'unclear');
+  const reduce = useReducedMotion();
   const step = outcomes ? 0.04 : Math.min(0.03, 1.2 / Math.max(pins.length, 1));
   return (
     <div
       ref={ref}
+      data-tour={tour}
       role="img"
       aria-label={label}
       className={cn(columns ? 'grid w-max gap-[5px] sm:gap-1.5' : 'flex flex-wrap gap-[5px] sm:gap-1.5', className)}
@@ -165,6 +173,15 @@ export function PinRow({
           animate={inView ? { opacity: 1, y: 0, scale: 1 } : undefined}
           transition={{ duration: outcomes ? 0.3 : DUR.panel + 0.06, ease: EASE_OUT, delay: 0.1 + i * step }}
         >
+          {breathe && p === 'open' && !reduce ? (
+            <motion.span
+              aria-hidden
+              className="absolute inset-0 rounded-full bg-forest/10"
+              initial={{ opacity: 0 }}
+              animate={inView ? { opacity: [0, 1, 0] } : undefined}
+              transition={{ duration: 3.6, ease: 'easeInOut', repeat: Infinity, delay: 1.2 + (i % 61) * 0.09 }}
+            />
+          ) : null}
           <svg viewBox="0 0 48 48" className="absolute inset-0 size-full overflow-visible">
             <circle
               cx="24"
