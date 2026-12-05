@@ -423,8 +423,9 @@ function MapLegend({ meta }: { meta: Meta }) {
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
             className="mt-3 border-t pt-2.5"
           >
-            <p className="line mb-1.5 text-[12px] font-semibold text-ink" title={overlay.title}>
-              {overlay.title}
+            {/* the server's title without the overview-zoom note (in the tooltip); wraps rather than being cut */}
+            <p className="mb-1.5 text-[12px] leading-4 font-semibold text-balance text-ink" title={overlay.title}>
+              {overlay.title.split('. Overview zooms')[0]}
             </p>
             <LayerLegend layer={overlay} />
             <OverlayOpacity id={overlay.id} />
