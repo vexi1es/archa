@@ -45,6 +45,7 @@ export interface Link {
   d3: boolean | null;
   color: ColorBy | null;
   compare: number | null | undefined; // undefined = not in the link
+  sites: boolean | null; // the loss sites layer; null = not in the link (a whole view: shown)
 }
 
 export const SITE_PITCH = 58;
@@ -115,6 +116,7 @@ export function parseLink(hash: string, meta: Meta): Link {
   } else if (layer && layer !== 'none' && !meta.layers.some((l) => l.id === layer && !isBasemap(l))) layer = null;
   const d3 = p.get('3d');
   const col = p.get('color');
+  const sitesRaw = p.get('sites');
   const cmp = p.get('compare');
   let compare: Link['compare'] = undefined;
   if (cmp !== null) {
@@ -132,6 +134,7 @@ export function parseLink(hash: string, meta: Meta): Link {
     d3: d3 === '1' ? true : d3 === '0' ? false : null,
     color: col === 'year' || col === 'cause' ? col : null,
     compare,
+    sites: sitesRaw === '0' ? false : sitesRaw === '1' ? true : null,
   };
 }
 
@@ -177,6 +180,7 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
   if (link.color) ui.setColorBy(link.color);
   if (link.d3 !== null) view.set3d(link.d3);
   if (link.compare !== undefined) view.setCompare(link.compare);
+  if (link.sites !== null && link.sites !== ui.showPatches) ui.setShowPatches(link.sites);
   if (link.patch !== ui.selectedId) ui.select(link.patch, 'map'); // 'map': the link moves the camera itself
 
   if (!map) return;
@@ -243,6 +247,7 @@ export function currentHash(): string {
   if (s.colorBy !== 'year') p.set('color', s.colorBy);
   if (v.terrain3d) p.set('3d', '1');
   if (v.compare !== null) p.set('compare', String(round(v.compare, 2)));
+  if (!s.showPatches) p.set('sites', '0');
   if (map) {
     const c = map.getCenter();
     const cam = [c.lng.toFixed(4), c.lat.toFixed(4), map.getZoom().toFixed(1)];
@@ -272,6 +277,7 @@ export function goToLink(url: string, meta: Meta, ms: number): void {
     link.d3 ??= false;
     link.color ??= 'year';
     if (link.compare === undefined) link.compare = null;
+    link.sites ??= true;
   }
   applyLink(link, meta, ms);
 }
@@ -315,6 +321,7 @@ export function usePermalink(meta: Meta | undefined): void {
         // a link is a whole view: one without 3d or compare turns them off (no 3D or swipe leaking in)
         link.d3 ??= false;
         if (link.compare === undefined) link.compare = null;
+        link.sites ??= true;
         applyLink(link, m);
       }
       later();
@@ -326,7 +333,8 @@ export function usePermalink(meta: Meta | undefined): void {
         s.selectedId !== p.selectedId ||
         s.overlays !== p.overlays ||
         s.basemap !== p.basemap ||
-        s.colorBy !== p.colorBy
+        s.colorBy !== p.colorBy ||
+        s.showPatches !== p.showPatches
       )
         later();
     });

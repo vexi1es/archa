@@ -59,6 +59,8 @@ const PATCH_LAYERS = [
   'points-selected',
 ];
 const HIT_LAYERS = ['patches-fill', 'points'];
+/** The funnel's three masks: baseline NDVI drop, v2 candidates, the v3 loss map. */
+const FUNNEL_MASKS = ['loss_2018_2025', 'loss_improved', 'loss_v3'];
 
 type Ex = ExpressionSpecification;
 type Num = number | Ex;
@@ -362,6 +364,21 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
         'circle-stroke-width': hovered(2.2, 1.3),
         'circle-opacity': fadeOut,
         'circle-stroke-opacity': fadeOut,
+      },
+    });
+    // gate 3 of the funnel: a ring round each v3 site (shown while the loss map is the overlay)
+    map.addLayer({
+      id: 'funnel-rings',
+      type: 'circle',
+      source: 'patch-points',
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 10, 14, 18],
+        'circle-color': 'rgba(0,0,0,0)',
+        'circle-stroke-color': BRAND.signal,
+        'circle-stroke-width': 2.5,
+        'circle-stroke-opacity': 0.9,
+        'circle-pitch-alignment': 'map',
       },
     });
     map.addLayer({
@@ -684,7 +701,6 @@ export function MapView({ active }: { active: boolean }) {
       const from = on ? 0 : (map.getPaintProperty(lid, 'raster-opacity') as number) ?? target(l.id, isBasemap(l));
       fades.push({ id: l.id, from, to: on ? target(l.id, isBasemap(l)) : 0 });
     }
-    for (const id of PATCH_LAYERS) if (id !== 'patches-fill') map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
     if (!fades.length) return;
     const start = performance.now();
     let raf = 0;
@@ -705,6 +721,93 @@ export function MapView({ active }: { active: boolean }) {
       }
     };
   }, [map, ready, meta.data, basemapId, overlays, showPatches]);
+
+  // ---- the loss sites on/off (legend switch, `sites=0` in a link): a fade over the cross-fade time, not a cut,
+  // so gate 3 of the funnel can reveal them
+  const sitesShown = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!map || !ready) return;
+    const was = sitesShown.current;
+    sitesShown.current = showPatches;
+    const comparingNow = useView.getState().compare !== null;
+    const setVis = (on: boolean) => {
+      for (const id of PATCH_LAYERS) {
+        const show = on && !(id === 'patches-fill' && comparingNow);
+        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
+      }
+    };
+    const p = useUi.getState().period;
+    const full = () => applyPaint(map, sitePaint(['case', inPeriod(p), 1, 0]));
+    const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
+    if (was === null || was === showPatches || ms === 0) {
+      setVis(showPatches);
+      full();
+      return;
+    }
+    setVis(true);
+    const start = performance.now();
+    let raf = 0;
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / ms);
+      const e = showPatches ? t : 1 - t;
+      applyPaint(map, sitePaint(['case', inPeriod(p), e, 0], ['case', inPeriod(p), 0.6 + 0.4 * e, 1]));
+      if (t < 1) raf = requestAnimationFrame(frame);
+      else {
+        full();
+        if (!showPatches) setVis(false);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      full();
+      setVis(useUi.getState().showPatches);
+    };
+  }, [map, ready, showPatches]);
+
+  // ---- funnel scene: while a funnel mask (baseline, v2, loss) is the shown overlay, the pictures go quiet
+  // (desaturated, darker) so the mask reads from the back of a room; v3 sites get a pulsing lime ring
+  const funnelMask = useMemo(() => Object.keys(overlays).find((id) => overlays[id] && FUNNEL_MASKS.includes(id)) ?? null, [overlays]);
+  useEffect(() => {
+    if (!map || !ready || !meta.data) return;
+    const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
+    const quiet = !!funnelMask;
+    for (const l of meta.data.layers.filter(isBasemap)) {
+      const lid = `r-${l.id}`;
+      if (!map.getLayer(lid)) continue;
+      map.setPaintProperty(lid, 'raster-saturation-transition', { duration: ms, delay: 0 });
+      map.setPaintProperty(lid, 'raster-brightness-max-transition', { duration: ms, delay: 0 });
+      map.setPaintProperty(lid, 'raster-saturation', quiet ? -0.7 : 0);
+      map.setPaintProperty(lid, 'raster-brightness-max', quiet ? 0.55 : 1);
+    }
+    // holes in the pictures (water, no clear view) must not glow pale on the quiet picture
+    map.setPaintProperty('bg', 'background-color-transition', { duration: ms, delay: 0 });
+    map.setPaintProperty('bg', 'background-color', quiet ? '#3a403c' : BRAND.sage);
+    for (const id of FUNNEL_MASKS) {
+      if (!map.getLayer(`r-${id}`)) continue;
+      // the grey baseline as a light veil on the dark picture
+      map.setPaintProperty(`r-${id}`, 'raster-brightness-min', id === 'loss_2018_2025' && quiet ? 0.35 : 0);
+    }
+    if (map.getLayer('funnel-rings')) map.setLayoutProperty('funnel-rings', 'visibility', funnelMask === 'loss_v3' ? 'visible' : 'none');
+  }, [map, ready, meta.data, funnelMask]);
+  useEffect(() => {
+    if (!map || !ready || funnelMask !== 'loss_v3' || prefersReducedMotion()) return;
+    let raf = 0;
+    let last = 0;
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < 50) return;
+      last = now;
+      const s = 0.5 + 0.5 * Math.sin(((now - t0) / 1400) * Math.PI * 2);
+      if (map.getLayer('funnel-rings')) {
+        map.setPaintProperty('funnel-rings', 'circle-radius', ['interpolate', ['linear'], ['zoom'], 10, 8 + 4 * s, 14, 14 + 7 * s]);
+        map.setPaintProperty('funnel-rings', 'circle-stroke-opacity', 0.55 + 0.45 * (1 - s));
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [map, ready, funnelMask]);
 
   // ---- overlay opacity (legend slider)
   useEffect(() => {
@@ -736,8 +839,8 @@ export function MapView({ active }: { active: boolean }) {
   const comparing = useView((st) => st.compare !== null);
   useEffect(() => {
     if (!map || !ready || !map.getLayer('patches-fill')) return;
-    map.setLayoutProperty('patches-fill', 'visibility', comparing || !showPatches ? 'none' : 'visible');
-  }, [map, ready, comparing, showPatches]);
+    map.setLayoutProperty('patches-fill', 'visibility', comparing || !useUi.getState().showPatches ? 'none' : 'visible');
+  }, [map, ready, comparing]);
 
   // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
   useEffect(() => {

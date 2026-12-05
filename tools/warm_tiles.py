@@ -250,6 +250,7 @@ def main():
     ap.add_argument("--sites", type=int, default=40)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--plan", action="store_true", help="print the plan and exit")
+    ap.add_argument("--view", action="append", default=[], help="lon,lat,zoom: also this camera (every layer, z±1)")
     ap.add_argument("--only", default=None, help="only this layer, e.g. terrain (no Earth Engine at all)")
     ap.add_argument("--log", default=None)
     a = ap.parse_args()
@@ -263,6 +264,15 @@ def main():
             log.flush()
 
     jobs, groups = plan(a.cap, a.sites)
+    for v in a.view:  # extra cameras (a candidate scene): every layer at the zooms a 1920 screen asks for
+        lon, lat, zoom = (float(x) for x in v.split(","))
+        for z in range(max(8, math.floor(zoom)), min(16, math.ceil(zoom) + 2) + 1):
+            for layer in ALL + ["terrain"]:
+                if layer == "terrain" and z > app.TERRAIN_MAXZOOM:
+                    continue
+                for t in view_tiles(lon, lat, z, 1920, 1080):
+                    if (layer, *t) not in jobs:
+                        jobs.append((layer, *t))
     say("cache", app.TILE_CACHE, "| planned", len(jobs), "tiles (cap", a.cap, ")")
     prev = 0
     for name, upto in groups:
