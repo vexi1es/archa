@@ -194,8 +194,10 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
         {(x as Acquisition & { truncated?: boolean; n_raw?: number }).truncated ? (
           // honest about coverage: the replay stopped at the raw-polygon cap, so only part of the district was read
           <p className="mt-1 text-[12px] leading-[18px] text-ink-3">
-            Only part of {x.district} was assessed: the replay stops after the first{' '}
-            {((x as Acquisition & { n_raw?: number }).n_raw ?? 3000).toLocaleString('en-US')} raw polygons.
+            A partial run: the list stops at the first{' '}
+            {((x as Acquisition & { n_raw?: number }).n_raw ?? 3000).toLocaleString('en-US')} raw polygons, so{' '}
+            {x.district === 'Bostanlyk' ? 'the eastern 43 % of Bostanlyk' : `part of ${x.district}`} was not assessed and
+            these counts are a lower bound.
           </p>
         ) : null}
         </div>

@@ -217,10 +217,10 @@ function Protocol({ v, p }: { v: ValidationFull; p: People | undefined }) {
                   , the AI tier at <Num>{tier.time}</Num>
                 </>
               ) : null}
-              , before any label inside the map was read.
+              , before any person's label inside the map was read.
             </>
           ) : (
-            'Counting rules committed in the scoring plan before any label inside the map was read.'
+            "Counting rules committed in the scoring plan before any person's label inside the map was read."
           ),
         },
       ]}
