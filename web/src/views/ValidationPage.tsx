@@ -97,16 +97,16 @@ export default function ValidationPage() {
 
 function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Headline | undefined }) {
   const s = p?.schedule ?? null;
-  const title = s ? `People check the map blind on ${s.day}` : 'People check the map blind';
+  const title = 'People are checking the map blind';
   return (
     <PageShell
       title={title}
       lead={
         s ? (
           <p>
-            From <Num>{s.start}</Num> to <Num>{s.end}</Num> the team labels <Num>{s.in_map}</Num> random points inside the
-            map and <Num>{s.controls}</Num> controls outside it, without seeing the map. Until those labels are in, Archa
-            claims no accuracy of its own.
+            People are checking <Num>{s.in_map + s.controls}</Num> points blind: <Num>{s.in_map}</Num> random points inside
+            the map and <Num>{s.controls}</Num> controls outside it. The result replaces this block when the count is done;
+            until then Archa claims no accuracy of its own.
           </p>
         ) : (
           <p>No label by people inside the map yet. Until there is one, Archa claims no accuracy of its own.</p>
@@ -667,9 +667,32 @@ function Reproduce({ v }: { v: ValidationFull }) {
   );
 }
 
-/** The run's limitations, without the per-labeller to-do lines (names of team members, not limits of the map). */
+/**
+ * The run's caveats, each said once in a sentence a forester can read. Lines that cannot be said plainly
+ * (sampling internals) stay in docs/ACCURACY_REPORT.md and are left out here.
+ */
 function limits(v: ValidationFull): string[] {
-  return (v.limitations ?? []).filter((t) => typeof t === 'string' && !/^No person label yet for/i.test(t)).map(fixText);
+  const out: string[] = [];
+  for (const raw of v.limitations ?? []) {
+    if (typeof raw !== 'string') continue;
+    const t = fixText(raw);
+    const n = /^(\d+)/.exec(t)?.[1];
+    if (/^No person label yet for/i.test(t)) continue;
+    if (/^Strata with no decided point/i.test(t))
+      out.push('Some parts of the study area have no labelled point yet, so the scores speak only for the parts that were checked.');
+    else if (/fragments that the final v2 map dropped/i.test(t))
+      out.push(`${n ?? 'A few'} sample points fell on spots the final map no longer contains; they are listed but not scored.`);
+    else if (/reference window of four or more years/i.test(t))
+      out.push(`${n ?? 'Some'} loss points could not be dated closely enough on the imagery to test the mapped year.`);
+    else if (/^Recall and F1 are area-weighted/i.test(t))
+      out.push('How much real loss the map misses is an estimate over the whole area; it counts only once enough missed loss has been found outside the map.');
+    else if (/^Stratum sizes/i.test(t)) continue;
+    else if (/come from the blind AI labeller/i.test(t)) {
+      const m = /^(\d+) of (\d+)/.exec(t);
+      out.push(m ? `${m[1]} of ${m[2]} labels in these scores come from the AI reviewer, not from people.` : 'Some labels in these scores come from the AI reviewer, not from people.');
+    } else if (!/[_{}]|S\d|EPSG|\.\./.test(t)) out.push(t);
+  }
+  return out;
 }
 
 function SourceLine() {

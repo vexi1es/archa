@@ -21,7 +21,7 @@ import { Sketch, type SketchName } from '@/components/sketch';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CAUSES, causeLabel } from '@/lib/colors';
-import { coordsForCopy, formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent } from '@/lib/format';
+import { coordsForCopy, formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent, formatWater, WATER_NOTE } from '@/lib/format';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -238,7 +238,7 @@ export function PlaceSection({ p, centre }: { p: PatchProps; centre: [number, nu
     { label: 'Elevation', value: <span className="num">{withUnit(formatInt(p.elev_m), ' m')}</span> },
     { label: 'Slope', value: <span className="num">{withUnit(formatFixed(p.slope_deg, 1), '°')}</span> },
     { label: 'Nearest road', value: <span className="num">{formatMeters(p.dist_road_m)}</span> },
-    { label: 'Nearest water', value: <span className="num">{formatMeters(p.dist_water_m)}</span> },
+    { label: 'Nearest water', value: <span className="num" title={WATER_NOTE}>{formatWater(p.dist_water_m)}</span> },
   ];
   return (
     <Section title="Place">
@@ -356,7 +356,7 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
     { label: 'Slope', value: <span className="num">{withUnit(formatFixed(p.slope_deg, 1), '°')}</span> },
     { label: 'Elevation', value: <span className="num">{withUnit(formatInt(p.elev_m), ' m')}</span> },
     { label: 'Nearest road', value: <span className="num">{formatMeters(p.dist_road_m)}</span> },
-    { label: 'Nearest water', value: <span className="num">{formatMeters(p.dist_water_m)}</span> },
+    { label: 'Nearest water', value: <span className="num" title={WATER_NOTE}>{formatWater(p.dist_water_m)}</span> },
     { label: 'Protected area', value: <OneLine text={p.protected_area || 'Outside protected areas'} /> },
     { label: 'District', value: <OneLine text={p.district || '—'} /> },
     {

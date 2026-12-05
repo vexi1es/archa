@@ -46,7 +46,7 @@ export function AreaMenu() {
           type="button"
           disabled={!meta.data}
           className={cn(
-            'flex h-9 max-w-[280px] min-w-0 items-center gap-2 rounded-full border bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-[background-color,border-color] duration-(--duration-hover) outline-none hover:border-ink/25 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-expanded:border-ink/30 aria-expanded:bg-sage',
+            'flex h-9 max-w-[280px] min-w-0 items-center gap-2 rounded-full border max-sm:h-11 max-sm:min-w-[136px] bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-[background-color,border-color] duration-(--duration-hover) outline-none hover:border-ink/25 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-expanded:border-ink/30 aria-expanded:bg-sage',
             custom && 'border-forest/40 bg-signal/25',
           )}
           aria-label={`Area: ${label}`}

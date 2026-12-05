@@ -21,7 +21,7 @@ const HINT: Record<Route, string> = {
 
 // Focus: a lime ring with a Deep Forest gap, so it also reads around the lime pill of the current screen.
 const ITEM =
-  'relative flex h-11 min-w-0 items-center gap-3 rounded-full px-3.5 text-[14.5px] font-semibold transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-forest max-lg:h-9 max-lg:px-3 max-lg:text-sm';
+  'relative flex h-11 min-w-0 items-center gap-3 rounded-full px-3.5 text-[14.5px] font-semibold transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-forest max-lg:h-9 max-lg:px-3 max-lg:text-sm max-sm:h-11 max-sm:min-w-11 max-sm:justify-center';
 
 export function Sidebar() {
   const route = useRoute();

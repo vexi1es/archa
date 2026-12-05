@@ -7,7 +7,7 @@ import type { PatchProps } from '@/api/types';
 import { TileSnapshot, pickZoom } from '@/components/passport/TileSnapshot';
 import { ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
-import { formatArea, formatDate, formatLatLon, formatMeters, formatYearWindow } from '@/lib/format';
+import { formatArea, formatDate, formatLatLon, formatMeters, formatWater, formatYearWindow } from '@/lib/format';
 import { polygonCentroid, type AreaGeometry } from '@/lib/geo';
 import { cn } from '@/lib/utils';
 
@@ -112,7 +112,9 @@ function Sheet({
   const fail = () => setTz((x) => Math.max(12, z - 3, Math.min(x, tz) - 1));
   const reasons = (p.priority_reasons || '').toLowerCase();
   const strong = p.ai_tier === 'high';
-  const today = formatDate(new Date().toISOString().slice(0, 10));
+  // local date (the laptop's time zone), not UTC
+  const d = new Date();
+  const today = formatDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   return (
     <article
       id="passport"
@@ -156,7 +158,7 @@ function Sheet({
         </Fact>
         <Fact label="To water, to road">
           <span className="num">
-            {formatMeters(p.dist_water_m)}, {formatMeters(p.dist_road_m)}
+            {formatWater(p.dist_water_m)}, {formatMeters(p.dist_road_m)}
           </span>
         </Fact>
         <Fact label="AI evidence (AlphaEarth)">
@@ -173,7 +175,7 @@ function Sheet({
       <div className="flex flex-wrap items-center gap-2">
         <span className="mr-1 text-[12.5px] font-semibold text-ink-3">Risk</span>
         <Chip on={reasons.includes('slope')}>Slope {p.slope_deg !== null ? `${p.slope_deg.toFixed(0)}°` : '–'}</Chip>
-        <Chip on={reasons.includes('water')}>Water {formatMeters(p.dist_water_m)}</Chip>
+        <Chip on={reasons.includes('water')}>Water {formatWater(p.dist_water_m)}</Chip>
         <Chip on={!!p.protected_area}>{p.protected_area ? 'Protected area' : 'Outside protected areas'}</Chip>
         {typeof p.dw_trees_drop === 'number' ? (
           <span className="ml-auto text-[12.5px] text-ink-3">

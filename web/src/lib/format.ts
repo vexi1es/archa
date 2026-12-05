@@ -88,7 +88,16 @@ export function coordsForCopy(lon: number, lat: number): string {
 /** "140 m", "1.24 km" */
 export function formatMeters(m: number | null | undefined): string {
   if (!ok(m)) return '—';
-  return m < 1000 ? `${nf0.format(m)} m` : `${(m / 1000).toFixed(2)} km`;
+  return m < 1000 ? `${nf0.format(m)} m` : `${(m / 1000).toFixed(1)} km`;
+}
+
+/** The pipeline's search cap for permanent water: 32,000 m means "none found within 7.7 km". */
+export const WATER_CAP_M = 32000;
+export const WATER_NOTE = 'Permanent water by the JRC Global Surface Water map (water at least half of the time)';
+/** "38 m", "1.1 km", or "over 7.7 km" for the search cap. */
+export function formatWater(m: number | null | undefined): string {
+  if (ok(m) && m >= WATER_CAP_M) return 'over 7.7 km';
+  return formatMeters(m);
 }
 
 /** ISO date or datetime → "2 Jun 2026". Unknown formats are returned unchanged. */

@@ -55,7 +55,8 @@ export function Segmented<T extends string>({
       onKeyDown={onKeyDown}
       className={cn(
         'flex shrink-0 items-center border bg-paper',
-        pill ? 'h-9 gap-0.5 rounded-full p-1' : 'h-8 rounded-lg p-0.5',
+        // phones: 44 px targets
+        pill ? 'h-9 gap-0.5 rounded-full p-1 max-sm:h-11' : 'h-8 rounded-lg p-0.5 max-sm:h-11',
         className,
       )}
     >

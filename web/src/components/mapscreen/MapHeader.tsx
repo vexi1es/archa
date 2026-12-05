@@ -47,7 +47,7 @@ export function MapHeader() {
 
   return (
     <header className="flex min-w-0 shrink-0 flex-col">
-      <div className="flex h-9 min-w-0 items-center gap-2">
+      <div className="flex h-9 min-w-0 items-center gap-2 max-sm:h-11">
         <p className="line min-w-0 flex-1 text-[13.5px] font-semibold text-ink-2" title={where}>
           {where}
         </p>
@@ -55,10 +55,11 @@ export function MapHeader() {
           <Button
             variant="ghost"
             onClick={() => resetFilters([...years])}
-            className="h-9 rounded-full px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
+            className="h-9 rounded-full px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink max-sm:size-11 max-sm:px-0"
+            aria-label="Reset filters"
           >
             <RotateCcw aria-hidden />
-            Reset filters
+            <span className="max-sm:sr-only">Reset filters</span>
           </Button>
         ) : null}
         <AreaMenu />
@@ -66,7 +67,7 @@ export function MapHeader() {
           data-tour="tour"
           variant="outline"
           onClick={() => useTour.getState().start()}
-          className="h-9 rounded-full border-ink/15 bg-paper px-3.5 text-[13.5px] font-semibold text-ink hover:bg-sage"
+          className="h-9 rounded-full border-ink/15 bg-paper px-3.5 text-[13.5px] font-semibold text-ink hover:bg-sage max-sm:h-11"
           title="Play the guided tour (Space pauses, arrows step, Esc exits)"
         >
           <Play aria-hidden className="fill-current" />
@@ -77,7 +78,7 @@ export function MapHeader() {
           onClick={() => setExportOpen(true)}
           // the export dialog returns focus here when it closes
           data-export-trigger
-          className="h-9 rounded-full bg-signal px-4 text-[13.5px] font-bold text-ink shadow-[inset_0_0_0_1px_rgb(11_13_12/0.12)] hover:bg-[#bde65c]"
+          className="h-9 rounded-full bg-signal px-4 max-sm:h-11 text-[13.5px] font-bold text-ink shadow-[inset_0_0_0_1px_rgb(11_13_12/0.12)] hover:bg-[#bde65c]"
         >
           <Download aria-hidden />
           Export

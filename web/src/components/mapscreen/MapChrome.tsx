@@ -438,7 +438,7 @@ function OverlayOpacity({ id }: { id: string }) {
   const value = useUi((s) => s.opacity[id]) ?? overlayOpacity(id);
   const setOpacity = useUi((s) => s.setOpacity);
   return (
-    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
+    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3 max-sm:h-11">
       <span className="shrink-0">Opacity</span>
       <input
         type="range"
@@ -447,7 +447,7 @@ function OverlayOpacity({ id }: { id: string }) {
         step={5}
         value={Math.round(value * 100)}
         onChange={(e) => setOpacity(id, Number(e.target.value) / 100)}
-        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest"
+        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest max-sm:h-11"
         aria-label="Overlay opacity"
       />
       <span className="num w-9 shrink-0 text-right text-ink-2">{Math.round(value * 100)}%</span>
