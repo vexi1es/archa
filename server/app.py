@@ -7,6 +7,7 @@ ARCHA_TILE_CACHE moves the tile cache (default <data>/tiles); ARCHA_PORT sets th
 import csv
 import io
 import json
+import math
 import mimetypes
 import os
 import subprocess
@@ -129,12 +130,26 @@ TILE_LAYERS = {
 #   (6–232 of 0–255) and a mild unsharp mask; the picture stays the composite's own colours.
 #   dndvi: bicubic (a continuous value). Masks (forest, loss, Hansen) stay nearest-neighbour: each block is a 10 m
 #   (or 30 m) pixel of the product, and smoothing it would draw edges the data does not have.
-TILE_VERSION = {"truecolor_2018": 2, "truecolor_2025": 2, "dndvi_2018_2025": 2}
+#   The three funnel masks (NDVI baseline, v2 candidates, v3 loss) at overview zooms (z <= ANY_MAXZOOM): a screen
+#   pixel is drawn when ANY 10 m cell inside it is flagged (max over the cells), the same rule for all three so the
+#   comparison stays fair. Earth Engine's own pyramid samples one cell in many, which made the largest layer of the
+#   funnel look the smallest. Closer in, every 10 m cell has its own pixel and nothing changes (version 1 tiles).
+TILE_VERSION = {"truecolor_2018": 2, "truecolor_2025": 2, "dndvi_2018_2025": 2,
+                "loss_2018_2025": 2, "loss_improved": 2, "loss_v3": 2}
 TRUECOLOR_VIS = {"min": 6, "max": 232}
+ANY_LAYERS = ("loss_2018_2025", "loss_improved", "loss_v3")
+ANY_MAXZOOM = 12
+OVERVIEW_NOTE = "Overview zooms: a pixel is coloured when any 10 m cell inside it is flagged."
 
 
-def tile_dir(layer):
+def _any_zoom(layer, z):
+    return layer in ANY_LAYERS and z is not None and z <= ANY_MAXZOOM
+
+
+def tile_dir(layer, z=None):
     v = TILE_VERSION.get(layer, 1)
+    if layer in ANY_LAYERS and z is not None and z > ANY_MAXZOOM:
+        v = 1  # close-in tiles of the funnel masks did not change
     return TILE_CACHE / (layer if v == 1 else f"{layer}_v{v}")
 
 
@@ -142,10 +157,17 @@ _map_urls = {}
 _lock = threading.Lock()
 
 
-def _ee_image(layer):
+def _ee_image(layer, z=None):
     import ee
 
     kind, bands, vis, _ = TILE_LAYERS[layer]
+    if _any_zoom(layer, z):
+        # max over the 10 m cells under each screen pixel of this zoom (web-mercator pixel size at 41° N)
+        scale = 156543.03392 * math.cos(math.radians(41)) / 2 ** z
+        names = [n for n in ("tuning", "bostanlyk", "zaamin") if ee.data.getInfo(f"{config.ASSET_ROOT}/{kind}_{n}")]
+        parts = [ee.Image(f"{config.ASSET_ROOT}/{kind}_{n}").select(bands).unmask(0)
+                 .reduceResolution(ee.Reducer.max(), False, 65536).reproject(crs="EPSG:3857", scale=scale) for n in names]
+        return ee.ImageCollection(parts).max().selfMask(), vis
     if kind == "hansen":
         h = ee.Image("UMD/hansen/global_forest_change_2025_v1_13")
         img = h.select("lossyear").unmask(0).gte(19).And(h.select("treecover2000").unmask(0).gte(10))
@@ -172,22 +194,28 @@ _ee_down_until = 0.0  # monotonic time until which Earth Engine is not tried aga
 _ee_state = "off" if OFFLINE else "not_tried"
 
 
-def _tile_url(layer):
+def _url_key(layer, z=None):
+    return f"{layer}@{z}" if _any_zoom(layer, z) else layer
+
+
+def _tile_url(layer, z=None):
+    """Tile URL template of a layer (overview zooms of the funnel masks have one map id per zoom)."""
     global _ee_down_until
     import ee
 
+    key = _url_key(layer, z)
     with _lock:
         if time.monotonic() < _ee_down_until:  # requests that queued behind a failed attempt give up at once
             raise RuntimeError("Earth Engine is marked as down")
-        if layer not in _map_urls:
+        if key not in _map_urls:
             try:
                 ee.Initialize(project=config.EE_PROJECT)
-                img, vis = _ee_image(layer)
-                _map_urls[layer] = img.getMapId(vis)["tile_fetcher"].url_format
+                img, vis = _ee_image(layer, z if _any_zoom(layer, z) else None)
+                _map_urls[key] = img.getMapId(vis)["tile_fetcher"].url_format
             except Exception:
                 _ee_down_until = time.monotonic() + EE_RETRY_AFTER_S
                 raise
-        return _map_urls[layer]
+        return _map_urls[key]
 
 
 @app.get("/tiles/{layer}/{z}/{x}/{y}.png")
@@ -196,7 +224,7 @@ def tile(layer: str, z: int, x: int, y: int):
     global _ee_down_until, _ee_state
     if layer not in TILE_LAYERS:
         raise HTTPException(404, "unknown layer")
-    cached = tile_dir(layer) / str(z) / str(x) / f"{y}.png"
+    cached = tile_dir(layer, z) / str(z) / str(x) / f"{y}.png"
     if cached.exists():
         return FileResponse(cached, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
     if OFFLINE or time.monotonic() < _ee_down_until:
@@ -204,11 +232,11 @@ def tile(layer: str, z: int, x: int, y: int):
     try:
         r = None
         for _ in range(2):  # a map id expires after some hours: ask for a fresh one once
-            r = requests.get(_tile_url(layer).format(z=z, x=x, y=y), timeout=10)
+            r = requests.get(_tile_url(layer, z).format(z=z, x=x, y=y), timeout=20)
             if r.status_code == 200:
                 break
             with _lock:
-                _map_urls.pop(layer, None)
+                _map_urls.pop(_url_key(layer, z), None)
         if r is None or r.status_code != 200:
             raise RuntimeError(f"Earth Engine tile status {r.status_code if r is not None else '?'}")
         cached.parent.mkdir(parents=True, exist_ok=True)
@@ -265,11 +293,12 @@ def tiles_missing(req: TileList):
     if req.layer == "terrain":
         folder, live = TILE_CACHE / TERRAIN_DIR, not OFFLINE and time.monotonic() >= _terrain_down_until
     elif req.layer in TILE_LAYERS:
-        folder, live = tile_dir(req.layer), not OFFLINE and time.monotonic() >= _ee_down_until
+        folder, live = None, not OFFLINE and time.monotonic() >= _ee_down_until
     else:
         raise HTTPException(404, "unknown layer")
     tiles = [t for t in req.tiles[:400] if len(t) == 3]
-    missing = sum(1 for z, x, y in tiles if not (folder / str(z) / str(x) / f"{y}.png").exists())
+    missing = sum(1 for z, x, y in tiles
+                  if not ((folder or tile_dir(req.layer, z)) / str(z) / str(x) / f"{y}.png").exists())
     return {"layer": req.layer, "total": len(tiles), "missing": missing, "live": live}
 
 
@@ -293,7 +322,7 @@ def meta():
         "sensor": {"name": "Sentinel-2", "level": config.LEVEL, "window": "Jul–Aug", "area_crs": config.CRS,
                    "caption": f"Sentinel-2 {config.LEVEL}, Jul–Aug {config.BASE_YEAR} and {config.END_YEAR}, areas in {config.CRS}"},
         "layers": [
-            {"id": k, "title": v[3], "tiles": f"/tiles/{k}/{{z}}/{{x}}/{{y}}.png?v={TILE_VERSION.get(k, 1)}", "tileSize": 256, "minzoom": 5,
+            {"id": k, "title": v[3] + (f". {OVERVIEW_NOTE}" if k in ANY_LAYERS else ""), "tiles": f"/tiles/{k}/{{z}}/{{x}}/{{y}}.png?v={TILE_VERSION.get(k, 1)}", "tileSize": 256, "minzoom": 5,
              "maxzoom": 16, "bounds": bounds, "legend_kind": "gradient" if k.startswith("dndvi") else "categorical",
              "legend": [], "attribution": ATTRIBUTION[0]}
             for k, v in TILE_LAYERS.items()

@@ -172,7 +172,7 @@ def plan(cap, n_sites):
 
 
 def cached_path(layer, z, x, y):
-    folder = app.TILE_CACHE / app.TERRAIN_DIR if layer == "terrain" else app.tile_dir(layer)
+    folder = app.TILE_CACHE / app.TERRAIN_DIR if layer == "terrain" else app.tile_dir(layer, z)
     return folder / str(z) / str(x) / f"{y}.png"
 
 
@@ -218,7 +218,7 @@ def _fetch(job):
         url = app.TERRAIN_URL.format(z=z, x=x, y=y)
     else:
         app._ee_down_until = 0.0  # the server's back-off is for page views; here every tile is retried
-        url = app._tile_url(layer).format(z=z, x=x, y=y)
+        url = app._tile_url(layer, z).format(z=z, x=x, y=y)
     for attempt in range(3):
         try:
             r = requests.get(url, timeout=30)
@@ -237,9 +237,9 @@ def _fetch(job):
                 raise Stop(f"quota message on {job}: {msg}")
             if layer != "terrain" and r.status_code in (400, 401, 403, 404):
                 with app._lock:
-                    app._map_urls.pop(layer, None)  # expired map id: ask for a fresh one
+                    app._map_urls.pop(app._url_key(layer, z), None)  # expired map id: ask for a fresh one
                     app._ee_down_until = 0.0
-                url = app._tile_url(layer).format(z=z, x=x, y=y)
+                url = app._tile_url(layer, z).format(z=z, x=x, y=y)
         time.sleep(2 * (attempt + 1))
     return _failed(job, msg)
 
@@ -268,17 +268,18 @@ def main():
     for name, upto in groups:
         say(f"  {name}: {max(0, min(upto, a.cap) - prev)}")
         prev = min(upto, a.cap)
-    todo = [j for j in jobs if not cached_path(*j).exists() and (a.only is None or j[0] == a.only)]
+    todo = [j for j in jobs if not cached_path(*j).exists() and (a.only is None or j[0] in a.only.split(","))]
     say("already cached:", len(jobs) - len(todo), "| to fetch:", len(todo))
     if a.plan:
         return
     # map ids first, one layer at a time in this thread (a hanging Earth Engine call then shows here, not as a
     # silent stall of every worker waiting on the server module's lock)
-    for layer in sorted({j[0] for j in todo} - {"terrain"}):  # none when --only terrain
+    keys = sorted({(j[0], j[1] if app._any_zoom(j[0], j[1]) else -1) for j in todo if j[0] != "terrain"})
+    for layer, kz in keys:  # none when --only terrain
         for attempt in range(3):
             try:
                 app._ee_down_until = 0.0
-                app._tile_url(layer)
+                app._tile_url(layer, None if kz < 0 else kz)
                 break
             except Exception as e:
                 say("map id", layer, "failed:", str(e)[:200])

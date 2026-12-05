@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "title": "Archa in 2:38",
+  "version": 2.1,
+  "title": "Archa in 2:40",
   "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again",
   "steps": [
     {
@@ -30,7 +30,7 @@
       "id": "pic-2025",
       "url": "#/map?years=2019-2025&layer=none&pic=2025&cam=69.94,41.49,12.5",
       "caption": "The same valley, summer 2025: the same season every year",
-      "ms": 6500,
+      "ms": 5500,
       "fly_ms": 0,
       "xfade_ms": 600,
       "drift": 0.04,
@@ -43,7 +43,7 @@
     },
     {
       "id": "gate-baseline",
-      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=69.94,41.49,12.5",
+      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=69.7147,41.5729,13",
       "caption": "Gate 1, the task's NDVI difference with our thresholds: {baseline_ha} of alarms",
       "ms": 12000,
       "fly_ms": 0,
@@ -57,10 +57,19 @@
       ]
     },
     {
+      "id": "forest",
+      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=69.94,41.49,12.5",
+      "caption": "The task's forest / non-forest map: where trees stood in 2018",
+      "ms": 5000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04
+    },
+    {
       "id": "gate-v2",
-      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=69.94,41.49,12.5",
-      "caption": "Gate 2, our rule: trees in 2018 and no cropland leaves {v2_ha}",
-      "ms": 11000,
+      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=69.7147,41.5729,13",
+      "caption": "Loss counts only inside that forest: {v2_ha}, still too noisy on sharper images",
+      "ms": 9000,
       "fly_ms": 0,
       "xfade_ms": 600,
       "drift": 0.04,
@@ -73,7 +82,7 @@
     },
     {
       "id": "gate-v3",
-      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=69.94,41.49,12.5",
+      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=69.7147,41.5729,13",
       "caption": "Gate 3: still not forest in 2024 and 2025, {all_ha_1} in {all_sites} sites remain",
       "ms": 12000,
       "fly_ms": 0,
@@ -118,7 +127,7 @@
       "id": "card-compare",
       "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
       "caption": "Summer 2018 on the left, 2025 on the right. Presumed, not proven: requires field check",
-      "ms": 14000,
+      "ms": 12000,
       "fly_ms": 1200,
       "swipe": {
         "from": 0.15,
@@ -140,8 +149,8 @@
     {
       "id": "false-alarm",
       "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2022-0004&layer=loss_v3&pic=2025",
-      "caption": "An honest false alarm: it passes all three gates, but the blind label says [UPDATE person's label]",
-      "ms": 14000,
+      "caption": "An honest false alarm: it passes all three gates, but the person who checked it found no tree loss",
+      "ms": 11000,
       "fly_ms": 2500,
       "drift": 0.04,
       "spot": [
@@ -158,7 +167,7 @@
     {
       "id": "catch-miss",
       "url": "#/map?years=2019-2025&layer=loss_v3&color=cause&pic=2025",
-      "caption": "73 % of the area is clearing for construction: the footprint the brief names",
+      "caption": "{group.construction.ha} of the mapped area: presumed clearing for construction, the footprint the brief names",
       "ms": 8000,
       "fly_ms": 2200,
       "drift": 0.04,
@@ -180,8 +189,8 @@
     {
       "id": "validation",
       "url": "#/validation",
-      "caption": "[k] of [n] random points inside the map, read blind by people: real loss. Wilson 95 % [lo–hi]",
-      "ms": 14000,
+      "caption": "{human.k} of {human.n} random points inside the map, read blind by people: real loss. Wilson 95 % {human.ci}",
+      "ms": 13000,
       "fly_ms": 500,
       "spot": [
         {
@@ -198,7 +207,7 @@
       "id": "ai-opinion",
       "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
       "caption": "AI second opinion: AlphaEarth embeddings. Tested by people, not validation",
-      "ms": 8000,
+      "ms": 7000,
       "fly_ms": 2000,
       "drift": 0.04,
       "spot": [
@@ -209,10 +218,23 @@
       ]
     },
     {
+      "id": "alerts",
+      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&alerts=1",
+      "caption": "Experimental alerts: {alerts.n_new} candidates from one summer scene, none validated",
+      "ms": 8000,
+      "fly_ms": 1500,
+      "spot": [
+        {
+          "target": "alerts-panel",
+          "at_ms": 1500
+        }
+      ]
+    },
+    {
       "id": "export",
       "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
       "caption": "Export for the field: GeoJSON, Shapefile, GeoPackage, GeoTIFF, CSV",
-      "ms": 9000,
+      "ms": 8000,
       "fly_ms": 0,
       "drift": 0.04,
       "spot": [
