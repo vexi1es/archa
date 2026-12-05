@@ -70,7 +70,7 @@ export function MapHeader() {
         </Button>
       </div>
 
-      <h1 className="mt-1 line text-[30px] leading-[38px] font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
+      <h1 className="mt-1 line text-[30px] leading-[38px] max-sm:text-[26px] max-sm:leading-8 max-sm:whitespace-normal font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
         {sel.error ? (
           'Forest loss'
         ) : sel.isLoading ? (
@@ -100,7 +100,9 @@ export function MapHeader() {
               <span className="num font-semibold text-ink">{formatInt(sel.summary.count)}</span>{' '}
               {plural(sel.summary.count, 'patch', 'patches')} to check
             </span>
-            <Dot />
+            <span className="contents max-sm:hidden">
+              <Dot />
+            </span>
             <span className="line min-w-0 shrink max-sm:hidden">
               held two summers; causes presumed, <span className="font-semibold text-ink">each site needs a field check</span>
             </span>
