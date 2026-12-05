@@ -1,0 +1,316 @@
+{
+  "schema": "archa-alerts/1",
+  "generated_at": "2026-12-05T18:46:57+00:00",
+  "mode": "replay",
+  "disclaimer": "Candidates seen on two acquisitions, none validated",
+  "method": {
+    "level": "L1C",
+    "forest_ndvi_l1c": 0.3845,
+    "loss_dndvi_l1c": -0.122,
+    "mmu_ha": 0.1,
+    "season": "06-01..08-15",
+    "min_alert_ha": 0.5,
+    "confirmation": "default: a site counts only if >= 50 % of its pixels are candidate pixels in the previous clear acquisition too (same season, <= 20 days before, >= 90 % of the forest in its footprint)",
+    "valid_min": 0.5,
+    "reference": "multiyear: per-pixel median of the product's July-August NDVI composites from 2018 to the last summer before the scene (series_<district> asset, >= 3 clear views)",
+    "domain": "candidate pixels: forest 2018 (P0) AND above the forest threshold in the last product summer before the scene (2024 for a 2025 scene); the guard and the scene offset use that AND product tree land",
+    "scene_offset": "median NDVI change (scene - reference) over the clear forest domain, 20 m; subtracted from every pixel before the thresholds (haze, phenology)",
+    "candidate": "domain AND (scene NDVI - reference NDVI - scene offset) <= loss threshold AND that drop / reference NDVI <= -25 % (the product's relative-drop rule) AND scene NDVI below the forest threshold, >= 0.1 ha, 8-connected, 10 m",
+    "masks": "Cloud Score+ cs_cdf >= 0.60, snow (NDSI > 0.4), terrain self-shadow (cos i < 0.25), JRC water (gee/masks.py)",
+    "known": "a candidate that intersects a patch of the frozen v3 map is listed as known, not new",
+    "tree_land": "default: a site counts only if >= 50 % of its pixels are product tree land (v3 tree prior: Hansen treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5; not cropland; not within 100 m of a 2018 settlement; not a v3 loss pixel); the size floor applies to that part"
+  },
+  "acquisitions": [
+    {
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "date": "2025-07-19",
+      "reference_summer": 2024,
+      "mode": "two_dates",
+      "min_alert_ha": 0.5,
+      "land": "product_tree_land",
+      "valid_share": 0.999,
+      "status": "assessed",
+      "reason": null,
+      "confirm_date": "2025-07-14",
+      "n_new": 8,
+      "n_known_v3": 0,
+      "n_raw": 3000,
+      "truncated": true,
+      "funnel": {
+        "single_date": {
+          "n": 2983,
+          "area_ha": 1361.03
+        },
+        "two_dates": {
+          "n": 1429,
+          "area_ha": 809.11
+        },
+        "tree_land": {
+          "n": 127,
+          "area_ha": 35.77
+        },
+        "size_floor": {
+          "n": 8,
+          "area_ha": 13.27
+        },
+        "known_v3": {
+          "single_date": {
+            "n": 17,
+            "area_ha": 15.36
+          },
+          "alerts": {
+            "n": 0,
+            "area_ha": 0
+          }
+        }
+      },
+      "candidates": [
+        {
+          "area_ha": 5.12,
+          "lon": 69.698461,
+          "lat": 41.53977,
+          "mean_drop": -0.569,
+          "valid_share": 1.0,
+          "repeat_share": 0.953,
+          "tree_share": 0.625,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.53977&lng=69.69846&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.53977&mlon=69.69846#map=16/41.53977/69.69846"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 3.2,
+          "id": "ALR-BOS-20250719-0023",
+          "stage": "alert",
+          "ai_preview": "Real land change, probably not forest: a green plot beside a road became four dark rectangular blocks (ponds, panels or new structures), i.e. construction or earthworks."
+        },
+        {
+          "area_ha": 1.64,
+          "lon": 70.274969,
+          "lat": 41.92486,
+          "mean_drop": -0.155,
+          "valid_share": 1.0,
+          "repeat_share": 0.506,
+          "tree_share": 0.701,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.92486&lng=70.27497&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.92486&mlon=70.27497#map=16/41.92486/70.27497"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 1.15,
+          "id": "ALR-BOS-20250719-0092",
+          "stage": "alert",
+          "ai_preview": "No visible change: a shaded mountain ravine that is slightly browner in 2025; the weakest drop of the eight. Likely illumination or a dry year."
+        },
+        {
+          "area_ha": 1.52,
+          "lon": 70.01472,
+          "lat": 41.524444,
+          "mean_drop": -0.319,
+          "valid_share": 1.0,
+          "repeat_share": 0.934,
+          "tree_share": 0.868,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.52444&lng=70.01472&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.52444&mlon=70.01472#map=16/41.52444/70.01472"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 1.319,
+          "id": "ALR-BOS-20250719-0104",
+          "stage": "alert",
+          "ai_preview": "Construction next to a road: new bright buildings and terraced earthworks around the site, and the green strip inside the outline is thinner. Plausible tree or shrub loss to development."
+        },
+        {
+          "area_ha": 1.49,
+          "lon": 69.856023,
+          "lat": 41.587608,
+          "mean_drop": -0.225,
+          "valid_share": 1.0,
+          "repeat_share": 0.705,
+          "tree_share": 0.785,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.58761&lng=69.85602&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.58761&mlon=69.85602#map=16/41.58761/69.85602"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 1.17,
+          "id": "ALR-BOS-20250719-0106",
+          "stage": "alert",
+          "ai_preview": "Field: green in summer 2024, bare or harvested on 2025-07-19, with straight field boundaries. Cropland, not forest; the tree prior is wrong here."
+        },
+        {
+          "area_ha": 1.23,
+          "lon": 69.984832,
+          "lat": 41.572938,
+          "mean_drop": -0.291,
+          "valid_share": 1.0,
+          "repeat_share": 0.919,
+          "tree_share": 0.976,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.57294&lng=69.98483&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.57294&mlon=69.98483#map=16/41.57294/69.98483"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 1.2,
+          "id": "ALR-BOS-20250719-0134",
+          "stage": "alert",
+          "ai_preview": "Narrow strip along a wooded gully; a faint lighter line in 2025, which may be a new track or a dry stream bed. Unclear at 10 m."
+        },
+        {
+          "area_ha": 1.14,
+          "lon": 69.841921,
+          "lat": 41.582629,
+          "mean_drop": -0.242,
+          "valid_share": 1.0,
+          "repeat_share": 0.991,
+          "tree_share": 0.789,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.58263&lng=69.84192&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.58263&mlon=69.84192#map=16/41.58263/69.84192"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 0.899,
+          "id": "ALR-BOS-20250719-0143",
+          "stage": "alert",
+          "ai_preview": "Field next to 0106: green in 2024, brown in 2025. Cropland, not forest."
+        },
+        {
+          "area_ha": 0.61,
+          "lon": 69.947106,
+          "lat": 41.626083,
+          "mean_drop": -0.39,
+          "valid_share": 1.0,
+          "repeat_share": 0.951,
+          "tree_share": 0.934,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.62608&lng=69.94711&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.62608&mlon=69.94711#map=16/41.62608/69.94711"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 0.57,
+          "id": "ALR-BOS-20250719-0261",
+          "stage": "alert",
+          "ai_preview": "Reservoir shore below a built-up area: a green strip on the shoreline turned bare. Water-level change or shoreline works, not forest."
+        },
+        {
+          "area_ha": 0.52,
+          "lon": 70.067946,
+          "lat": 41.692395,
+          "mean_drop": -0.267,
+          "valid_share": 1.0,
+          "repeat_share": 0.962,
+          "tree_share": 0.981,
+          "status": "requires_review",
+          "links": {
+            "scene": "https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.69239&lng=70.06795&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR",
+            "map": "https://www.openstreetmap.org/?mlat=41.69239&mlon=70.06795#map=16/41.69239/70.06795"
+          },
+          "confirmed": true,
+          "on_tree_land": true,
+          "tree_area_ha": 0.51,
+          "id": "ALR-BOS-20250719-0308",
+          "stage": "alert",
+          "ai_preview": "Inside a lakeside village with gardens: a yard or garden patch is less green. Not forest."
+        }
+      ],
+      "known_v3": [],
+      "coverage": 1.0,
+      "domain_ha": 20518.6,
+      "scene_offset": 0.0118,
+      "confirm_scene_offset": -0.0038,
+      "new_area_ha": 13.27,
+      "geojson": "results/alerts/candidates_bostanlyk_2025-07-19.geojson"
+    },
+    {
+      "district": "Zaamin",
+      "key": "zaamin",
+      "date": "2025-07-19",
+      "reference_summer": 2024,
+      "mode": "two_dates",
+      "min_alert_ha": 0.5,
+      "land": "product_tree_land",
+      "valid_share": 1.0,
+      "status": "assessed",
+      "reason": null,
+      "confirm_date": "2025-07-17",
+      "n_new": 0,
+      "n_known_v3": 0,
+      "n_raw": 796,
+      "truncated": false,
+      "funnel": {
+        "single_date": {
+          "n": 796,
+          "area_ha": 634.46
+        },
+        "two_dates": {
+          "n": 759,
+          "area_ha": 620.88
+        },
+        "tree_land": {
+          "n": 5,
+          "area_ha": 0.64
+        },
+        "size_floor": {
+          "n": 0,
+          "area_ha": 0
+        },
+        "known_v3": {
+          "single_date": {
+            "n": 0,
+            "area_ha": 0
+          },
+          "alerts": {
+            "n": 0,
+            "area_ha": 0
+          }
+        }
+      },
+      "candidates": [],
+      "known_v3": [],
+      "coverage": 0.923,
+      "domain_ha": 6260.8,
+      "scene_offset": -0.0107,
+      "confirm_scene_offset": -0.0097,
+      "new_area_ha": 0,
+      "geojson": "results/alerts/candidates_zaamin_2025-07-19.geojson"
+    }
+  ],
+  "messages": [
+    "Archa forest alert: Bostanlyk, Sentinel-2 acquisition 2025-07-19\nForest NDVI drop vs median of summers 2018-2024; scene covers 100% of the forest, 100% of it clear.\n1429 candidates on two dates (2025-07-14 and 2025-07-19; 2983 on this date alone); 127 on tree-covered land, 8 of them above 0.5 ha; 1302 changes on other land ignored; none validated.\n1. 5.12 ha at 41.53977, 69.69846: https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.53977&lng=69.69846&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR\n2. 1.64 ha at 41.92486, 70.27497: https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.92486&lng=70.27497&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR\n3. 1.52 ha at 41.52444, 70.01472: https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.52444&lng=70.01472&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR\n4. 1.49 ha at 41.58761, 69.85602: https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.58761&lng=69.85602&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR\n5. 1.23 ha at 41.57294, 69.98483: https://browser.dataspace.copernicus.eu/?zoom=15&lat=41.57294&lng=69.98483&datasetId=S2_L1C_CDAS&fromTime=2025-07-19T00%3A00%3A00.000Z&toTime=2025-07-19T23%3A59%3A59.999Z&layerId=1_TRUE_COLOR\nCandidates seen on two acquisitions, none validated.",
+    "Archa forest alert: Zaamin, Sentinel-2 acquisition 2025-07-19\nForest NDVI drop vs median of summers 2018-2024; scene covers 92% of the forest, 100% of it clear.\nNo new candidates on tree-covered land; 754 changes on other land ignored, 5 on tree land smaller than 0.5 ha. Before the tree-land step: 759 candidates on two dates (2025-07-17 and 2025-07-19; 796 on this date alone).\nCandidates seen on two acquisitions, none validated."
+  ],
+  "delivery": [
+    {
+      "district": "Bostanlyk",
+      "date": "2025-07-19",
+      "channel": "dry_run",
+      "sent": false,
+      "detail": "printed only"
+    },
+    {
+      "district": "Zaamin",
+      "date": "2025-07-19",
+      "channel": "dry_run",
+      "sent": false,
+      "detail": "printed only"
+    }
+  ],
+  "ai_preview": {
+    "source": "results/alerts/replay_2025-07-19/ai_preview.json",
+    "note": "AI-read preview of Sentinel-2 true-colour thumbnails (reference summer composite and the alert date), written by an AI model; not validation"
+  }
+}
