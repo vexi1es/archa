@@ -35,9 +35,9 @@ export function addHillshade(map: MlMap): void {
       id: 'hillshade',
       type: 'hillshade',
       source: 'dem-shade',
-      layout: { visibility: 'none' },
       paint: {
-        'hillshade-exaggeration': 0.32,
+        // always on, faint over the flat map (the relief reads under the picture), stronger in 3D
+        'hillshade-exaggeration': 0.16,
         'hillshade-shadow-color': '#0b0d0c',
         'hillshade-highlight-color': '#fafaf6',
         'hillshade-accent-color': '#1d4738',
@@ -72,7 +72,7 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
   useEffect(() => {
     if (!map || !ready || !map.getSource('dem')) return;
     map.setTerrain(on ? { source: 'dem', exaggeration: TERRAIN_EXAGGERATION } : null);
-    if (map.getLayer('hillshade')) map.setLayoutProperty('hillshade', 'visibility', on ? 'visible' : 'none');
+    if (map.getLayer('hillshade')) map.setPaintProperty('hillshade', 'hillshade-exaggeration', on ? 0.3 : 0.16);
     try {
       map.setSky(
         on

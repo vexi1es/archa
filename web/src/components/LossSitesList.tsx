@@ -9,7 +9,7 @@ import type { LayerInfo, Level, PatchFeature } from '@/api/types';
 import { OneLine } from '@/components/OneLine';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
-import { CAUSES, CONSTRUCTION } from '@/lib/colors';
+import { CAUSES, CAUSE_GROUPS, CONSTRUCTION } from '@/lib/colors';
 import { formatArea, formatInt } from '@/lib/format';
 import { DUR, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
@@ -234,17 +234,26 @@ const SiteRow = memo(function SiteRow({
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={cn('num line min-w-0 flex-1 text-[13.5px] font-semibold', active ? 'text-forest' : 'text-ink')}>
-            {p.id}
+          <span className="min-w-0 flex-1">
+            {/* shared element: this id travels into the card's id pill when the row opens */}
+            <motion.span
+              layoutId={`site-id-${p.id}`}
+              transition={SHARED}
+              className={cn('num line inline-block max-w-full align-middle text-[13.5px] font-semibold', active ? 'text-forest' : 'text-ink')}
+            >
+              {p.id}
+            </motion.span>
           </span>
           <PriorityBadge level={p.priority_level} />
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
-          <span className="num shrink-0 font-medium text-ink-2">{formatArea(p.area)}</span>
+          <motion.span layoutId={`site-area-${p.id}`} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
+            {formatArea(p.area)}
+          </motion.span>
           <span aria-hidden>·</span>
           <span className="num shrink-0 text-ink-2">{p.year}</span>
           <span aria-hidden>·</span>
-          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: cause?.color }} aria-hidden />
+          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: p.cause_group ? CAUSE_GROUPS[p.cause_group]?.color : cause?.color }} aria-hidden />
           <OneLine text={causeLabel} className="max-w-[48%] shrink text-ink-2" />
           {place ? (
             <>
@@ -257,6 +266,8 @@ const SiteRow = memo(function SiteRow({
     </motion.li>
   );
 });
+
+const SHARED = { duration: 0.3, ease: EASE_OUT };
 
 const BADGE: Record<Level, string> = {
   High: 'bg-signal text-ink shadow-[inset_0_0_0_1px_rgb(57_83_26/0.25)]',

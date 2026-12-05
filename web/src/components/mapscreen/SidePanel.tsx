@@ -18,6 +18,10 @@ export function SidePanel() {
   const select = useUi((s) => s.select);
   const sel = useSelection();
   const open = !!selectedId;
+  // the id the card opened on: only that opening flies the row's id and area into the card (Previous / Next do not)
+  const openedOn = useRef<string | null>(null);
+  if (!open) openedOn.current = null;
+  else if (openedOn.current === null) openedOn.current = selectedId;
 
   const index = useMemo(
     () => (selectedId ? sel.features.findIndex((f) => f.properties.id === selectedId) : -1),
@@ -50,6 +54,22 @@ export function SidePanel() {
     [sel.features, index, select],
   );
 
+  // ← → step through the sites while a card is open, unless typing or steering the map
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable], .maplibregl-canvas, [role=slider], [role=listbox]')) return;
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      go(step);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, go]);
+
   return (
     <aside
       ref={asideRef}
@@ -74,13 +94,15 @@ export function SidePanel() {
           <motion.div
             key="card"
             className="absolute inset-0 z-10 bg-paper"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
+            // no slide: the row's id and area travel into place (shared elements), the rest fades in under them
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={SLIDE}
           >
             <PatchCard
               id={selectedId}
+              sharedId={openedOn.current}
               onClose={() => select(null)}
               nav={
                 index >= 0

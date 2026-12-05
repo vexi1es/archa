@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Check } from 'lucide-react';
 import type { Cause } from '@/api/types';
 import { Sketch, type SketchName } from '@/components/sketch';
-import { CAUSES, CONSTRUCTION } from '@/lib/colors';
+import { CAUSES, CAUSE_GROUPS, CONSTRUCTION } from '@/lib/colors';
 import { formatArea, formatInt, formatPercent } from '@/lib/format';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { useSelection } from '@/lib/useSelection';
@@ -25,7 +25,10 @@ export function CausePanel() {
   const reduce = useReducedMotion();
   // "Logging" holds the clearings next to roads that the rules call construction: said on its own line
   const build = sel.features.reduce(
-    (a, f) => (f.properties.cause_detail === 'construction' ? { n: a.n + 1, ha: a.ha + f.properties.area } : a),
+    (a, f) =>
+      (f.properties.cause_group ? f.properties.cause_group === 'construction' : f.properties.cause_detail === 'construction')
+        ? { n: a.n + 1, ha: a.ha + f.properties.area }
+        : a,
     { n: 0, ha: 0 },
   );
 
@@ -40,18 +43,27 @@ export function CausePanel() {
 
       {/* split of the loss area by cause */}
       <div className="mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-full bg-ink/[0.06]" aria-hidden>
-        {rows.map((r) =>
-          causes.includes(r.cause) && total > 0 && r.ha > 0 ? (
+        {rows.flatMap((r) => {
+          if (!causes.includes(r.cause) || total <= 0 || r.ha <= 0) return [];
+          // logging splits into construction and other clearing, in the colours the map uses for them
+          const parts =
+            r.cause === 'logging' && build.ha > 0
+              ? [
+                  { key: 'construction', ha: build.ha, color: CAUSE_GROUPS.construction.color },
+                  { key: 'logging', ha: Math.max(0, r.ha - build.ha), color: CAUSE_GROUPS.other_human_clearing.color },
+                ]
+              : [{ key: r.cause, ha: r.ha, color: CAUSES[r.cause].color }];
+          return parts.map((x) => (
             <motion.span
-              key={r.cause}
+              key={x.key}
               className="h-full first:rounded-l-full last:rounded-r-full"
-              style={{ backgroundColor: CAUSES[r.cause].color }}
+              style={{ backgroundColor: x.color }}
               initial={false}
-              animate={{ flexGrow: r.ha / total }}
+              animate={{ flexGrow: x.ha / total }}
               transition={reduce ? { duration: 0 } : { duration: 0.45, ease: EASE_OUT }}
             />
-          ) : null,
-        )}
+          ));
+        })}
       </div>
 
       <div role="group" aria-labelledby="causes-title" className="mt-2 -mx-1.5 flex flex-col">
@@ -114,7 +126,7 @@ export function CausePanel() {
               </button>
               {r.cause === 'logging' && on && build.n > 0 ? (
                 <p className="-mt-1 mb-1 flex h-5 min-w-0 items-center gap-2 pr-[30px] pl-[54px] text-[12px] text-ink-3">
-                  <CONSTRUCTION.icon className="size-3.5 shrink-0" aria-hidden />
+                  <CONSTRUCTION.icon className="size-3.5 shrink-0" style={{ color: CAUSE_GROUPS.construction.color }} aria-hidden />
                   <span className="line min-w-0 flex-1">
                     incl. <span className="text-ink-2">construction</span> by roads,{' '}
                     <span className="num">{formatInt(build.n)}</span> {plural(build.n, 'patch', 'patches')}

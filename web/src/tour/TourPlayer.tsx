@@ -19,6 +19,7 @@ import { useUi } from '@/store/ui';
 import { useTour, type TourStep } from './tourStore';
 
 const ha = (x: number | null | undefined) => (typeof x === 'number' && x >= 1000 ? `${formatInt(x)} ha` : formatArea(x));
+const ORBIT_DEG_PER_S = 2.2;
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** Compare handle over a step: 50 % → 18 % → 82 % → 50 %, eased, after the flight. */
@@ -148,6 +149,13 @@ export function TourPlayer() {
         if (p.from !== from || p.to !== from + k) useUi.getState().setPeriod({ from, to: from + k });
       }
       if (step.action === 'compare_sweep' && t > fly) useView.getState().setCompare(sweep(Math.min(1, act / span)));
+      // a 3D step that holds: the camera orbits slowly round the site (deterministic: from the step clock)
+      if (link.d3 && t > fly + 200) {
+        const m = useMapStore.getState().map;
+        const b0 = link.cam?.bearing ?? -20;
+        const ramp = Math.min(1, (t - fly - 200) / 1500); // ease into the orbit, no jolt after the flight
+        m?.setBearing(b0 + ORBIT_DEG_PER_S * ((t - fly - 200) / 1000) * ramp);
+      }
       if (t >= step.ms) {
         cancelAnimationFrame(raf);
         useTour.getState().next();

@@ -6,7 +6,7 @@
 // Contract: <PatchCard id onClose nav? /> fills its parent (h-full). `nav` adds Previous / Next through the
 // Loss sites order; Back (and Esc) close the card.
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type Ref } from 'react';
-import { useAnimate } from 'motion/react';
+import { motion, useAnimate } from 'motion/react';
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ApiError, usePatchDetail, usePatches } from '@/api/client';
 import type { PatchFeature, PatchProps } from '@/api/types';
@@ -53,7 +53,18 @@ export interface CardNav {
   onNext?: () => void;
 }
 
-export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => void; nav?: CardNav }) {
+export function PatchCard({
+  id,
+  onClose,
+  nav,
+  sharedId,
+}: {
+  id: string;
+  onClose: () => void;
+  nav?: CardNav;
+  /** the site the card was opened on: its id pill and area travel in from the list row (shared element) */
+  sharedId?: string | null;
+}) {
   const patches = usePatches(); // the same data as useSelection().all, without re-running the selection
   const detail = usePatchDetail(id);
 
@@ -102,7 +113,7 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
 
   return (
     <article aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
-      <CardHeader id={id} p={p} loading={status === 'loading'} onClose={onClose} metaRef={metaRef} nav={nav} />
+      <CardHeader id={id} p={p} loading={status === 'loading'} onClose={onClose} metaRef={metaRef} nav={nav} shared={sharedId === id} />
 
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div ref={scope} className="px-4 pb-5">
@@ -177,7 +188,9 @@ function CardHeader({
   onClose,
   metaRef,
   nav,
+  shared,
 }: {
+  shared?: boolean;
   id: string;
   p: PatchProps | null;
   loading: boolean;
@@ -227,15 +240,25 @@ function CardHeader({
         ) : null}
       </div>
       <div className="mt-2 flex min-w-0 items-center gap-2.5">
-        <h2 className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[14px] leading-5 font-semibold tracking-[0.02em] text-ivory">
+        <motion.h2
+          layoutId={shared ? `site-id-${id}` : undefined}
+          transition={{ duration: 0.3, ease: EASE_OUT }}
+          className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[14px] leading-5 font-semibold tracking-[0.02em] text-ivory"
+        >
           {id}
-        </h2>
+        </motion.h2>
         {p ? <Persistence value={p.persistence} /> : null}
       </div>
       <div ref={metaRef} className="mt-2 flex h-5 min-w-0 items-center gap-2 text-[13px] leading-5">
         {p ? (
           <>
-            <span className="num shrink-0 font-semibold text-forest">{formatArea(p.area)}</span>
+            <motion.span
+              layoutId={shared ? `site-area-${id}` : undefined}
+              transition={{ duration: 0.3, ease: EASE_OUT }}
+              className="num shrink-0 font-semibold text-forest"
+            >
+              {formatArea(p.area)}
+            </motion.span>
             <span className="text-ink-3" aria-hidden>
               ·
             </span>

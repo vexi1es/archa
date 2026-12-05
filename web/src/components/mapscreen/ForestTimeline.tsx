@@ -14,6 +14,7 @@ import { areaLabel, type Period } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
+import { yearPalette } from '@/lib/colors';
 import { useEffect } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useView } from '@/map/viewStore';
@@ -157,6 +158,8 @@ function LossByYear() {
   const narrowed = period.from !== full.from || period.to !== full.to;
   const top = Math.max(0, ...data.map((d) => d.ha));
   const peak = data.findIndex((d) => d.ha === top && top > 0);
+  // the same year colours as the sites on the map and the legend (tokens --year-YYYY)
+  const yearColors = yearPalette(years, meta.data);
 
   const [hover, setHover] = useState<number | null>(null);
   // Bars grow by height, which MotionConfig "user" does not stop: reduced motion shows them at once.
@@ -295,9 +298,10 @@ function LossByYear() {
                 </AnimatePresence>
                 <motion.span
                   className={cn(
-                    'block w-full max-w-[46px] rounded-t-[5px] transition-colors duration-(--duration-panel)',
-                    inPeriod ? (hover === i ? 'bg-[#2a6450]' : 'bg-forest') : hover === i ? 'bg-ink/25' : 'bg-ink/12',
+                    'block w-full max-w-[46px] rounded-t-[5px] ring-1 ring-ink/10 ring-inset transition-[background-color,filter] duration-(--duration-panel)',
+                    inPeriod ? (hover === i ? 'brightness-90' : '') : hover === i ? 'bg-ink/25' : 'bg-ink/12',
                   )}
+                  style={inPeriod ? { backgroundColor: yearColors[d.year] } : undefined}
                   initial={reduce ? false : { height: 0 }}
                   animate={{ height: h }}
                   transition={reduce ? { duration: 0 } : { duration: 0.5, ease: EASE_OUT, delay: i * 0.035 }}

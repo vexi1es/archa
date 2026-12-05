@@ -37,16 +37,19 @@ export const CAUSES: Record<Cause, CauseStyle> = {
 };
 
 /**
- * cause_group (pipeline/archa/causes.py): how the map colours sites "by cause". Labels are short legend names;
+ * cause_group (pipeline/archa/causes.py): how the map colours sites "by cause". Labels are legend names;
  * the full wording is each site's cause_label ("Clearing for construction (presumed)").
  */
+// Design system (TEAM/design/DESIGN_SYSTEM.md): construction is the clearing colour plus the construction icon,
+// never a fourth hue. So both clearing groups share --cause-logging.
 export const CAUSE_GROUPS: Record<CauseGroup, { label: string; color: string }> = {
-  construction: { label: 'Construction', color: '#7b5cd6' },
-  other_human_clearing: { label: 'Other clearing', color: '#2f7fd8' },
+  construction: { label: 'Clearing, incl. construction', color: '#2f7fd8' },
+  other_human_clearing: { label: 'Clearing, incl. construction', color: '#2f7fd8' },
   fire: { label: 'Fire', color: '#d9601f' },
-  natural_degradation: { label: 'Natural', color: '#00967a' },
+  natural_degradation: { label: 'Natural degradation', color: '#00967a' },
 };
-export const CAUSE_GROUP_ORDER: readonly CauseGroup[] = ['construction', 'other_human_clearing', 'fire', 'natural_degradation'];
+/** Legend entries (one per hue). */
+export const CAUSE_GROUP_ORDER: readonly CauseGroup[] = ['other_human_clearing', 'fire', 'natural_degradation'];
 
 /** The cause as the UI states it: the site's cause_label, else the task class with "(presumed)". */
 export function causeLabel(p: { cause_label?: string | null; presumed_cause: Cause; cause_detail?: string | null }): string {
