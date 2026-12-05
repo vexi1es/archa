@@ -28,6 +28,8 @@ export interface UiState {
   basemap: string | null;
   /** meta.layers id -> visible */
   overlays: Record<string, boolean>;
+  /** meta.layers id -> overlay opacity 0–1 (missing = the layer kind's default) */
+  opacity: Record<string, number>;
 
   /** terra-draw polygon mode is active */
   drawing: boolean;
@@ -49,6 +51,7 @@ export interface UiState {
   setShowPatches(on: boolean): void;
   setBasemap(id: string): void;
   setOverlay(id: string, on: boolean): void;
+  setOpacity(id: string, value: number): void;
   /** Map tabs: show this one overlay (null = only the true-colour background). */
   setOverlayOnly(id: string | null): void;
   /** Enter polygon drawing (closes the export dialog; reopens it after when asked). */
@@ -74,6 +77,7 @@ export const useUi = create<UiState>()((set, get) => ({
   showPatches: true,
   basemap: null,
   overlays: {},
+  opacity: {},
   drawing: false,
   drawReturnToExport: false,
   exportOpen: false,
@@ -99,6 +103,7 @@ export const useUi = create<UiState>()((set, get) => ({
   setShowPatches: (showPatches) => set({ showPatches }),
   setBasemap: (basemap) => set({ basemap }),
   setOverlay: (id, on) => set((s) => ({ overlays: { ...s.overlays, [id]: on } })),
+  setOpacity: (id, value) => set((s) => ({ opacity: { ...s.opacity, [id]: value } })),
   setOverlayOnly: (id) => set({ overlays: id ? { [id]: true } : {} }),
   startDrawing: (returnToExport = false) =>
     set({ drawing: true, drawReturnToExport: returnToExport, exportOpen: false }),

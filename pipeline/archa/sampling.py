@@ -1,4 +1,4 @@
-"""Map-independent validation sample (SPEC §10.3).
+"""Map-independent validation sample (README, Validation design; docs/scoring_plan.md).
 
 Strata do not depend on our maps: district x elevation band x WorldCover 2021 group.
 So the points can be labelled before our loss map exists, and they score any
@@ -74,7 +74,7 @@ LOSS_STRATA = {1: "S1 our loss", 2: "S2 Hansen loss we missed", 3: "S3 near-miss
 
 
 def loss_strata_image(name, t_loss, t_near, t_frame_ndvi):
-    """Loss-sample strata from the frozen baseline (SPEC §10.3); each pixel takes the first stratum that fits.
+    """Loss-sample strata from the frozen baseline (docs/scoring_plan.md); each pixel takes the first stratum that fits.
 
     Frame = potential woody land: NDVI 2018 above the permissive threshold, or Hansen tree cover 2000 >= 10 %,
     or WorldCover 2020/2021 trees or shrubs. No-data pixels are outside the frame.
@@ -138,7 +138,7 @@ def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, se
     """KML for labellers (point ids only, no strata) and a CSV with strata and weights for us.
 
     Zaamin comes first; inside each district the order is random, so a cut
-    still leaves a probability sample (SPEC §10.3).
+    still leaves a probability sample.
     """
     rng = random.Random(seed)
     ordered = []
@@ -164,3 +164,28 @@ def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, se
         w.writeheader()
         w.writerows(ordered)
     return ordered
+
+
+def draw_improved(name, region, n, existing=(), seed=11, min_dist_m=100, version="v2", stratum=6):
+    """Supplementary sample S6 = improved loss (v2), a sub-stratum of S1 (pixel count at 10 m as N_h).
+
+    The original S1 points that fall inside S6 stay random within it, so S1 splits into
+    S1 ∩ S6 and S1 \ S6 at scoring time with known sizes.
+    """
+    from . import improved
+
+    img = (improved.mask_v3(name) if version == "v3" else improved.mask(name)).selfMask().toInt()
+    fc = img.stratifiedSample(
+        numPoints=0, classBand="improved", region=region, scale=config.SCALE, seed=seed,
+        classValues=[1], classPoints=[n * 3], geometries=True, tileScale=16,
+    ).getInfo()
+    total = img.reduceRegion(ee.Reducer.count(), region, config.SCALE, maxPixels=1e12, tileScale=16).get("improved")
+    count = int(ee.Number(total).getInfo())
+    picked = []
+    for f in fc["features"]:
+        lon, lat = f["geometry"]["coordinates"]
+        if len(picked) >= n:
+            break
+        if all(_distance_m((lon, lat), (p["lon"], p["lat"])) >= min_dist_m for p in list(existing) + picked):
+            picked.append({"district": name.capitalize(), "stratum": stratum, "lon": round(lon, 6), "lat": round(lat, 6)})
+    return picked, {stratum: count}

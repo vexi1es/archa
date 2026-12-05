@@ -2,7 +2,7 @@
 // and the deck's hero drawing (satellite over the juniper slope) at the bottom, on Deep Forest like slide 01.
 // Below lg it turns into a top bar. Names come from the brief: Map, Validation, About. No "Alerts", no "Live".
 import { motion } from 'motion/react';
-import { BadgeCheck, Info, Map as MapIcon, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Download, Info, Map as MapIcon, type LucideIcon } from 'lucide-react';
 import logoUrl from '@/assets/archa-lockup-white.svg';
 import { useMeta } from '@/api/client';
 import { MockBadge } from '@/components/MockBadge';
@@ -11,10 +11,11 @@ import { PILL } from '@/lib/motion';
 import { ROUTES, useRoute, type Route } from '@/lib/route';
 import { cn } from '@/lib/utils';
 
-const ICONS: Record<Route, LucideIcon> = { map: MapIcon, validation: BadgeCheck, about: Info };
+const ICONS: Record<Route, LucideIcon> = { map: MapIcon, validation: BadgeCheck, data: Download, about: Info };
 const HINT: Record<Route, string> = {
   map: 'Where forest was lost',
   validation: 'How often Archa is right',
+  data: 'Every file, with its licence',
   about: 'How it works, data, licences',
 };
 
@@ -28,7 +29,7 @@ export function Sidebar() {
   return (
     <aside
       aria-label="Archa"
-      className="relative z-30 flex shrink-0 flex-col overflow-hidden bg-forest text-ivory lg:w-[212px] 2xl:w-[248px] max-lg:flex-row max-lg:items-center max-lg:gap-4 max-lg:px-4 max-lg:py-2"
+      className="relative z-30 flex shrink-0 flex-col overflow-hidden bg-forest text-ivory lg:w-[212px] 2xl:w-[248px] max-lg:flex-row max-lg:items-center max-lg:gap-4 max-lg:px-4 max-lg:py-2 max-sm:gap-2"
     >
       <a
         href="#/map"
@@ -58,7 +59,7 @@ export function Sidebar() {
                 />
               ) : null}
               <Icon className="relative size-[18px] shrink-0" aria-hidden />
-              <span className="relative line">{r.label}</span>
+              <span className="relative line max-sm:sr-only">{r.label}</span>
             </a>
           );
         })}

@@ -1,11 +1,12 @@
 // Presumed causes of the selected loss (deck slide 06: sketch icons with shares) — and the cause filter:
 // each row is a toggle. A thin bar on top shows the split at a glance; the share is always next to its n.
+import { Fragment } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, TriangleAlert } from 'lucide-react';
 import type { Cause } from '@/api/types';
 import { Sketch, type SketchName } from '@/components/sketch';
 import { Button } from '@/components/ui/button';
-import { CAUSES } from '@/lib/colors';
+import { CAUSES, CAUSE_GROUPS, CONSTRUCTION } from '@/lib/colors';
 import { formatArea, formatInt, roundShares } from '@/lib/format';
 import { DUR, EASE_IN_OUT, EASE_OUT } from '@/lib/motion';
 import { useSelection } from '@/lib/useSelection';
@@ -27,9 +28,17 @@ export function CausePanel() {
   const reduce = useReducedMotion();
   // A failed load must not read as "0 patches · 0 m²": the rows show "—" and one line offers Retry.
   const failed = !!sel.error;
+  // "Logging" holds the clearings next to roads that the rules call construction: said on its own line
+  const build = sel.features.reduce(
+    (a, f) =>
+      (f.properties.cause_group ? f.properties.cause_group === 'construction' : f.properties.cause_detail === 'construction')
+        ? { n: a.n + 1, ha: a.ha + f.properties.area }
+        : a,
+    { n: 0, ha: 0 },
+  );
 
   return (
-    <section aria-labelledby="causes-title" className="shrink-0 px-4 pt-4 pb-3">
+    <section data-tour="catch-miss" aria-labelledby="causes-title" className="shrink-0 px-4 pt-4 pb-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="causes-title" className="caps text-forest">
           Presumed cause
@@ -42,19 +51,30 @@ export function CausePanel() {
         className={cn('mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-full bg-ink/[0.06]', failed && 'invisible')}
         aria-hidden
       >
-        {rows.map((r) => {
-          // Every cause keeps its segment: hiding one shrinks it to nothing while the others widen together.
-          const g = causes.includes(r.cause) && total > 0 ? r.ha / total : 0;
-          return (
-            <motion.span
-              key={r.cause}
-              className="h-full first:rounded-l-full last:rounded-r-full"
-              style={{ backgroundColor: CAUSES[r.cause].color }}
-              initial={false}
-              animate={g > 0 ? { display: 'block', flexGrow: g } : { flexGrow: 0, transitionEnd: { display: 'none' } }}
-              transition={reduce ? { duration: 0 } : { duration: DUR.data, ease: EASE_IN_OUT }}
-            />
-          );
+        {rows.flatMap((r) => {
+          const shown = causes.includes(r.cause) && total > 0;
+          // logging splits into construction and other clearing, in the colours the map uses for them
+          const parts =
+            r.cause === 'logging' && build.ha > 0
+              ? [
+                  { key: 'construction', ha: build.ha, color: CAUSE_GROUPS.construction.color },
+                  { key: 'logging', ha: Math.max(0, r.ha - build.ha), color: CAUSE_GROUPS.other_human_clearing.color },
+                ]
+              : [{ key: r.cause, ha: r.ha, color: CAUSES[r.cause].color }];
+          return parts.map((x) => {
+            // Every part keeps its segment: hiding a cause shrinks it to nothing while the others widen together.
+            const g = shown ? x.ha / total : 0;
+            return (
+              <motion.span
+                key={x.key}
+                className="h-full first:rounded-l-full last:rounded-r-full"
+                style={{ backgroundColor: x.color }}
+                initial={false}
+                animate={g > 0 ? { display: 'block', flexGrow: g } : { flexGrow: 0, transitionEnd: { display: 'none' } }}
+                transition={reduce ? { duration: 0 } : { duration: DUR.data, ease: EASE_IN_OUT }}
+              />
+            );
+          });
         })}
       </div>
 
@@ -67,61 +87,72 @@ export function CausePanel() {
           // a shown cause with no loss reads "—", not "0 m²"
           const hasValue = on && !failed && r.ha > 0;
           return (
-            <button
-              key={r.cause}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggleCause(r.cause)}
-              className={cn(
-                'group flex h-[46px] min-w-0 items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage/70 focus-visible:ring-2 focus-visible:ring-ring',
-              )}
-            >
-              <Sketch
-                name={SKETCH_OF[r.cause]}
-                size={38}
-                className={cn('transition-[opacity,filter] duration-(--duration-panel)', on ? '' : 'opacity-40 grayscale')}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color, opacity: on ? 1 : 0.35 }} aria-hidden />
-                  <span className={cn('line text-[13.5px] font-semibold', on ? 'text-ink' : 'text-ink-3')}>{s.label}</span>
-                </span>
-                <span className="line block pl-3.5 text-[12px] text-ink-3">
-                  {sel.isLoading ? (
-                    <span className="inline-block h-2.5 w-24 animate-pulse rounded bg-ink/[0.07] align-middle motion-reduce:animate-none" />
-                  ) : !on ? (
-                    'Hidden'
-                  ) : failed ? (
-                    '—'
-                  ) : (
-                    <>
-                      <span className="num">{formatInt(r.n)}</span> {plural(r.n, 'patch', 'patches')}
-                      {total > 0 && r.n > 0 ? (
-                        <>
-                          {' '}
-                          · <span className="num">{share}</span> of the loss
-                        </>
-                      ) : null}
-                    </>
-                  )}
-                </span>
-              </span>
-              <span className={cn('num shrink-0 text-[13.5px] font-semibold', hasValue ? 'text-forest' : 'text-ink-3/60')}>
-                {sel.isLoading ? '' : hasValue ? formatArea(r.ha) : '—'}
-              </span>
-              <motion.span
+            <Fragment key={r.cause}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleCause(r.cause)}
                 className={cn(
-                  'grid size-[18px] shrink-0 place-items-center rounded-[6px] border',
-                  on ? 'border-forest bg-forest text-ivory' : 'border-ink/25 bg-transparent text-transparent',
+                  'group flex h-[46px] min-w-0 items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage/70 focus-visible:ring-2 focus-visible:ring-ring',
                 )}
-                initial={false}
-                animate={{ scale: on ? 1 : 0.92 }}
-                transition={{ duration: DUR.hover, ease: EASE_OUT }}
-                aria-hidden
               >
-                <Check className="size-3" strokeWidth={3.25} />
-              </motion.span>
-            </button>
+                <Sketch
+                  name={SKETCH_OF[r.cause]}
+                  size={38}
+                  className={cn('transition-[opacity,filter] duration-(--duration-panel)', on ? '' : 'opacity-40 grayscale')}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: s.color, opacity: on ? 1 : 0.35 }} aria-hidden />
+                    <span className={cn('line text-[13.5px] font-semibold', on ? 'text-ink' : 'text-ink-3')}>{s.label}</span>
+                  </span>
+                  <span className="line block pl-3.5 text-[12px] text-ink-3">
+                    {sel.isLoading ? (
+                      <span className="inline-block h-2.5 w-24 animate-pulse rounded bg-ink/[0.07] align-middle motion-reduce:animate-none" />
+                    ) : !on ? (
+                      'Hidden'
+                    ) : failed ? (
+                      '—'
+                    ) : (
+                      <>
+                        <span className="num">{formatInt(r.n)}</span> {plural(r.n, 'patch', 'patches')}
+                        {total > 0 && r.n > 0 ? (
+                          <>
+                            {' '}
+                            · <span className="num">{share}</span> of the loss
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </span>
+                </span>
+                <span className={cn('num shrink-0 text-[13.5px] font-semibold', hasValue ? 'text-forest' : 'text-ink-3/60')}>
+                  {sel.isLoading ? '' : hasValue ? formatArea(r.ha) : '—'}
+                </span>
+                <motion.span
+                  className={cn(
+                    'grid size-[18px] shrink-0 place-items-center rounded-[6px] border',
+                    on ? 'border-forest bg-forest text-ivory' : 'border-ink/25 bg-transparent text-transparent',
+                  )}
+                  initial={false}
+                  animate={{ scale: on ? 1 : 0.92 }}
+                  transition={{ duration: DUR.hover, ease: EASE_OUT }}
+                  aria-hidden
+                >
+                  <Check className="size-3" strokeWidth={3.25} />
+                </motion.span>
+              </button>
+              {r.cause === 'logging' && on && !failed && build.n > 0 ? (
+                <p className="-mt-1 mb-1 flex h-5 min-w-0 items-center gap-2 pr-[30px] pl-[54px] text-[12px] text-ink-3">
+                  <CONSTRUCTION.icon className="size-3.5 shrink-0" style={{ color: CAUSE_GROUPS.construction.color }} aria-hidden />
+                  <span className="line min-w-0 flex-1">
+                    incl. <span className="text-ink-2">construction</span> by roads,{' '}
+                    <span className="num">{formatInt(build.n)}</span> {plural(build.n, 'patch', 'patches')}
+                  </span>
+                  <span className="num shrink-0 text-ink-2">{formatArea(build.ha)}</span>
+                </p>
+              ) : null}
+            </Fragment>
           );
         })}
       </div>
@@ -140,7 +171,7 @@ export function CausePanel() {
           </Button>
         </motion.p>
       ) : null}
-      <p className="caps line mt-1.5 text-forest/85">Causes are presumed · field check needed</p>
+      <p className="line mt-1.5 text-[12px] text-ink-3">Causes are presumed until someone checks on the ground.</p>
     </section>
   );
 }

@@ -1,0 +1,13 @@
+{
+  "note": "AI-read preview of Sentinel-2 true-colour thumbnails (summer 2024 composite and the 2025-07-19 scene, 800 m boxes, site outline in yellow), written by an AI model (Claude) on 6 Dec 2026. Not validation: 10 m imagery, no field visit, no high-resolution check. White areas in the composites are masked pixels (water, cloud).",
+  "notes": {
+    "ALR-BOS-20250719-0023": "Real land change, probably not forest: a green plot beside a road became four dark rectangular blocks (ponds, panels or new structures), i.e. construction or earthworks.",
+    "ALR-BOS-20250719-0092": "No visible change: a shaded mountain ravine that is slightly browner in 2025; the weakest drop of the eight. Likely illumination or a dry year.",
+    "ALR-BOS-20250719-0104": "Construction next to a road: new bright buildings and terraced earthworks around the site, and the green strip inside the outline is thinner. Plausible tree or shrub loss to development.",
+    "ALR-BOS-20250719-0106": "Field: green in summer 2024, bare or harvested on 2025-07-19, with straight field boundaries. Cropland, not forest; the tree prior is wrong here.",
+    "ALR-BOS-20250719-0134": "Narrow strip along a wooded gully; a faint lighter line in 2025, which may be a new track or a dry stream bed. Unclear at 10 m.",
+    "ALR-BOS-20250719-0143": "Field next to 0106: green in 2024, brown in 2025. Cropland, not forest.",
+    "ALR-BOS-20250719-0261": "Reservoir shore below a built-up area: a green strip on the shoreline turned bare. Water-level change or shoreline works, not forest.",
+    "ALR-BOS-20250719-0308": "Inside a lakeside village with gardens: a yard or garden patch is less green. Not forest."
+  }
+}

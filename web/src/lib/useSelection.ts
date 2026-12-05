@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import { useMeta, usePatches } from '@/api/client';
 import type { PatchFeature } from '@/api/types';
-import { byPriority, selectPatches, summarize, type SelectionSummary } from '@/lib/select';
+import { byArea, selectPatches, summarize, type SelectionSummary } from '@/lib/select';
 import { useUi } from '@/store/ui';
 
 export const DEFAULT_LOSS_YEARS: readonly number[] = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
@@ -15,6 +15,8 @@ export interface SelectionResult {
   /** area + period + causes, sorted by priority; empty while loading */
   features: PatchFeature[];
   summary: SelectionSummary;
+  /** area + causes for every loss year, ignoring the period (the map draws these and fades the period in) */
+  inArea: PatchFeature[];
   /** area + causes for every loss year, ignoring the period (year bars) */
   byYearAllPeriods: SelectionSummary['byYear'];
   /** the chosen named area is not in meta (e.g. renamed protected area) */
@@ -39,7 +41,7 @@ export function useSelection(): SelectionResult {
     if (!meta.data || !patches.data) return { all, inArea: [] as PatchFeature[], areaMissing: false };
     const sel = selectPatches(all, { area, period: ALL_YEARS, causes }, meta.data);
     if (!sel) return { all, inArea: [] as PatchFeature[], areaMissing: true };
-    sel.sort(byPriority);
+    sel.sort(byArea);
     return { all, inArea: sel, areaMissing: false };
   }, [meta.data, patches.data, area, causes]);
 
@@ -53,6 +55,7 @@ export function useSelection(): SelectionResult {
   return {
     ...derived,
     byYearAllPeriods,
+    inArea: base.inArea,
     areaMissing: base.areaMissing,
     all: base.all,
     isLoading: meta.isLoading || patches.isLoading,

@@ -5,7 +5,7 @@
 // YEAR_RAMP is only the fallback.
 // Cause colours are placeholders until Azamat picks the final three; keep them validated.
 import { Axe, Construction, Flame, Leaf, type LucideIcon } from 'lucide-react';
-import type { Cause, Level, Meta } from '@/api/types';
+import type { Cause, CauseGroup, Level, Meta } from '@/api/types';
 
 export { CAUSE_ORDER } from '@/lib/select';
 
@@ -31,10 +31,32 @@ export interface CauseStyle {
 }
 
 export const CAUSES: Record<Cause, CauseStyle> = {
-  logging: { label: 'Logging', color: '#2f7fd8', icon: Axe },
+  logging: { label: 'Logging or clearing', color: '#2f7fd8', icon: Axe },
   fire: { label: 'Fire', color: '#d9601f', icon: Flame },
   natural_degradation: { label: 'Natural degradation', color: '#00967a', icon: Leaf },
 };
+
+/**
+ * cause_group (pipeline/archa/causes.py): how the map colours sites "by cause". Labels are legend names;
+ * the full wording is each site's cause_label ("Clearing for construction (presumed)").
+ */
+// Design system (TEAM/design/DESIGN_SYSTEM.md): construction is the clearing colour plus the construction icon,
+// never a fourth hue. So both clearing groups share --cause-logging.
+export const CAUSE_GROUPS: Record<CauseGroup, { label: string; color: string }> = {
+  construction: { label: 'Clearing, incl. construction', color: '#2f7fd8' },
+  other_human_clearing: { label: 'Clearing, incl. construction', color: '#2f7fd8' },
+  fire: { label: 'Fire', color: '#d9601f' },
+  natural_degradation: { label: 'Natural degradation', color: '#00967a' },
+};
+/** Legend entries (one per hue). */
+export const CAUSE_GROUP_ORDER: readonly CauseGroup[] = ['other_human_clearing', 'fire', 'natural_degradation'];
+
+/** The cause as the UI states it: the site's cause_label, else the task class with "(presumed)". */
+export function causeLabel(p: { cause_label?: string | null; presumed_cause: Cause; cause_detail?: string | null }): string {
+  if (p.cause_label) return p.cause_label;
+  if (p.cause_detail === 'construction') return 'Clearing for construction (presumed)';
+  return `${CAUSES[p.presumed_cause]?.label ?? p.presumed_cause} (presumed)`;
+}
 
 /** cause_detail = "construction": an icon on top of the logging colour. */
 export const CONSTRUCTION = { label: 'Clearing for construction', icon: Construction } as const;

@@ -1,0 +1,446 @@
+{
+ "summary": {
+  "forest_2018_ha": 121519.6,
+  "forest_2025_ha": 89021.0,
+  "loss_ha": 93.21,
+  "loss_baseline_ha": 34304.8,
+  "loss_v2_candidates_ha": 2298.5,
+  "loss_version": "v3: forest in 2018, not forest in 2024 and 2025, on tree land, outside cropland and settlements (docs/runs.md)",
+  "loss_pct_forest_2018": 0.077,
+  "patches": 226,
+  "analysed_share": 0.9826,
+  "loss_ha_last_summer_only": 0.48,
+  "patches_confirmed": 224
+ },
+ "units": [
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "forest_2018_ha": 85568.8,
+   "forest_2025_ha": 53623.3,
+   "loss_baseline_ha": 21082.4,
+   "loss_v2_candidates_ha": 2215.3,
+   "loss_v3_raster_ha": 88.3,
+   "analysed_share": 0.9728
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "forest_2018_ha": 35950.8,
+   "forest_2025_ha": 35397.7,
+   "loss_baseline_ha": 13222.4,
+   "loss_v2_candidates_ha": 83.2,
+   "loss_v3_raster_ha": 4.9,
+   "analysed_share": 0.9994
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "forest_2018_ha": 71307.7,
+   "forest_2025_ha": 43307.3,
+   "loss_baseline_ha": 17818.5,
+   "loss_v2_candidates_ha": 1957.8,
+   "loss_v3_raster_ha": 80.6,
+   "analysed_share": 0.8911
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "forest_2018_ha": 205.8,
+   "forest_2025_ha": 104.4,
+   "loss_baseline_ha": 7.4,
+   "loss_v2_candidates_ha": 1.6,
+   "loss_v3_raster_ha": 0.0,
+   "analysed_share": 0.0453
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "forest_2018_ha": 5990.2,
+   "forest_2025_ha": 2762.7,
+   "loss_baseline_ha": 1266.5,
+   "loss_v2_candidates_ha": 103.0,
+   "loss_v3_raster_ha": 0.1,
+   "analysed_share": 0.9979
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "forest_2018_ha": 5815.8,
+   "forest_2025_ha": 4045.9,
+   "loss_baseline_ha": 161.6,
+   "loss_v2_candidates_ha": 21.3,
+   "loss_v3_raster_ha": 0.4,
+   "analysed_share": 0.9988
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "forest_2018_ha": 1587.1,
+   "forest_2025_ha": 1101.9,
+   "loss_baseline_ha": 46.4,
+   "loss_v2_candidates_ha": 7.0,
+   "loss_v3_raster_ha": 0.1,
+   "analysed_share": 0.572
+  }
+ ],
+ "by_year": [
+  {
+   "year": 2019,
+   "loss_ha": 32.86,
+   "patches": 46
+  },
+  {
+   "year": 2020,
+   "loss_ha": 6.58,
+   "patches": 17
+  },
+  {
+   "year": 2021,
+   "loss_ha": 24.83,
+   "patches": 66
+  },
+  {
+   "year": 2022,
+   "loss_ha": 5.73,
+   "patches": 23
+  },
+  {
+   "year": 2023,
+   "loss_ha": 8.24,
+   "patches": 28
+  },
+  {
+   "year": 2024,
+   "loss_ha": 14.49,
+   "patches": 44
+  },
+  {
+   "year": 2025,
+   "loss_ha": 0.48,
+   "patches": 2
+  }
+ ],
+ "by_cause": [
+  {
+   "cause": "logging",
+   "loss_ha": 88.82,
+   "patches": 202
+  },
+  {
+   "cause": "fire",
+   "loss_ha": 0.31,
+   "patches": 2
+  },
+  {
+   "cause": "natural_degradation",
+   "loss_ha": 4.08,
+   "patches": 22
+  }
+ ],
+ "by_unit": [
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2019,
+   "loss_ha": 32.66
+  },
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2020,
+   "loss_ha": 6.58
+  },
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2021,
+   "loss_ha": 23.43
+  },
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2022,
+   "loss_ha": 4.28
+  },
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2023,
+   "loss_ha": 7.28
+  },
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2024,
+   "loss_ha": 13.87
+  },
+  {
+   "unit": "Bostanlyk",
+   "unit_type": "district",
+   "year": 2025,
+   "loss_ha": 0.22
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2019,
+   "loss_ha": 0.2
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2020,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2021,
+   "loss_ha": 1.4
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2022,
+   "loss_ha": 1.45
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2023,
+   "loss_ha": 0.96
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2024,
+   "loss_ha": 0.62
+  },
+  {
+   "unit": "Zaamin",
+   "unit_type": "district",
+   "year": 2025,
+   "loss_ha": 0.26
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2019,
+   "loss_ha": 30.97
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2020,
+   "loss_ha": 6.34
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2021,
+   "loss_ha": 21.22
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2022,
+   "loss_ha": 4.09
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2023,
+   "loss_ha": 6.76
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2024,
+   "loss_ha": 11.06
+  },
+  {
+   "unit": "Ugam-Chatkal National Park",
+   "unit_type": "protected_area",
+   "year": 2025,
+   "loss_ha": 0.22
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2019,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2020,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2021,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2022,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2023,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2024,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Ugam-Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2025,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2019,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2020,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2021,
+   "loss_ha": 0.12
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2022,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2023,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2024,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Chatkal Reserve",
+   "unit_type": "protected_area",
+   "year": 2025,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2019,
+   "loss_ha": 0.2
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2020,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2021,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2022,
+   "loss_ha": 0.17
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2023,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2024,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin National Park",
+   "unit_type": "protected_area",
+   "year": 2025,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2019,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2020,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2021,
+   "loss_ha": 0.11
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2022,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2023,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2024,
+   "loss_ha": 0
+  },
+  {
+   "unit": "Zaamin State Reserve",
+   "unit_type": "protected_area",
+   "year": 2025,
+   "loss_ha": 0
+  }
+ ],
+ "thresholds": {
+  "level": "L1C",
+  "forest_ndvi": 0.3845,
+  "loss_dndvi": -0.122,
+  "fit": {
+   "a": -0.02261362953053927,
+   "b": 1.229274031418401
+  }
+ }
+}

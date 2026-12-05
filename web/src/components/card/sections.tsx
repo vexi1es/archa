@@ -3,12 +3,14 @@
 import { memo, type ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { Check, X } from 'lucide-react';
+import { Check, Copy, History, Info, Navigation, TriangleAlert, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { Cause, ChecklistItem, Level, PatchDetail, PatchProps } from '@/api/types';
 import { Facts, PriorityBadge, Section, rise, type Fact } from '@/components/card/parts';
 import {
-  CAUSE_CAPTION,
   CONF_LABEL,
+  copyText,
   formatScore,
   ruleMeaning,
   splitReasons,
@@ -18,8 +20,8 @@ import { OneLine } from '@/components/OneLine';
 import { Sketch, type SketchName } from '@/components/sketch';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CAUSES, CONSTRUCTION } from '@/lib/colors';
-import { formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent } from '@/lib/format';
+import { CAUSES, causeLabel } from '@/lib/colors';
+import { coordsForCopy, formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent } from '@/lib/format';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -77,7 +79,7 @@ export const PrioritySection = memo(function PrioritySection({ p }: { p: PatchPr
   const level = levelOf(p.priority_level);
   const reasons = splitReasons(p.priority_reasons);
   return (
-    <Section title="Priority">
+    <Section title="Priority" tour="priority">
       <div className="flex min-w-0 items-center gap-3">
         <PriorityBadge level={level} />
         <p className="ml-auto flex shrink-0 items-baseline gap-1.5">
@@ -102,6 +104,7 @@ export const PrioritySection = memo(function PrioritySection({ p }: { p: PatchPr
           ))}
         </ul>
       ) : null}
+      <p className="line mt-2 text-[12px] text-ink-3">Priority is a rule-based label, not validated.</p>
     </Section>
   );
 });
@@ -127,8 +130,7 @@ export const CauseSection = memo(function CauseSection({
   hold?: boolean;
 }) {
   const known = Object.hasOwn(CAUSES, String(p.presumed_cause));
-  const cause = known ? CAUSES[p.presumed_cause] : null;
-  const construction = p.cause_detail === 'construction';
+  const construction = p.cause_group ? p.cause_group === 'construction' : p.cause_detail === 'construction';
   // clearing for construction has its own picture in the deck (a house by a new track)
   const sketch: SketchName = construction ? 'construction' : known ? CAUSE_SKETCH[p.presumed_cause] : 'presumed';
   const conf = Object.hasOwn(CONF_LABEL, String(p.cause_conf)) ? CONF_LABEL[p.cause_conf] : null;
@@ -137,24 +139,20 @@ export const CauseSection = memo(function CauseSection({
   const met = checks ? checks.filter((c) => c?.passed).length : 0;
 
   return (
-    <Section title="Presumed cause">
+    <Section title="Presumed cause" tour="cause">
       <div className="flex min-w-0 items-center gap-3.5">
         <Sketch name={sketch} size={56} />
         <div className="min-w-0 flex-1">
+          {/* the cause as we state it; the task's own class stays visible, small */}
+          <p className="text-[16px] leading-[22px] font-extrabold text-balance text-ink">{causeLabel(p)}</p>
           <OneLine
             as="p"
-            text={cause?.label ?? String(p.presumed_cause ?? 'Unknown cause')}
-            className="text-[16px] leading-6 font-extrabold text-ink"
+            text={`Task class: ${String(p.presumed_cause ?? 'unknown').replace(/_/g, ' ')}`}
+            className="mt-0.5 text-[12.5px] leading-5 text-ink-3"
           />
-          {construction ? (
-            <OneLine as="p" text={CONSTRUCTION.label} className="text-[13px] leading-5 font-semibold text-ink-2" />
-          ) : null}
           {conf ? <p className="line text-[12.5px] leading-5 text-ink-3">{conf}</p> : null}
         </div>
       </div>
-      <p className="caps line mt-3 text-[11px] tracking-[0.1em] text-forest" title={CAUSE_CAPTION}>
-        {CAUSE_CAPTION}
-      </p>
 
       <div className="mt-5 mb-2 flex h-5 min-w-0 items-center gap-3">
         <h4 className="line min-w-0 flex-1 text-[12.5px] font-bold text-ink-2">Conditions checked</h4>
@@ -219,7 +217,7 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
           {/* the rule stays as experts read it; its plain meaning is on hover */}
           <span className="flex min-w-0 flex-1" title={ruleMeaning(String(c.rule ?? '')) ?? undefined}>
             <OneLine
-              text={typographicMinus(String(c.rule ?? ''))}
+              text={typographicMinus(String(c.rule ?? '').replace(/<=/g, '≤').replace(/>=/g, '≥'))}
               className={cn('min-w-0 flex-1', c.passed ? 'text-ink' : 'text-ink-3')}
             />
           </span>
@@ -279,6 +277,136 @@ export function HansenSection({ p }: { p: PatchProps }) {
       ) : (
         <p className="flex h-8 items-center text-[13px] leading-5 text-ink-2">No Hansen loss here</p>
       )}
+    </Section>
+  );
+}
+
+const num3 = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+
+/** Wording fixed in NIGHT/ai/ai_tier_status.md: a second, independent model's reading, never validation. */
+export const AI_TOOLTIP =
+  "A second, independent model (Google DeepMind's AlphaEarth Foundations), which never saw our NDVI rule. 'Strong' means the change is above what 99 % of stable forest in the same district shows. The tier was fixed before people checked the map.";
+export const ZAAMIN_NOTE =
+  "In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin patch reaches 'strong'. That does not mean those patches are wrong.";
+
+export function AiEvidenceSection({ p }: { p: PatchProps }) {
+  const change = num3(p.ai_change);
+  const drop = num3(p.dw_trees_drop);
+  if (!p.ai_tier && change === null && drop === null) return null;
+  const strong = p.ai_tier === 'high';
+  return (
+    <Section
+      tour="ai-badge"
+      title="AI evidence"
+      aside={
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" aria-label="What this means" className="grid size-5 place-items-center rounded-full text-ink-3 hover:text-ink">
+              <Info className="size-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left" className="max-w-[300px]">
+            {AI_TOOLTIP}
+          </TooltipContent>
+        </Tooltip>
+      }
+    >
+      <div className="rounded-xl bg-sage/70 px-3 py-2.5">
+        {p.ai_tier ? (
+          <motion.p {...rise(0)} className="text-[13px] leading-5 text-ink">
+            <span
+              className={cn(
+                'mr-2 inline-flex h-5 items-center rounded-full px-2 align-[1px] text-[11.5px] font-bold',
+                strong ? 'bg-signal text-ink' : 'border border-ink/25 text-ink-2',
+              )}
+            >
+              {strong ? 'Strong' : 'Weak'}
+            </span>
+            AI evidence: {strong ? 'strong' : 'weak'} change in satellite embeddings (AlphaEarth, 2018→2025):{' '}
+            <span className="num font-semibold">{change !== null ? change.toFixed(3) : '—'}</span>
+          </motion.p>
+        ) : null}
+        {drop !== null ? (
+          <motion.p {...rise(1)} className="mt-1.5 text-[13px] leading-5 text-ink-2">
+            Dynamic World tree probability: <span className="num font-semibold text-ink">{typographicMinus((-drop).toFixed(2))}</span> (summer
+            2018→2025)
+          </motion.p>
+        ) : null}
+      </div>
+      <p className="mt-2 text-[12px] leading-[18px] text-ink-3">
+        A second opinion from other models. It does not validate the site: only people&apos;s checks do.
+      </p>
+      {p.district === 'Zaamin' ? <p className="mt-1.5 text-[12px] leading-[18px] text-ink-3">{ZAAMIN_NOTE}</p> : null}
+    </Section>
+  );
+}
+
+/** Esri World Imagery Wayback at the site (view only; checked: #mapCenter=lon,lat,zoom opens the place). */
+export const waybackUrl = (lon: number, lat: number) =>
+  `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon.toFixed(5)}%2C${lat.toFixed(5)}%2C17&mode=explore`;
+/** Directions in Google Maps to the site centre (opens the app on a phone). */
+export const navigateUrl = (lon: number, lat: number) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lon.toFixed(6)}`;
+
+const STEEP_DEG = 25; // the priority rule's "slope ≥ 25°"
+const NEAR_WATER_M = 500; // the priority rule's "near water"
+
+/** For inspectors: where the site is, what makes the visit hard or sensitive, and how to get there. */
+export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, number] | null }) {
+  const chips: string[] = [];
+  if (typeof p.slope_deg === 'number' && p.slope_deg >= STEEP_DEG) chips.push('Steep slope');
+  if (typeof p.dist_water_m === 'number' && p.dist_water_m <= NEAR_WATER_M) chips.push('Near water');
+  if (p.protected_area) chips.push('Inside a protected area');
+  const rows: Fact[] = [
+    { label: 'Slope', value: <span className="num">{withUnit(formatFixed(p.slope_deg, 1), '°')}</span> },
+    { label: 'Elevation', value: <span className="num">{withUnit(formatInt(p.elev_m), ' m')}</span> },
+    { label: 'Nearest road', value: <span className="num">{formatMeters(p.dist_road_m)}</span> },
+    { label: 'Nearest water', value: <span className="num">{formatMeters(p.dist_water_m)}</span> },
+    { label: 'Protected area', value: <OneLine text={p.protected_area || 'Outside protected areas'} /> },
+    { label: 'District', value: <OneLine text={p.district || '—'} /> },
+    {
+      label: 'Centre',
+      value: centre ? <OneLine text={formatLatLon(centre[0], centre[1])} className="num" /> : '—',
+    },
+  ];
+  const copy = async () => {
+    if (!centre) return;
+    const text = coordsForCopy(centre[0], centre[1]);
+    if (await copyText(text)) toast.success('Coordinates copied', { description: text });
+    else toast.error("Couldn't copy the coordinates", { description: text });
+  };
+  const link =
+    'flex h-9 min-w-0 items-center gap-2 rounded-xl border border-ink/15 bg-paper px-3 text-[13px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/25 hover:bg-sage [&_svg]:size-4 [&_svg]:shrink-0';
+  return (
+    <Section title="On the ground" tour="ground">
+      {chips.length ? (
+        <ul aria-label="Risks for the visit" className="mb-2.5 flex flex-wrap gap-1.5">
+          {chips.map((c, i) => (
+            <motion.li key={c} {...rise(i)} className="flex h-7 items-center gap-1.5 rounded-full bg-[#f6dccb] px-2.5 text-[12.5px] font-semibold text-[#7a2e0b]">
+              <TriangleAlert className="size-3.5" aria-hidden />
+              {c}
+            </motion.li>
+          ))}
+        </ul>
+      ) : null}
+      <Facts rows={rows} />
+      {centre ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <a href={waybackUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer" className={cn(link, 'col-span-2')}>
+            <History aria-hidden />
+            <span className="line min-w-0 flex-1">High-resolution history</span>
+            <span className="shrink-0 text-[11.5px] font-medium text-ink-3">Esri Wayback</span>
+          </a>
+          <a href={navigateUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer" className={link}>
+            <Navigation aria-hidden />
+            <span className="line">Navigate</span>
+          </a>
+          <button type="button" onClick={() => void copy()} className={link}>
+            <Copy aria-hidden />
+            <span className="line">Copy coordinates</span>
+          </button>
+        </div>
+      ) : null}
     </Section>
   );
 }

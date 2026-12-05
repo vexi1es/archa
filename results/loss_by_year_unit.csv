@@ -1,0 +1,53 @@
+﻿unit,unit_type,year,loss_ha
+Bostanlyk,district,2019,32.66
+Bostanlyk,district,2020,6.58
+Bostanlyk,district,2021,23.43
+Bostanlyk,district,2022,4.28
+Bostanlyk,district,2023,7.28
+Bostanlyk,district,2024,13.87
+Bostanlyk,district,2025,0.22
+Zaamin,district,2019,0.2
+Zaamin,district,2020,0
+Zaamin,district,2021,1.4
+Zaamin,district,2022,1.45
+Zaamin,district,2023,0.96
+Zaamin,district,2024,0.62
+Zaamin,district,2025,0.26
+Ugam-Chatkal National Park,protected_area,2019,30.97
+Ugam-Chatkal National Park,protected_area,2020,6.34
+Ugam-Chatkal National Park,protected_area,2021,21.22
+Ugam-Chatkal National Park,protected_area,2022,4.09
+Ugam-Chatkal National Park,protected_area,2023,6.76
+Ugam-Chatkal National Park,protected_area,2024,11.06
+Ugam-Chatkal National Park,protected_area,2025,0.22
+Ugam-Chatkal Reserve,protected_area,2019,0
+Ugam-Chatkal Reserve,protected_area,2020,0
+Ugam-Chatkal Reserve,protected_area,2021,0
+Ugam-Chatkal Reserve,protected_area,2022,0
+Ugam-Chatkal Reserve,protected_area,2023,0
+Ugam-Chatkal Reserve,protected_area,2024,0
+Ugam-Chatkal Reserve,protected_area,2025,0
+Chatkal Reserve,protected_area,2019,0
+Chatkal Reserve,protected_area,2020,0
+Chatkal Reserve,protected_area,2021,0.12
+Chatkal Reserve,protected_area,2022,0
+Chatkal Reserve,protected_area,2023,0
+Chatkal Reserve,protected_area,2024,0
+Chatkal Reserve,protected_area,2025,0
+Zaamin National Park,protected_area,2019,0.2
+Zaamin National Park,protected_area,2020,0
+Zaamin National Park,protected_area,2021,0
+Zaamin National Park,protected_area,2022,0.17
+Zaamin National Park,protected_area,2023,0
+Zaamin National Park,protected_area,2024,0
+Zaamin National Park,protected_area,2025,0
+Zaamin State Reserve,protected_area,2019,0
+Zaamin State Reserve,protected_area,2020,0
+Zaamin State Reserve,protected_area,2021,0.11
+Zaamin State Reserve,protected_area,2022,0
+Zaamin State Reserve,protected_area,2023,0
+Zaamin State Reserve,protected_area,2024,0
+Zaamin State Reserve,protected_area,2025,0
+
+"# Loss of tree cover still visible in summer 2025, by the summer it first appeared; within the analysed territory."
+"# Boundaries: OpenStreetMap (ODbL), approximate."

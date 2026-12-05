@@ -1,4 +1,4 @@
-"""One mask function for Sentinel-2 L1C and L2A scenes (SPEC §9.1).
+"""One mask function for Sentinel-2 L1C and L2A scenes (README, Method step 1).
 
 Every scene is masked before any compositing, so cloud remnants and mountain
 shadows cannot turn into fake loss in the median.
@@ -29,13 +29,13 @@ def illumination(img, slope, aspect):
     )
 
 
-def make_masker(level):
-    """Return a function that masks one scene of the given level ("L1C" or "L2A")."""
+def make_masker(level, bands=BANDS):
+    """Return a function that masks one scene of the given level ("L1C" or "L2A"), keeping `bands`."""
     _, slope, aspect = data.terrain()
     water = data.water(config.WATER_OCCURRENCE)
 
     def mask(img):
-        refl = img.select(BANDS).divide(10000)  # *_HARMONIZED collections: reflectance = DN / 10000
+        refl = img.select(bands).divide(10000)  # *_HARMONIZED collections: reflectance = DN / 10000
         clear = img.select("cs_cdf").gte(config.CS_CDF_MIN)  # Cloud Score+: clouds and their shadows
         ndsi = refl.normalizedDifference(["B3", "B11"])
         snow = ndsi.gt(config.NDSI_SNOW).And(refl.select("B8").gt(0.11)).And(refl.select("B3").gt(0.10))

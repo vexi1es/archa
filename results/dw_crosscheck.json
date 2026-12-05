@@ -1,0 +1,53 @@
+{
+ "dataset": "GOOGLE/DYNAMICWORLD/V1",
+ "licence": "CC-BY 4.0 (Dynamic World V1, Google and the World Resources Institute)",
+ "computed": "2026-12-05T22:55+05:00",
+ "summer": "07-01..09-01 (end exclusive)",
+ "images": {
+  "2018": 245,
+  "2025": 289
+ },
+ "score": "dw_trees_drop = mean P(trees) summer 2018 - mean P(trees) summer 2025, patch mean of 10 m pixels",
+ "threshold": 0.1,
+ "patches": 226,
+ "area_ha": 93.21,
+ "drop": {
+  "patches": 185,
+  "area_ha": 85.6
+ },
+ "any_drop": {
+  "patches": 223,
+  "area_ha": 92.72
+ },
+ "drop_by_district": {
+  "Bostanlyk": {
+   "patches": 171,
+   "area_ha": 82.78,
+   "of": 201
+  },
+  "Zaamin": {
+   "patches": 14,
+   "area_ha": 2.82,
+   "of": 25
+  }
+ },
+ "drop_by_ai_tier": {
+  "high": {
+   "patches": 111,
+   "of": 122
+  },
+  "low": {
+   "patches": 74,
+   "of": 104
+  }
+ },
+ "missing": [],
+ "summary": [
+  "Dynamic World cross-check (independent model, display only): mean P(trees) fell by at least 0.10 (ten percentage points) between summer 2018 and summer 2025 in 185 of 226 patches, 85.6 of 93.21 ha.",
+  "Any fall (> 0): 223 patches, 92.72 ha; median fall 0.261. Bostanlyk 171 of 201, Zaamin 14 of 25.",
+  "Agreement between models is not accuracy: Dynamic World is also learned from Sentinel-2; accuracy comes from people's labels."
+ ],
+ "uses_labels": false,
+ "part_of_tier_rule": false,
+ "command": "PYTHONPATH=pipeline python tools/dw_trees_drop.py"
+}

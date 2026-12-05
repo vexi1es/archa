@@ -1,1 +1,25 @@
-earthengine-api>=1.7
+# Python 3.10 or newer. Tested with Python 3.10.6 on Windows 11 in a fresh venv.
+# Install: python -m pip install -r requirements.txt
+
+# Earth Engine client: only the commands that recompute maps (level, baseline, patches, process, sample-*, score --resample)
+earthengine-api==1.7.48
+
+# Web app API (server/)
+fastapi==0.115.13
+starlette==0.46.2
+uvicorn==0.54.0
+pydantic==2.10.6
+
+# Pipeline, export and tools
+requests==2.34.2
+pyshp==3.1.11
+shapely==2.1.2
+pyproj==3.7.1
+Pillow==11.2.1
+
+# GeoTIFF products (tools/rasterize_loss.py, tools/make_geotiff.py)
+rasterio==1.4.4
+numpy==2.2.6
+
+# Tests
+pytest==8.3.3

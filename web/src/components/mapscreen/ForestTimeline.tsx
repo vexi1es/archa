@@ -1,15 +1,13 @@
-// Under the map: forest 2018 → 2025 for the area, and loss by year. The year bars ARE the period filter:
+// Under the map: the funnel from NDVI change to loss for the area, and loss by year. The year bars ARE the period filter:
 // click a year to look at it alone (again for every year), drag across bars for a range, Shift-click to extend.
 // Each bar is a button, so the keyboard does the same (Enter, Shift+Enter). The same period goes to the list,
 // the headline and the export.
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Info, TriangleAlert } from 'lucide-react';
 import { useMeta, useStats } from '@/api/client';
 import { CountUp } from '@/components/CountUp';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { forestFor, isCustomArea } from '@/lib/forest';
 import { formatArea, formatHa, formatInt, formatPeriod, formatSummers } from '@/lib/format';
 import { DUR, EASE_IN_OUT, EASE_OUT, stagger } from '@/lib/motion';
@@ -17,6 +15,50 @@ import { areaLabel, type Period } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
+import { yearPalette } from '@/lib/colors';
+import { useEffect } from 'react';
+import { Pause, Play, TriangleAlert } from 'lucide-react';
+import { useView } from '@/map/viewStore';
+
+const PLAY_STEP_MS = 1100;
+
+/** Plays the years: the period grows one summer at a time, the map, list and counters follow. */
+function PlayYears({ years }: { years: number[] }) {
+  const playing = useView((s) => s.playing);
+  const setPlaying = useView((s) => s.setPlaying);
+  useEffect(() => {
+    if (!playing || !years.length) return;
+    const from = years[0];
+    let k = 0;
+    useUi.getState().setPeriod({ from, to: from });
+    const t = window.setInterval(() => {
+      k += 1;
+      if (k >= years.length) {
+        window.clearInterval(t);
+        setPlaying(false);
+        return;
+      }
+      useUi.getState().setPeriod({ from, to: years[k] });
+    }, PLAY_STEP_MS);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- years are fixed for a run
+  }, [playing]);
+  return (
+    <button
+      type="button"
+      data-tour="play-years"
+      onClick={() => setPlaying(!playing)}
+      aria-label={playing ? 'Stop playing the years' : 'Play the years one by one'}
+      title={playing ? 'Stop' : 'Play the years one by one'}
+      className={cn(
+        '-my-1 grid size-7 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5',
+        playing ? 'bg-ink text-ivory' : 'bg-signal text-ink hover:bg-[#bde65c]',
+      )}
+    >
+      {playing ? <Pause className="fill-current" aria-hidden /> : <Play className="ml-px fill-current" aria-hidden />}
+    </button>
+  );
+}
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 /** Short value label above a bar: "12.3", "0.42", "1,204". */
@@ -38,77 +80,69 @@ export function ForestTimeline() {
   );
 }
 
+/** The task-minimum mask is "summer NDVI ≥ 0.45": it includes meadows and fields, so it is not a forest area. */
+const MASK_NOTE = (f2018: number | null, f2025: number | null) =>
+  `Task-minimum mask (summer NDVI ≥ 0.45, includes meadows and fields): ${f2018 === null ? '—' : formatInt(f2018)} ha in 2018, ` +
+  `${f2025 === null ? '—' : formatInt(f2025)} ha in 2025. Not a forest area.`;
+
+/**
+ * From NDVI change to loss (the run's funnel, all loss years): plain NDVI differencing with our first thresholds,
+ * then woody land seen in one summer (v2), then the product: forest lost and held two summers (v3).
+ * Each row narrows the one above; the last is the map. Districts and protected areas have their own figures.
+ */
 function ForestStat() {
   const stats = useStats();
   const area = useUi((s) => s.area);
   const forest = forestFor(area, stats.data);
   const custom = isCustomArea(area);
+  const f = forest?.funnel;
+  const rows = f
+    ? [
+        { label: 'NDVI drop only', ha: f.baseline, tip: 'Summer NDVI ≥ 0.45 in 2018 and a drop of ≥ 0.15 by 2025 (task baseline)' },
+        { label: 'Woody land, one summer', ha: f.v2, tip: 'Baseline on woody land, outside cropland (v2, rejected after a blind check)' },
+        { label: 'Held two summers', ha: f.v3, tip: 'Forest in 2018, not forest in 2024 and 2025 (v3, the map)' },
+      ]
+    : [];
 
   return (
-    <div className="flex w-[196px] shrink-0 flex-col justify-center 2xl:w-[230px]">
-      <p className="caps flex items-center gap-1.5 text-forest">
-        <span className="line min-w-0">Forest 2018 → 2025</span>
-        {/* 2018 − 2025 here is not the headline loss; say so where a juror would subtract the two. */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label="About these two numbers"
-              className="-my-1 grid size-5 shrink-0 place-items-center rounded-full text-ink-3 outline-none transition-colors duration-(--duration-hover) hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Info className="size-3.5" aria-hidden />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-[280px] text-pretty">
-            Two separate forest maps, one for each summer. Their difference is not the loss: forest loss is the sum of
-            the loss patches.
-          </TooltipContent>
-        </Tooltip>
-      </p>
+    <div
+      data-tour="funnel"
+      className="flex w-[236px] shrink-0 flex-col justify-center 2xl:w-[270px]"
+      title={forest ? MASK_NOTE(forest.f2018, forest.f2025) : undefined}
+    >
+      <p className="caps line text-forest">From NDVI change to loss</p>
       {stats.error && !custom ? (
-        // Same two rows as the numbers, so the block keeps its height; "—" instead of a total that looks real.
-        <div role="alert" className="mt-1.5">
-          <span className="sr-only">Forest totals didn't load.</span>
-          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0.5">
-            <dt className="num text-[12px] text-ink-3">2018</dt>
-            <dd className="num text-[16px] leading-6 font-semibold text-ink-3">—</dd>
-            <dt className="num text-[12px] text-ink-3">2025</dt>
-            <dd className="flex min-w-0 items-center gap-2">
-              <span className="num text-[16px] leading-6 font-semibold text-ink-3">—</span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-6 rounded-full px-2 text-[12px]"
-                title="Forest totals didn't load"
-                onClick={() => void stats.refetch()}
-              >
-                <TriangleAlert className="text-destructive" aria-hidden />
-                Retry
-              </Button>
-            </dd>
-          </dl>
-        </div>
+        <p className="mt-1.5 text-[12.5px] leading-5 text-ink-3">
+          Loss totals didn't load.{' '}
+          <button type="button" onClick={() => void stats.refetch()} className="font-semibold text-forest underline-offset-2 hover:underline">
+            Retry
+          </button>
+        </p>
       ) : custom ? (
-        <p className="mt-1.5 line text-[12.5px] text-ink-3" title="Forest totals exist for districts and protected areas">
+        <p className="mt-1.5 line text-[12.5px] text-ink-3" title="Run totals exist for districts and protected areas">
           Not available for {area?.type === 'polygon' ? 'a drawn area' : `the ${areaLabel(area).toLowerCase()}`}
         </p>
       ) : forest === undefined ? (
         <div className="mt-2 flex flex-col gap-1.5">
+          <Skeleton className="h-4 w-40 rounded-md bg-ink/[0.07]" />
+          <Skeleton className="h-4 w-36 rounded-md bg-ink/[0.07]" />
           <Skeleton className="h-4 w-32 rounded-md bg-ink/[0.07]" />
-          <Skeleton className="h-4 w-28 rounded-md bg-ink/[0.07]" />
         </div>
-      ) : forest === null || (forest.f2018 === null && forest.f2025 === null) ? (
+      ) : !rows.some((r) => r.ha !== null) ? (
         <p className="mt-1.5 line text-[12.5px] text-ink-3">Not computed for this area yet</p>
       ) : (
-        <dl className="mt-1.5 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-0.5">
-          <dt className="num text-[12px] text-ink-3">2018</dt>
-          <dd className="num line text-[16px] font-semibold text-ink">
-            {forest.f2018 === null ? '—' : <CountUp value={forest.f2018} format={haText} />}
-          </dd>
-          <dt className="num text-[12px] text-ink-3">2025</dt>
-          <dd className="num line text-[16px] font-semibold text-forest">
-            {forest.f2025 === null ? '—' : <CountUp value={forest.f2025} format={haText} />}
-          </dd>
+        <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
+          {rows.map((r, i) => {
+            const last = i === rows.length - 1;
+            return (
+              <div key={r.label} className="contents" title={r.tip}>
+                <dt className={cn('line text-[12px]', last ? 'font-semibold text-ink' : 'text-ink-3')}>{r.label}</dt>
+                <dd className={cn('num line text-right', last ? 'text-[16px] font-semibold text-forest' : 'text-[13px] text-ink-2')}>
+                  {r.ha === null ? '—' : last ? <CountUp value={r.ha} format={haText} /> : `${formatInt(r.ha)} ha`}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       )}
     </div>
@@ -127,6 +161,8 @@ function LossByYear() {
   const narrowed = period.from !== full.from || period.to !== full.to;
   const top = Math.max(0, ...data.map((d) => d.ha));
   const peak = data.findIndex((d) => d.ha === top && top > 0);
+  // the same year colours as the sites on the map and the legend (tokens --year-YYYY)
+  const yearColors = yearPalette(years, meta.data);
 
   const [hover, setHover] = useState<number | null>(null);
   // Bars grow by height, which MotionConfig "user" does not stop: reduced motion shows them at once.
@@ -194,8 +230,9 @@ function LossByYear() {
   const failed = !!sel.error;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div data-tour="year-bars" className="flex min-w-0 flex-1 flex-col">
       <div className="flex h-5 min-w-0 items-center gap-3">
+        <PlayYears years={data.map((d) => d.year)} />
         <p className="caps line min-w-0 flex-1 text-forest" aria-live="polite">
           {shown ? (
             <>
@@ -282,9 +319,10 @@ function LossByYear() {
                   </AnimatePresence>
                   <motion.span
                     className={cn(
-                      'block w-full max-w-[46px] rounded-t-[5px] transition-colors duration-(--duration-hover)',
-                      inPeriod ? (hover === i ? 'bg-[#2a6450]' : 'bg-forest') : hover === i ? 'bg-ink/25' : 'bg-ink/12',
+                      'block w-full max-w-[46px] rounded-t-[5px] ring-1 ring-ink/10 ring-inset transition-[background-color,filter] duration-(--duration-hover)',
+                      inPeriod ? (hover === i ? 'brightness-90' : '') : hover === i ? 'bg-ink/25' : 'bg-ink/12',
                     )}
+                    style={inPeriod ? { backgroundColor: yearColors[d.year] } : undefined}
                     initial={reduce ? false : { height: 0 }}
                     animate={{ height: h }}
                     transition={barTransition(i)}

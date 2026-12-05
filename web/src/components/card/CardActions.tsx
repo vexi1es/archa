@@ -1,14 +1,14 @@
 // Card actions (brief §3.2 item 9): Zoom, Export, Copy coordinates, Open in Google Earth (view only).
 // One primary action in Signal Lime (Export); the others are quiet outline buttons and a link.
-import { Copy, Download, ExternalLink, Loader2, ZoomIn } from 'lucide-react';
+import { Download, ExternalLink, Loader2, Mountain, Printer, ZoomIn } from 'lucide-react';
+import { useView } from '@/map/viewStore';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
 import { downloadBlob, errorMessage, plainError, useExportZip } from '@/api/client';
 import type { ExportRequest, PatchFeature } from '@/api/types';
 import { rise } from '@/components/card/parts';
-import { copyText, earthUrl } from '@/components/card/text';
+import { earthUrl } from '@/components/card/text';
 import { Button } from '@/components/ui/button';
-import { coordsForCopy } from '@/lib/format';
 import { bboxPolygon, geometryBBox } from '@/lib/geo';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
@@ -43,12 +43,6 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
     }
   };
 
-  const copyCoordinates = async () => {
-    if (!centre) return;
-    const text = coordsForCopy(centre[0], centre[1]);
-    if (await copyText(text)) toast.success('Coordinates copied', { description: text });
-    else toast.error("Couldn't copy the coordinates", { description: text });
-  };
 
   return (
     <motion.div {...rise(0)} className="flex flex-col gap-2 pt-8">
@@ -71,11 +65,24 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
           <ZoomIn aria-hidden />
           <span className="line">Zoom</span>
         </Button>
-        <Button variant="outline" onClick={() => void copyCoordinates()} disabled={!centre} className={QUIET}>
-          <Copy aria-hidden />
-          <span className="line">Copy coordinates</span>
+        <Button
+          variant="outline"
+          onClick={() => {
+            if (useView.getState().terrain3d) useUi.getState().focusPatch(id);
+            else useView.getState().set3d(true); // turning 3D on flies to the open site
+          }}
+          className={QUIET}
+        >
+          <Mountain aria-hidden />
+          <span className="line">See it in 3D</span>
         </Button>
       </div>
+      <Button asChild variant="outline" className={cn(QUIET, 'w-full')}>
+        <a href={`#/site/${encodeURIComponent(id)}/passport`}>
+          <Printer aria-hidden />
+          <span className="line">Print passport</span>
+        </a>
+      </Button>
       {centre ? (
         <div className="flex h-8 min-w-0 items-center gap-2">
           <Button

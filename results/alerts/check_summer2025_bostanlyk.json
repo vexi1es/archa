@@ -1,0 +1,609 @@
+{
+  "schema": "archa-alerts/1/check",
+  "checked_on": "2025-08-31",
+  "since": "2025-06-30",
+  "valid_min": 0.5,
+  "season": "06-01..08-15",
+  "acquisitions": [
+    {
+      "date": "2025-07-01",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        0.2,
+        1.8
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.995,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-02",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.332,
+      "valid_share": 0.996,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-04",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.996,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-07",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.342,
+      "valid_share": 0.994,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-09",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        21.3,
+        30.8,
+        51.8,
+        60.7
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.365,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "snow or cloud: only 36% of forest pixels clear (limit 50%): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-07-12",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.327,
+      "valid_share": 0.995,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-14",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0.4,
+        3.8,
+        21.7,
+        24.5
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.674,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-17",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0.1
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.343,
+      "valid_share": 0.993,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-19",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0.1,
+        0.0,
+        23.7,
+        7.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.976,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-21",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0.0,
+        0,
+        1.4,
+        2.7
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.994,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-22",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.328,
+      "valid_share": 0.995,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-24",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        0.5,
+        1.8,
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.994,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-07-27",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        82.8,
+        77.8
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.351,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "snow or cloud: only 0% of forest pixels clear (limit 50%): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-07-29",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        1.6,
+        0.8,
+        10.5,
+        21.3
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.864,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-01",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        2.5,
+        32.2
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.335,
+      "valid_share": 0.918,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-03",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0.7,
+        1.5,
+        8.6
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.992,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-06",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.351,
+      "valid_share": 0.994,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-08",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0.0,
+        0,
+        0.7,
+        3.3
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.993,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-10",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0.0,
+        0,
+        0.1
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.994,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-13",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0.1,
+        0.2,
+        0.9,
+        3.5,
+        0,
+        0.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.971,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": true,
+      "status": "assessable",
+      "reason": null
+    },
+    {
+      "date": "2025-08-16",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0.0,
+        0.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.343,
+      "valid_share": 0.993,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-18",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        3.2,
+        0.6,
+        13.6,
+        5.3
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.974,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-21",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.334,
+      "valid_share": 0.995,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-23",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        37.6,
+        45.4,
+        76.8,
+        64.1
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.426,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-26",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.343,
+      "valid_share": 0.993,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-28",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.987,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-30",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        0.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.691,
+      "valid_share": 0.986,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2025-08-31",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.332,
+      "valid_share": 0.995,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): no assessment, not 'no loss'"
+    }
+  ]
+}

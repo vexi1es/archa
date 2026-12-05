@@ -1,0 +1,71 @@
+point_id,class_2025,class_2018,sublabel,crown_cover,loss_2018_2025,loss_year,loss_cause,imagery_source,imagery_dates,confidence,labeler,comment,blind_id,role,agreed_first_round
+P-276,11,same,,10-30,unclear,,,esri_wayback,2012-08-16;2022-09-13;2023-08-14,medium,claude_blind,"Scattered dark crowns on stony grassy slope, stable 2012-2023; latest panel pre-2024, no winter panel.",X-01,S6,True
+P-275,11,same,,10-30,unclear,,,esri_wayback,2017-05-29;2022-09-08;2023-07-18,low,claude_blind,"Scree patch edge; dark juniper-like crowns fill upper block, borderline cover; latest 2023.",X-02,S6,False
+P-279,11,same,,10-30,unclear,,,esri_wayback,2012-08-16;2021-08-18;2023-08-01,low,claude_blind,"Few dark crowns lower-left on dry slope, borderline 10%; latest panel 2023, shrub possible.",X-03,S6,True
+P-261,12,same,village,30-60,no,,,esri_wayback,2018-09-01;2022-07-21;2025-05-10,medium,claude_blind,Village yard garden trees persist through all panels; possibly orchard rows nearby.,X-04,S6,True
+P-278,21,unclear,,<10,unclear,,,esri_wayback,2012-09-04;2022-05-17;2023-08-01,low,claude_blind,"2012 block in cliff shadow; later mottled green clumpy shrub/grass, no distinct crowns.",X-05,S6,False
+P-202,41,unclear,,<10,unclear,,,esri_wayback,2017-08-09;2022-09-24,medium,claude_blind,"2017 panel fully clouded; 2022 shows open dry grassy slope, no crowns, no stumps.",X-06,overlap,True
+P-267,42,same,,<10,no,,,esri_wayback,2017-07-03;2022-09-13;2024-07-03,high,claude_blind,"Continuous grass meadow, green in July, brown in September; no crowns.",X-07,S6,True
+P-252,12,same,village,30-60,no,,,esri_wayback,2017-06-30;2023-05-27;2025-05-10,medium,claude_blind,"Village yard; left half yard tree crowns persist, house built on former grassy plot.",X-08,S6,True
+P-268,42,same,,<10,no,,,esri_wayback,2012-08-16;2022-09-13;2023-08-14,medium,claude_blind,"Smooth green-brown herbaceous cover, no distinct crowns or shadows; unchanged across all panels.",X-09,S6,True
+P-280,42,same,,<10,no,,,esri_wayback,2013-09-10;2022-09-13;2023-08-14,medium,claude_blind,"High-mountain grassy slope with pale bare patch, rocky crags nearby; no crowns any date.",X-10,S6,True
+P-258,12,same,,30-60,no,,,esri_wayback,2013-09-29;2021-09-14;2025-05-10,medium,claude_blind,"Riverside broadleaf grove near village; crowns persist 2021 and 2025, partly open ground.",X-11,S6,True
+P-225,11,same,,10-30,unclear,,,esri_wayback,2017-08-25;2021-08-18;2023-10-03,medium,claude_blind,"Dark crowns along slope break in upper block, stable 2017-2023; latest panel pre-2024.",X-12,overlap,True
+P-206,42,same,,<10,no,,,esri_wayback,2012-09-28;2022-09-13;2023-07-18,medium,claude_blind,"Continuous grass slope, bright green mid-July 2023, few tiny bushes, no tree crowns.",X-13,overlap,False
+P-201,41,same,,<10,no,,,esri_wayback,2012-08-16;2022-09-24,high,claude_blind,"Open brown steppe slope, no crowns in 2012 or 2022.",X-14,overlap,True
+P-226,41,same,,<10,no,,,esri_wayback,2018-08-14;2022-08-23;2023-09-24,medium,claude_blind,"Smooth grassy slope, greener in 2018, no distinct crowns in any panel.",X-15,overlap,True
+P-273,41,same,,<10,no,,,esri_wayback,2017-05-29;2022-09-08;2023-10-11,high,claude_blind,"Open grassy slope, no crowns in block; 2017 snow strip partly covers it; juniper nearby only.",X-16,S6,True
+P-262,42,same,,<10,no,,,esri_wayback,2017-08-26;2022-09-08;2024-07-28,high,claude_blind,"Continuous high-mountain grass slope, green in July 2024; no tree crowns on any panel.",X-17,S6,True
+P-257,12,same,,30-60,no,,,esri_wayback,2015-08-07;2021-09-14;2025-05-10,medium,claude_blind,"Broadleaf tree belt on left half beside road, persists 2015-2025; road covers right half.",X-18,S6,True
+P-272,41,same,,<10,no,,,esri_wayback,2017-08-26;2021-09-25,high,claude_blind,"Open grassy mountain slope, no crowns in either panel; dark patches nearby are rocks.",X-19,S6,True
+P-260,12,same,village,30-60,no,,,esri_wayback,2017-06-30;2021-09-14;2025-05-10,medium,claude_blind,"Courtyard between buildings; broadleaf yard trees on right, growing denser through 2025.",X-20,S6,True
+P-205,12,same,,30-60,no,,,esri_wayback,2017-08-25;2021-07-17;2024-06-08,medium,claude_blind,Canal-side broadleaf belt partly thinned with brown patches; orchard rows fill upper-left corner.,X-21,overlap,False
+P-270,41,51,,<10,no,,,esri_wayback,2017-06-16;2022-09-24;2023-10-03,low,claude_blind,"Open grassy slope, no crowns later; 2017 rocky shadows, panels misregistered.",X-22,S6,True
+P-254,12,same,,30-60,no,,,esri_wayback,2017-06-30;2023-05-27;2025-05-10,medium,claude_blind,Riparian broadleaf crowns along stream beside village persist 2017-2025; dirt tracks cross the block.,X-23,S6,True
+P-263,21,same,,<10,no,,,esri_wayback,2017-07-03;2022-09-13;2023-08-01,medium,claude_blind,"Coarse, clumpy green thicket, no tree crowns; stays green in September amid straw steppe.",X-24,S6,False
+P-269,21,unclear,,<10,unclear,,,esri_wayback,2012-09-04;2022-09-24;2023-10-03,low,claude_blind,"2012 dark crowns or shadows; 2022-2023 reddish shrub clumps and grass, no panel near 2018.",X-25,S6,True
+P-181,11,same,,30-60,no,,,esri_wayback,2017-06-30;2022-06-02;2024-09-29,medium,claude_blind,Dense dark conifer-like crowns all panels; 2022 reddish tint likely imagery colour; trees persist 2024.,X-26,overlap,True
+P-162,32,same,,<10,no,,,esri_wayback,2018-07-09;2023-05-27;2025-06-16,high,claude_blind,"Cultivated field with furrows in all panels; green crop 2018, no tree crowns.",X-27,overlap,True
+P-255,12,same,village,>60,no,,,esri_wayback,2018-09-01;2022-07-21;2025-05-10,high,claude_blind,"Dense irregular broadleaf crowns by stream near houses, unchanged 2018-2025, no grid.",X-28,S6,True
+P-154,12,same,,30-60,no,,,esri_wayback,2017-06-30;2022-06-02;2024-09-29,low,claude_blind,Closed canopy of small fluffy crowns 2017-2024; browning in September suggests broadleaf.,X-29,overlap,False
+P-271,42,same,,<10,no,,,esri_wayback,2012-08-16;2022-09-08;2024-07-28,medium,claude_blind,High grassy meadow above rocky ledge; no crowns 2012 or 2024; 2022 shadowed.,X-30,S6,True
+P-164,12,same,village,30-60,no,,,esri_wayback,2017-05-28;2021-09-14;2025-05-10,medium,claude_blind,Village yard broadleaf trees in block on all panels; crowns persist through 2025.,X-31,overlap,True
+P-160,32,same,,<10,no,,,esri_wayback,2018-07-16;2020-05-20;2025-05-10,high,claude_blind,"Cultivated field strips in all panels; harvested, green crop, then fallow. No trees.",X-32,overlap,True
+P-265,42,same,,<10,no,,,esri_wayback,2017-08-26;2021-09-25,medium,claude_blind,"High-mountain grass slope among rock spires, no crowns in 2017; 2021 block shadowed.",X-33,S6,False
+P-159,11,same,,10-30,no,,,esri_wayback,2013-09-29;2022-08-17;2024-09-29,medium,claude_blind,Three juniper crowns cover roughly 10-15% of the block; unchanged 2013-2024; borderline cover.,X-34,overlap,True
+P-176,32,same,,<10,no,,,esri_wayback,2017-05-28;2021-08-31;2025-05-10,high,claude_blind,"Cultivated field with furrows on all dates, south of canal; no tree crowns.",X-35,overlap,True
+P-259,12,same,village,30-60,no,,,esri_wayback,2015-08-07;2021-09-14;2025-05-10,medium,claude_blind,"Village yard broadleaf trees persist 2015-2025; slightly thinner in 2025, bare yard patches.",X-36,S6,True
+P-166,12,same,village,10-30,no,,,esri_wayback,2017-06-30;2021-09-14;2025-05-10,medium,claude_blind,"Red-roofed building with street trees on west edge, stable 2017-2025; borderline cover.",X-37,overlap,True
+P-215,42,same,,<10,no,,,esri_wayback,2017-07-03;2022-09-13,medium,claude_blind,"High-mountain grassy slope, green July 2017, brown 2022; only a few boulders or bushes.",X-38,overlap,True
+P-274,12,same,,10-30,unclear,,,esri_wayback,2017-08-26;2021-09-25;2022-09-13,low,claude_blind,"Sparse crowns, some orange autumn-coloured, persist to 2022; no panel after 2022.",X-39,S6,True
+P-281,11,same,elfin,30-60,unclear,,,esri_wayback,2013-08-04;2022-09-13;2023-07-18,low,claude_blind,"Dark mottled mats among rock outcrops, likely elfin juniper; deep shadows; latest panel 2023.",X-40,S6,True
+P-277,42,same,,<10,no,,,esri_wayback,2017-05-29;2021-09-25;2022-09-08,medium,claude_blind,"Continuous high-mountain grass; one small dark elfin clump at block edge, under 10%.",X-41,S6,False
+P-183,41,same,,<10,no,,,esri_wayback,2014-08-18;2021-09-25;2022-09-13,high,claude_blind,"Open grassy slope below cliffs, few dark specks, no tree crowns on any panel.",X-42,overlap,True
+P-266,41,same,,<10,no,,,esri_wayback,2017-08-26;2022-09-08;2023-07-18,medium,claude_blind,"Open grass strip between juniper/rock belts; straw by late August, no crowns.",X-43,S6,False
+P-232,42,same,,<10,no,,,esri_wayback,2017-06-16;2022-09-24;2023-10-03,medium,claude_blind,High mountain meadow with rock outcrop edge and shadows; no tree crowns visible.,X-44,overlap,True
+P-169,32,21,,<10,no,,,esri_wayback,2017-05-28;2021-08-31;2025-05-10,medium,claude_blind,Flat plain; 2017 shrubby weedy patches without crown shadows; now cultivated grain field.,X-45,overlap,True
+P-264,41,same,,<10,no,,,esri_wayback,2017-05-29;2021-09-25;2022-09-08,low,claude_blind,"Grassy slope, two or three small juniper crowns beside rocks, about 8% cover.",X-46,S6,False
+P-256,42,same,,<10,no,,,esri_wayback,2018-07-09;2022-04-09;2025-06-16,medium,claude_blind,"Continuous green grassland, no tree crowns in any panel; meadow vs steppe uncertain.",X-47,S6,True
+P-236,42,same,,<10,no,,,esri_wayback,2017-08-18;2022-09-13;2023-07-18,medium,claude_blind,"High mountain slope with grass strips, boulders and scree; dark spots are boulder shadows.",X-48,overlap,True
+P-221,51,same,,<10,no,,,esri_wayback,2017-08-26;2021-09-25;2023-07-18,medium,claude_blind,"Rocky ridge outcrop with sparse grass, no tree crowns in 2017 or 2023.",X-49,overlap,True
+P-253,52,32,,<10,no,,,esri_wayback,2017-06-08;2021-09-14;2025-05-10,low,claude_blind,"2017 green grassy village plot, few tiny crowns; yard trees 2021; L-shaped house 2025.",X-50,S6,False
+CAL-12,12,same,,30-60,unclear,,,esri_wayback,2017-08-25;2021-07-17;2023-10-03,medium,claude_blind,Dense green crowns persist through 2023; latest panel pre-2024. No winter panel for type.,X-51,cal,True
+CAL-19,12,same,village,10-30,unclear,,,esri_wayback,2017-07-03;2022-09-13;2023-10-03,medium,claude_blind,"Village street, red roof, yard tree crowns about 25% of block; stable through 2023.",X-52,cal,False
+CAL-15,12,same,village,30-60,unclear,,,esri_wayback,2017-07-03;2022-09-13;2023-10-03,low,claude_blind,"Trees near dachas; cover grew since 2017. Latest panel 2023, so loss unclear.",X-53,cal,True
+CAL-01,41,same,,<10,no,,,esri_wayback,2014-08-05;2022-09-16;2023-06-26,high,claude_blind,"Open dry grassy steppe slope, no crowns; dark rock outcrop just west of block.",X-54,cal,True
+CAL-16,11,same,,10-30,unclear,,,esri_wayback,2017-07-03;2022-09-13;2023-10-03,medium,claude_blind,"Two dark juniper-like crowns persist 2017-2023; latest panel 2023, so loss unclear.",X-55,cal,True
+CAL-06,12,same,,>60,no,,,esri_wayback,2017-08-25;2022-05-24;2024-06-08,medium,claude_blind,"Dense closed crowns all dates, mixed broadleaf/juniper, no winter panel; no loss.",X-56,cal,True
+CAL-13,41,same,,<10,no,,,esri_wayback,2017-07-03;2022-09-16;2023-10-03,medium,claude_blind,"Dry straw grass slope by gravel stream; a few small bushes, no tree crowns.",X-57,cal,False
+CAL-03,53,same,,<10,no,,,esri_wayback,2017-07-03;2022-09-13;2023-10-03,high,claude_blind,Reservoir water in 2017; later lower water with sandy shoreline edge. No trees.,X-58,cal,True
+CAL-04,21,same,,<10,no,,,esri_wayback,2017-06-16;2022-09-16;2023-10-03,medium,claude_blind,"Dense green low thicket or lush herbs, no distinct tree crowns; panels look identical.",X-59,cal,True
+CAL-10,21,same,,<10,no,,,esri_wayback,2017-06-16;2022-09-16;2023-09-05,medium,claude_blind,"Green shrubby swale band, no distinct shadowed tree crowns; unchanged across all panels.",X-60,cal,True
+CAL-20,32,same,,<10,no,,,esri_wayback,2017-07-03;2022-09-13;2023-10-03,medium,claude_blind,"Field corner with diagonal ditch; few small bushes along ditch, no tree cover.",X-61,cal,False
+CAL-17,12,21,,30-60,no,,,esri_wayback,2017-07-03;2022-05-24;2024-06-08,medium,claude_blind,2017 dry grass with small bush clumps; by 2022-2024 green broadleaf crowns. Gain only.,X-62,cal,False
+CAL-05,11,same,,30-60,unclear,,,esri_wayback,2018-07-10;2022-09-16;2023-06-26,medium,claude_blind,"Dark crowns persist 2018-2023 on dry slope; latest panel 2023, no winter panel.",X-63,cal,True
+CAL-02,12,same,,10-30,unclear,,,esri_wayback,2017-08-25;2021-07-17;2023-10-03,low,claude_blind,"Gully-edge broadleaf crowns in lower-left, ~10-15%; stable; latest panel 2023, borderline cover.",X-64,cal,True
+CAL-14,11,same,,30-60,unclear,,,esri_wayback,2018-07-10;2021-07-17;2023-03-17,medium,claude_blind,"Forest edge, scattered dark crowns persist through 2023; latest panel pre-2024, so loss unclear.",X-65,cal,True
+CAL-18,41,same,,<10,no,,,esri_wayback,2017-08-25;2022-05-24;2024-06-08,medium,claude_blind,"Grassy clearing within juniper woodland; one small crown clump lower-left, below 10%.",X-66,cal,False
+CAL-08,12,same,,30-60,unclear,,,esri_wayback,2017-07-03;2022-05-17;2023-10-03,low,claude_blind,Clumped lumpy crowns of varied size persist 2017-2023; no winter panel; latest 2023.,X-67,cal,False
+CAL-07,51,same,,<10,no,,,esri_wayback,2017-08-25;2021-07-17;2024-06-08,medium,claude_blind,Wide bare dirt track fills most of block; dry grass at right edge; no crowns.,X-68,cal,False
+CAL-11,12,same,,10-30,unclear,,,esri_wayback,2017-07-03;2022-09-13;2023-10-03,medium,claude_blind,Scattered round crowns persist 2017-2023; latest panel pre-2024; no winter panel for type.,X-69,cal,True
+CAL-09,11,same,,>60,no,,,esri_wayback,2017-08-25;2022-05-24;2024-06-08,medium,claude_blind,"Dense dark conifer-like crowns all panels; some reddish crowns later, no clearing.",X-70,cal,True

@@ -1,4 +1,4 @@
-"""Local processing of loss patches (SPEC §9.4 dating, §9.5 causes, §9.11 priority, §12.2 fields).
+"""Local processing of loss patches (README, Method step 5 and Patch attributes).
 
 Input: the per-patch table exported from Earth Engine (`archa patches`), one feature per
 patch with yearly means (ndvi_YYYY, nbr_YYYY, ndbi_YYYY, bsi_YYYY, bright_YYYY, nobs_YYYY),
@@ -17,6 +17,7 @@ import ee
 from shapely.geometry import shape
 
 from . import aoi, config
+from .causes import add_cause_fields
 
 YEARS = list(range(config.BASE_YEAR, config.END_YEAR + 1))
 B = config.L1C_TO_L2A[1]
@@ -32,12 +33,12 @@ def download(asset_id):
     """All features of an Earth Engine table asset, page by page (GeoJSON, EPSG:4326)."""
     feats, token = [], None
     while True:
-        params = {"asset": asset_id, "pageSize": 1000}
+        params = {"assetId": asset_id, "pageSize": 1000}  # earthengine-api >= 1.x takes assetId
         if token:
             params["pageToken"] = token
         page = ee.data.listFeatures(params)
         feats += page.get("features", [])
-        token = page.get("nextPageToken")
+        token = page.get("nextPageToken") or page.get("next_page_token")
         if not token:
             return feats
 
@@ -54,7 +55,7 @@ def series(props, band):
 # ---------- dating ----------
 
 def date_patch(ndvi):
-    """Break year t*, its confidence and persistence (SPEC §9.4).
+    """Break year t*, its confidence and persistence (README, Patch attributes).
 
     t* is the summer with the largest NDVI drop after which NDVI stays below the
     pre-break mean by DELTA. year = t* means the change became visible between
@@ -80,9 +81,9 @@ def date_patch(ndvi):
     else:
         sigma = SIGMA_FLOOR
     year_conf = min(1.0, abs(drop) / sigma / 5)
-    later = [ndvi[y] for y in YEARS if y > t and ndvi[y] is not None]
-    below = sum(1 for v in later if v < pre_mean - DELTA)
-    persistence = "confirmed" if (t <= 2023 and below >= 2) else "unconfirmed"
+    held = [ndvi[y] for y in YEARS if y >= t and ndvi[y] is not None]
+    below = sum(1 for v in held if v < pre_mean - DELTA)
+    persistence = "confirmed" if below >= 2 else "unconfirmed"  # the drop held in at least two summers (t* included)
     return {"year": t, "prev": best["prev"], "drop": drop, "pre_mean": pre_mean,
             "year_conf": round(year_conf, 2), "persistence": persistence}
 
@@ -97,7 +98,7 @@ def sens_slope(values):
 # ---------- causes and flags ----------
 
 def cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright):
-    """presumed_cause, cause_conf, cause_detail and the checklist of tested conditions (SPEC §9.5)."""
+    """presumed_cause, cause_conf, cause_detail and the checklist of tested conditions."""
     t = dating["year"]
 
     t0 = dating["prev"]  # last valid summer before the break
@@ -142,7 +143,7 @@ def cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright):
         cause, conf = "logging", "low"
     else:
         cause, conf = "natural_degradation", "low"
-    # Construction also needs an OSM road within 200 m (SPEC §9.5); without the road layer the rule does not fire.
+    # Construction also needs an OSM road within 200 m; without the road layer the rule does not fire.
     if cause == "logging" and c["Built-up rise (ΔNDBI >= 0.1 or ΔDynamic World built >= 0.2)"] and p.get("dist_road_m") is not None and p["dist_road_m"] <= 200:
         detail = "construction"
     if t == config.END_YEAR and conf == "high":
@@ -164,13 +165,17 @@ def flags_patch(p, dating, ndvi, evidence):
         flags.append("possible_grass_drought")
     if (p.get("dw18_crops") or 0) + (p.get("dw18_built") or 0) >= 0.5:
         flags.append("agri_settlement_context")
+    if t == config.END_YEAR:
+        # the drop shows only in the last summer: it cannot be confirmed yet, and summer 2025 followed
+        # the greenest summer of the series (2024), so a dry season can look like loss (run log 5 Dec 18:45)
+        flags.append("last_summer_only")
     return flags
 
 
 # ---------- priority ----------
 
 def priority(patches):
-    """Points of SPEC §9.11, levels by rank (top 20 % High, next 30 % Medium), reasons as text."""
+    """Priority points (listed in priority_reasons), levels by rank (top 20 % High, next 30 % Medium), reasons as text."""
     for p in patches:
         pts, why = 0, []
         if p["protected_area"]:
@@ -210,8 +215,40 @@ def protected_lookup():
     return [(config.PROTECTED[k], shape(f["geometry"])) for k, f in feats.items() if k in config.PROTECTED]
 
 
+_ROADS = None
+
+
+def road_distance():
+    """Distance in metres from a geometry (EPSG:4326) to the nearest OpenStreetMap road (data/osm/roads.geojson,
+    made by tools/osm_roads.py); None when the road file is missing."""
+    global _ROADS
+    if _ROADS is None:
+        path = config.ROOT / "data" / "osm" / "roads.geojson"
+        if not path.exists():
+            _ROADS = False
+        else:
+            from pyproj import Transformer
+            from shapely.ops import transform
+            from shapely.strtree import STRtree
+
+            to_utm = Transformer.from_crs("EPSG:4326", config.CRS, always_xy=True).transform
+            lines = [transform(to_utm, shape(f["geometry"])) for f in json.loads(path.read_text(encoding="utf-8"))["features"]]
+            _ROADS = (STRtree(lines), lines, lambda g: transform(to_utm, g))
+    if not _ROADS:
+        return lambda geom: None
+    tree, lines, proj = _ROADS
+
+    def dist(geom):
+        g = proj(geom)
+        i = tree.nearest(g)
+        return round(float(g.distance(lines[i])), 1)
+
+    return dist
+
+
 def build(features, district_code):
     prot = protected_lookup()
+    road_dist = road_distance()
     out, series_rows = [], []
     for f in features:
         p = f["properties"]
@@ -219,8 +256,10 @@ def build(features, district_code):
         dating = date_patch(ndvi)
         if dating is None:
             continue
-        cause, conf, detail, checklist, ev = cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright)
         geom = shape(f["geometry"])
+        if p.get("dist_road_m") is None:
+            p["dist_road_m"] = road_dist(geom)
+        cause, conf, detail, checklist, ev = cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright)
         c = geom.representative_point()
         inside = [name for name, g in prot if g.contains(c)]
         rec = {
@@ -254,6 +293,7 @@ def build(features, district_code):
             "method_version": "0.1.0",
         }
         rec["flags"] = flags_patch(p, dating, ndvi, ev)
+        add_cause_fields(rec)  # derived cause_group and cause_label (causes.py); presumed_cause is unchanged
         rec["_lon"], rec["_lat"] = round(c.x, 6), round(c.y, 6)
         out.append({"geometry": f["geometry"], "properties": rec, "_checklist": checklist,
                     "_series": {y: {"ndvi": ndvi[y], "nbr": nbr[y]} for y in YEARS}})

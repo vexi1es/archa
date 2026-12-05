@@ -1,16 +1,18 @@
 // Patch card (FRONTEND_BRIEF §3.2). Top to bottom: header (ID, area, year and window, persistence),
 // before/after snapshots (first, by the team's choice D-1: the strongest evidence, in view without scrolling),
-// "In plain words", priority, presumed cause with the checks, NDVI and NBR by year, place, Hansen, actions.
-// The field-check caption stays pinned under the scrolling body.
-// Opening is staged so the slide and the map flight stay smooth (audit F-05): at the click only the header,
-// the snapshot placeholder, plain words, priority and cause mount; the two snapshot maps mount once the card
-// has slid in and the flight has ended, and the checks, the chart and the sections below the fold one frame
+// "In plain words", presumed cause with the checks, AI evidence, priority, NDVI and NBR by year, on the ground,
+// Hansen, actions. The field-check caption stays pinned under the scrolling body.
+// Opening is staged so the entrance and the map flight stay smooth (audit F-05): at the click only the header,
+// the snapshot placeholder, plain words, cause, AI evidence and priority mount; the two snapshot maps mount once
+// the card is in and the flight has ended, and the checks, the chart and the sections below the fold one frame
 // later.
 // The checklist and the series come from GET /api/patches/{id}; the rest from /api/patches (already loaded).
-// Contract: <PatchCard id onClose nav? /> fills its parent (h-full). `nav` adds Previous / Next through the
-// Loss sites order; Back (and Esc) close the card.
+// Contract: <PatchCard id onClose nav? sharedId? /> fills its parent (h-full). `nav` adds Previous / Next
+// through the Loss sites order; Back (and Esc) close the card.
 import {
+  lazy,
   memo,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -20,23 +22,23 @@ import {
   type KeyboardEvent,
   type Ref,
 } from 'react';
-import { useAnimate, useReducedMotion } from 'motion/react';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { motion, useAnimate, useReducedMotion } from 'motion/react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Columns2 } from 'lucide-react';
 import { ApiError, usePatchDetail, usePatches } from '@/api/client';
 import type { PatchFeature, PatchProps } from '@/api/types';
 import { CardActions } from '@/components/card/CardActions';
 import { Persistence, Section } from '@/components/card/parts';
 import { PlainWords } from '@/components/card/PlainWords';
 import {
+  AiEvidenceSection,
   CauseSection,
+  GroundSection,
   HansenSection,
-  PlaceSection,
   PrioritySection,
   WithDetail,
   type DetailQuery,
 } from '@/components/card/sections';
 import { OneLine } from '@/components/OneLine';
-import { SeriesChart } from '@/components/SeriesChart';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -46,6 +48,10 @@ import { DUR, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
 import { afterFreshFrame } from '@/lib/utils';
 import { useMapInstance } from '@/map/mapRef';
 import { SnapshotPair, SnapshotSkeleton } from '@/map/SnapshotPair';
+import { useView } from '@/map/viewStore';
+
+// uPlot loads with the first card, not with the app
+const SeriesChart = lazy(() => import('@/components/SeriesChart').then((m) => ({ default: m.SeriesChart })));
 
 const CAPTION_LEAD = 'Presumed from satellite evidence.';
 const CAPTION_CHECK = 'Requires field check.';
@@ -77,10 +83,10 @@ export interface CardNav {
 const FLIGHT_WAIT_MS = 1200;
 
 /**
- * True once the card has slid in and the main map's flight has ended (at most ~1.5 s after opening).
+ * True once the card has come in and the main map's flight has ended (at most ~1.5 s after opening).
  * The snapshot pair (two WebGL maps) and the uPlot chart mount only then: building them at the click froze
- * the page for ~0.4 s, so neither the slide nor the flight was seen. Once true it stays true for this card,
- * so Previous / Next keep the maps.
+ * the page for ~0.4 s, so neither the card's entrance nor the flight was seen. Once true it stays true for this
+ * card, so Previous / Next keep the maps.
  */
 function useAfterFlight(): boolean {
   const map = useMapInstance();
@@ -111,7 +117,18 @@ function useAfterFlight(): boolean {
   return ready;
 }
 
-export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => void; nav?: CardNav }) {
+export function PatchCard({
+  id,
+  onClose,
+  nav,
+  sharedId,
+}: {
+  id: string;
+  onClose: () => void;
+  nav?: CardNav;
+  /** the site the card was opened on: its id pill and area travel in from the list row (shared element) */
+  sharedId?: string | null;
+}) {
   const patches = usePatches(); // the same data as useSelection().all, without re-running the selection
   const detail = usePatchDetail(id);
 
@@ -229,8 +246,8 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
   };
 
   return (
-    <article aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
-      <CardHeader id={id} p={p} loading={status === 'loading'} onClose={close} metaRef={metaRef} nav={headerNav} />
+    <article data-tour="card" aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
+      <CardHeader id={id} p={p} loading={status === 'loading'} onClose={close} metaRef={metaRef} nav={headerNav} shared={sharedId === id} />
 
       {/* overflow-x-hidden: the 12 px sideways swap must not flash a horizontal scrollbar */}
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
@@ -257,7 +274,7 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
 
           {status === 'ready' && feature && p ? (
             <>
-              <Section title="Before and after">
+              <Section title="Before and after" aside={<SwipeButton />} tour="card-before-after">
                 {!isArea(feature.geometry) ? (
                   <EmptyState title="No outline" reason="This patch has no polygon to show." />
                 ) : heavy ? (
@@ -269,19 +286,24 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
               </Section>
               {/* cheap text from the list's own fields, so it shows with the first card frame */}
               <PlainWords p={p} />
-              <PrioritySection p={p} />
               {/* until then the checks wait in a skeleton of their size: the detail often lands mid-flight */}
               <CauseSection p={p} detail={detailView} hold={!rest} />
-              <Section title="NDVI and NBR by year">
+              <AiEvidenceSection p={p} />
+              <PrioritySection p={p} />
+              <Section title="NDVI and NBR by year" tour="card-series">
                 {/* holds the chart's height while the series loads, so the sections below do not jump */}
                 <div className="min-h-[178px]">
                   {rest ? (
                     <WithDetail q={detailView} what="series" rows={4}>
                       {(d) => (
-                        <SeriesChart
-                          series={d.series}
-                          breakYear={Number.isFinite(d.break_year) ? d.break_year : Number.isFinite(p.year) ? p.year : null}
-                        />
+                        <Suspense
+                          fallback={<Skeleton role="status" aria-label="Loading the chart" className="h-[178px] w-full rounded-xl bg-sage-2/60" />}
+                        >
+                          <SeriesChart
+                            series={d.series}
+                            breakYear={Number.isFinite(d.break_year) ? d.break_year : Number.isFinite(p.year) ? p.year : null}
+                          />
+                        </Suspense>
                       )}
                     </WithDetail>
                   ) : (
@@ -292,7 +314,7 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
               {/* below the fold even at 1920×1080: these mount just after the pictures, after the flight */}
               {rest ? (
                 <>
-                  <PlaceSection p={p} centre={centre} />
+                  <GroundSection p={p} centre={centre} />
                   <HansenSection p={p} />
                   <CardActions feature={feature} centre={centre} />
                 </>
@@ -302,7 +324,7 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
         </div>
       </div>
 
-      <footer className="shrink-0 border-t bg-sage/55 px-4 py-2.5">
+      <footer data-tour="card-check" className="shrink-0 border-t bg-sage/55 px-4 py-2.5">
         <p className="line text-[12px] leading-5" title={`${CAPTION_LEAD} ${CAPTION_CHECK}`}>
           <span className="text-ink-2">{CAPTION_LEAD}</span> <span className="font-bold text-forest">{CAPTION_CHECK}</span>
         </p>
@@ -319,7 +341,9 @@ const CardHeader = memo(function CardHeader({
   onClose,
   metaRef,
   nav,
+  shared,
 }: {
+  shared?: boolean;
   id: string;
   p: PatchProps | null;
   loading: boolean;
@@ -328,17 +352,17 @@ const CardHeader = memo(function CardHeader({
   nav?: CardNav;
 }) {
   return (
-    <header className="shrink-0 border-b px-4 pt-2.5 pb-3">
+    <header data-tour="card-header" className="shrink-0 border-b px-4 pt-2.5 pb-3">
       <div className="flex h-8 items-center gap-1">
         <Button
           variant="ghost"
           onClick={onClose}
           data-card-back=""
-          aria-label="Back to Loss sites (Esc)"
+          aria-label="Back to the sites (Esc)"
           className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-sage hover:text-ink"
         >
           <ArrowLeft aria-hidden />
-          Loss sites
+          Sites
         </Button>
         {nav ? (
           <div className="ml-auto flex items-center gap-0.5">
@@ -369,15 +393,25 @@ const CardHeader = memo(function CardHeader({
         ) : null}
       </div>
       <div className="mt-2 flex min-w-0 items-center gap-2.5">
-        <h2 className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[14px] leading-5 font-semibold tracking-[0.02em] text-ivory">
+        <motion.h2
+          layoutId={shared ? `site-id-${id}` : undefined}
+          transition={{ duration: 0.3, ease: EASE_OUT }}
+          className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[14px] leading-5 font-semibold tracking-[0.02em] text-ivory"
+        >
           {id}
-        </h2>
+        </motion.h2>
         {p ? <Persistence value={p.persistence} /> : null}
       </div>
       <div ref={metaRef} className="mt-2 flex h-5 min-w-0 items-center gap-2 text-[13px] leading-5">
         {p ? (
           <>
-            <span className="num shrink-0 font-semibold text-forest">{formatArea(p.area)}</span>
+            <motion.span
+              layoutId={shared ? `site-area-${id}` : undefined}
+              transition={{ duration: 0.3, ease: EASE_OUT }}
+              className="num shrink-0 font-semibold text-forest"
+            >
+              {formatArea(p.area)}
+            </motion.span>
             <span className="text-ink-3" aria-hidden>
               ·
             </span>
@@ -390,3 +424,23 @@ const CardHeader = memo(function CardHeader({
     </header>
   );
 });
+
+/** Opens the big before/after swipe on the main map. */
+function SwipeButton() {
+  const on = useView((s) => s.compare !== null);
+  const setCompare = useView((s) => s.setCompare);
+  return (
+    <button
+      type="button"
+      onClick={() => setCompare(on ? null : 0.5)}
+      aria-pressed={on}
+      className={
+        'flex h-6 items-center gap-1 rounded-full px-2 text-[12px] font-semibold transition-colors ' +
+        (on ? 'bg-signal text-ink' : 'text-forest hover:bg-sage')
+      }
+    >
+      <Columns2 className="size-3.5" aria-hidden />
+      {on ? 'Swipe on' : 'Swipe on the map'}
+    </button>
+  );
+}

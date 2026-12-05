@@ -1,4 +1,4 @@
-"""Project settings in one place: paths, dates and thresholds (SPEC §9.10)."""
+"""Project settings in one place: paths, dates and thresholds (README, parameter table)."""
 import os
 from pathlib import Path
 

@@ -1,0 +1,85 @@
+district,year,cause_group,cause_label,patches,area_ha
+Bostanlyk,2019,construction,Clearing for construction (presumed),38,31.14
+Bostanlyk,2019,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",6,1.39
+Bostanlyk,2019,fire,Fire (presumed),0,0.0
+Bostanlyk,2019,natural_degradation,Natural degradation (presumed),1,0.13
+Bostanlyk,2020,construction,Clearing for construction (presumed),7,2.17
+Bostanlyk,2020,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",10,4.41
+Bostanlyk,2020,fire,Fire (presumed),0,0.0
+Bostanlyk,2020,natural_degradation,Natural degradation (presumed),0,0.0
+Bostanlyk,2021,construction,Clearing for construction (presumed),33,16.73
+Bostanlyk,2021,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",17,4.67
+Bostanlyk,2021,fire,Fire (presumed),2,0.31
+Bostanlyk,2021,natural_degradation,Natural degradation (presumed),8,1.72
+Bostanlyk,2022,construction,Clearing for construction (presumed),7,1.81
+Bostanlyk,2022,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",9,2.47
+Bostanlyk,2022,fire,Fire (presumed),0,0.0
+Bostanlyk,2022,natural_degradation,Natural degradation (presumed),0,0.0
+Bostanlyk,2023,construction,Clearing for construction (presumed),14,5.56
+Bostanlyk,2023,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",5,1.31
+Bostanlyk,2023,fire,Fire (presumed),0,0.0
+Bostanlyk,2023,natural_degradation,Natural degradation (presumed),3,0.41
+Bostanlyk,2024,construction,Clearing for construction (presumed),28,8.83
+Bostanlyk,2024,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",9,4.67
+Bostanlyk,2024,fire,Fire (presumed),0,0.0
+Bostanlyk,2024,natural_degradation,Natural degradation (presumed),3,0.37
+Bostanlyk,2025,construction,Clearing for construction (presumed),0,0.0
+Bostanlyk,2025,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",1,0.22
+Bostanlyk,2025,fire,Fire (presumed),0,0.0
+Bostanlyk,2025,natural_degradation,Natural degradation (presumed),0,0.0
+Zaamin,2019,construction,Clearing for construction (presumed),0,0.0
+Zaamin,2019,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",0,0.0
+Zaamin,2019,fire,Fire (presumed),0,0.0
+Zaamin,2019,natural_degradation,Natural degradation (presumed),1,0.2
+Zaamin,2020,construction,Clearing for construction (presumed),0,0.0
+Zaamin,2020,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",0,0.0
+Zaamin,2020,fire,Fire (presumed),0,0.0
+Zaamin,2020,natural_degradation,Natural degradation (presumed),0,0.0
+Zaamin,2021,construction,Clearing for construction (presumed),2,0.34
+Zaamin,2021,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",1,0.59
+Zaamin,2021,fire,Fire (presumed),0,0.0
+Zaamin,2021,natural_degradation,Natural degradation (presumed),3,0.47
+Zaamin,2022,construction,Clearing for construction (presumed),4,0.75
+Zaamin,2022,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",2,0.53
+Zaamin,2022,fire,Fire (presumed),0,0.0
+Zaamin,2022,natural_degradation,Natural degradation (presumed),1,0.17
+Zaamin,2023,construction,Clearing for construction (presumed),2,0.22
+Zaamin,2023,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",3,0.39
+Zaamin,2023,fire,Fire (presumed),0,0.0
+Zaamin,2023,natural_degradation,Natural degradation (presumed),1,0.35
+Zaamin,2024,construction,Clearing for construction (presumed),4,0.62
+Zaamin,2024,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",0,0.0
+Zaamin,2024,fire,Fire (presumed),0,0.0
+Zaamin,2024,natural_degradation,Natural degradation (presumed),0,0.0
+Zaamin,2025,construction,Clearing for construction (presumed),0,0.0
+Zaamin,2025,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",0,0.0
+Zaamin,2025,fire,Fire (presumed),0,0.0
+Zaamin,2025,natural_degradation,Natural degradation (presumed),1,0.26
+All,2019,construction,Clearing for construction (presumed),38,31.14
+All,2019,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",6,1.39
+All,2019,fire,Fire (presumed),0,0.0
+All,2019,natural_degradation,Natural degradation (presumed),2,0.33
+All,2020,construction,Clearing for construction (presumed),7,2.17
+All,2020,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",10,4.41
+All,2020,fire,Fire (presumed),0,0.0
+All,2020,natural_degradation,Natural degradation (presumed),0,0.0
+All,2021,construction,Clearing for construction (presumed),35,17.07
+All,2021,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",18,5.26
+All,2021,fire,Fire (presumed),2,0.31
+All,2021,natural_degradation,Natural degradation (presumed),11,2.19
+All,2022,construction,Clearing for construction (presumed),11,2.56
+All,2022,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",11,3.0
+All,2022,fire,Fire (presumed),0,0.0
+All,2022,natural_degradation,Natural degradation (presumed),1,0.17
+All,2023,construction,Clearing for construction (presumed),16,5.78
+All,2023,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",8,1.7
+All,2023,fire,Fire (presumed),0,0.0
+All,2023,natural_degradation,Natural degradation (presumed),4,0.76
+All,2024,construction,Clearing for construction (presumed),32,9.45
+All,2024,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",9,4.67
+All,2024,fire,Fire (presumed),0,0.0
+All,2024,natural_degradation,Natural degradation (presumed),3,0.37
+All,2025,construction,Clearing for construction (presumed),0,0.0
+All,2025,other_human_clearing,"Tree removal by people, purpose unknown (presumed)",1,0.22
+All,2025,fire,Fire (presumed),0,0.0
+All,2025,natural_degradation,Natural degradation (presumed),1,0.26

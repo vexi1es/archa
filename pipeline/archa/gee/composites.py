@@ -1,4 +1,4 @@
-"""July–August composites and clear-observation counts (SPEC §9.1, §9.2)."""
+"""July–August composites and clear-observation counts (README, Method step 1)."""
 import ee
 
 from .. import config
@@ -21,9 +21,9 @@ def scenes(aoi, year, level):
     return col.linkCollection(ee.ImageCollection(data.CLOUD_SCORE_PLUS), ["cs_cdf"])
 
 
-def summer(aoi, year, level):
+def summer(aoi, year, level, bands=masks.BANDS):
     """Median of masked scenes, plus NDVI, NBR and n_obs (number of clear views per pixel)."""
-    col = scenes(aoi, year, level).map(masks.make_masker(level))
+    col = scenes(aoi, year, level).map(masks.make_masker(level, bands))
     med = col.median()
     ndvi = med.normalizedDifference(["B8", "B4"]).rename("ndvi")
     nbr = med.normalizedDifference(["B8", "B12"]).rename("nbr")

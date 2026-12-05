@@ -1,4 +1,4 @@
-// API contract with the FastAPI server (FRONTEND_BRIEF v1.1 §5, SPEC §12.2, server/app.py).
+// API contract with the FastAPI server (FRONTEND_BRIEF v1.1 §5, server/app.py).
 // Patch field names match the server exactly. Change a field only together with vexi1es.
 // Fields typed `| null` can arrive as null from the pipeline: the UI shows "not available" for them.
 // Relative imports only: web/mock/plugin.ts imports this file under Node.
@@ -9,6 +9,8 @@ import type * as GeoJSON from 'geojson';
 export type Cause = 'logging' | 'fire' | 'natural_degradation';
 export type Level = 'High' | 'Medium' | 'Low';
 export type Conf = 'high' | 'medium' | 'low';
+
+export type CauseGroup = 'construction' | 'other_human_clearing' | 'fire' | 'natural_degradation';
 
 export interface PatchProps {
   id: string; // "BOS-2023-0007"
@@ -45,6 +47,14 @@ export interface PatchProps {
   method_version: string;
   /** Possible false alarms, e.g. "possible_grass_drought". Flagged patches sort last. */
   flags?: string[];
+  /** construction | other_human_clearing | fire | natural_degradation (pipeline/archa/causes.py) */
+  cause_group?: CauseGroup;
+  /** "Clearing for construction (presumed)" and so on: the cause as the UI states it */
+  cause_label?: string;
+  /** AlphaEarth embedding change 2018→2025 and its pre-registered tier; Dynamic World tree-probability drop */
+  ai_change?: number | null;
+  ai_tier?: 'high' | 'low' | null;
+  dw_trees_drop?: number | null;
   // May arrive later (P2, §3.7); the UI must not break without them:
   lost_type?: number;
   lost_type_share?: number;
@@ -125,6 +135,12 @@ export interface Meta {
   method_version: string;
   build: { commit: string; built_at: string };
   attribution: string[];
+  /** elevation tiles for the 3D view (Terrarium encoding), proxied and cached by the server */
+  terrain?: { tiles: string; encoding: 'terrarium' | 'mapbox'; tileSize: number; maxzoom: number; attribution: string } | null;
+  /** optional high-resolution picture, only when the server is configured with one (never cached) */
+  hires?: { tiles: string; attribution: string; maxzoom: number } | null;
+  /** the server never calls Earth Engine: tiles that are not cached stay empty */
+  offline?: boolean;
 }
 
 // ---------------------------------------------------------------- 5.4 Stats
@@ -135,6 +151,10 @@ export interface StatsUnit {
   forest_2018_ha: number | null;
   forest_2025_ha: number | null;
   analysed_share: number | null; // 0–1
+  /** the funnel: NDVI drop only (baseline), woody land one summer (v2), held two summers (v3 raster) */
+  loss_baseline_ha?: number | null;
+  loss_v2_candidates_ha?: number | null;
+  loss_v3_raster_ha?: number | null;
 }
 
 export interface Stats {
@@ -146,6 +166,9 @@ export interface Stats {
     loss_pct_forest_2018: number | null;
     patches: number;
     analysed_share: number | null; // share of the area with enough clear scenes
+    loss_baseline_ha?: number | null;
+    loss_v2_candidates_ha?: number | null;
+    loss_version?: string;
   } | null;
   units: StatsUnit[];
   by_year: { year: number; loss_ha: number; patches: number }[];
@@ -162,12 +185,12 @@ export interface Metric {
   /** present for precision, recall, ua, pa and missed_share when measured; never for F1 */
   k?: number;
   n?: number;
-  status: 'measured' | 'not_measured' | 'n_too_small';
+  status: 'measured' | 'not_measured' | 'n_too_small' | 'indicative';
 }
 
 export interface Validation {
   loss: {
-    version: 'baseline' | 'improved' | 'hansen';
+    version: string; // 'baseline' | 'v2' | 'v3' | 'hansen' (older runs: 'improved')
     precision: Metric;
     recall: Metric;
     f1: Metric;
@@ -175,11 +198,15 @@ export interface Validation {
   }[];
   loss_by_district: { district: string; version: string; precision: Metric; recall: Metric; f1: Metric }[];
   forest_mask: { product: string; ua: Metric; pa: Metric; f1: Metric }[];
-  sparse_canopy: { product: string; missed_share: Metric }[];
+  sparse_canopy: { product: string; district?: string; missed_share: Metric }[];
   n_points: number;
   labels_csv: string; // link to the labels CSV
   limitations: string[];
   command: string; // command that reproduces these numbers
+  /** who decided the loss labels behind the scores (score.py) */
+  label_source?: { person: number; ai: number };
+  year_agreement?: Metric;
+  cause_agreement?: Metric;
   types?: Record<string, unknown>; // P2 (§3.7): format to agree with vexi1es; no block without it
 }
 

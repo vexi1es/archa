@@ -26,6 +26,7 @@ export function tileUrl(t: string): string {
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 /** Sentinel-2 is 10 m: past z14 MapLibre over-zooms instead of asking for tiles, unless the layer says otherwise. */
 const DEFAULT_MAXZOOM = 14;
+export const OVERLAY_MAXZOOM = 15;
 
 /** Raster source of a meta layer with its own tileSize, zoom range and bounds (brief v1.1 §5.3). */
 export function rasterSource(l: LayerInfo): RasterSourceSpecification {
@@ -33,7 +34,8 @@ export function rasterSource(l: LayerInfo): RasterSourceSpecification {
     type: 'raster',
     tiles: [tileUrl(l.tiles)],
     tileSize: l.tileSize === 512 ? 512 : 256,
-    maxzoom: isNum(l.maxzoom) ? l.maxzoom : DEFAULT_MAXZOOM,
+    // overlays are 10 m (Hansen 30 m) masks: past z15 their tiles are only magnified, so MapLibre magnifies z15 itself
+    maxzoom: Math.min(isNum(l.maxzoom) ? l.maxzoom : DEFAULT_MAXZOOM, isBasemap(l) ? 16 : OVERLAY_MAXZOOM),
     attribution: l.attribution,
   };
   if (isNum(l.minzoom)) src.minzoom = l.minzoom;
@@ -59,7 +61,7 @@ export const isYearLegend = (items: readonly LegendItem[]) =>
  * server does send always wins.
  */
 const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: LegendItem[] }[] = [
-  { test: /^forest_/, kind: 'categorical', items: [{ value: '1', color: '#1D4738', label: 'Forest' }] },
+  { test: /^forest_/, kind: 'categorical', items: [{ value: '1', color: '#1D4738', label: 'Summer NDVI ≥ 0.45 (task minimum, not only forest)' }] },
   {
     test: /^dndvi_/,
     kind: 'gradient',
@@ -69,7 +71,9 @@ const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: L
       { value: '0.3', color: '#1A9850', label: '≥ +0.30' },
     ],
   },
-  { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Loss' }] },
+  { test: /^loss_v3/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Forest lost, held two summers (the map)' }] },
+  { test: /^loss_improved/, kind: 'categorical', items: [{ value: '1', color: '#E8A33D', label: 'Woody land, one summer (v2)' }] },
+  { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#87938B', label: 'NDVI drop ≥ 0.15 (task baseline)' }] },
   { test: /^hansen/, kind: 'categorical', items: [{ value: '1', color: '#E8590C', label: 'Hansen GFC loss' }] },
 ];
 
@@ -82,6 +86,17 @@ export function layerLegend(l: LayerInfo): { items: LegendItem[]; kind: LayerInf
   }
   const f = FALLBACK_LEGENDS.find((x) => x.test.test(l.id));
   return f ? { items: f.items, kind: f.kind } : { items: [], kind: 'categorical' };
+}
+
+/** Short names for the map tabs; the full title stays in the tab's tooltip and the legend. */
+export function shortLayerLabel(id: string): string | null {
+  if (id.startsWith('forest_')) return 'Forest mask';
+  if (id.startsWith('dndvi')) return 'NDVI change';
+  if (id === 'loss_v3') return 'Loss map';
+  if (id === 'loss_improved') return 'v2 candidates';
+  if (id.startsWith('loss_')) return 'NDVI baseline';
+  if (id.startsWith('hansen')) return 'Hansen loss';
+  return null;
 }
 
 /** Overlay opacity over the true-colour background, by layer kind. */

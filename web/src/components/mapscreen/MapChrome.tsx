@@ -7,25 +7,28 @@
 //   bottom right legend (loss patches on/off, colour by year or cause, the overlay's legend), cursor coordinates.
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Expand, LocateFixed, Minus, PenLine, Plus, Satellite, Shrink } from 'lucide-react';
+import { Columns2, Expand, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Meta } from '@/api/types';
 import { Segmented } from '@/components/Segmented';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { CAUSES, CAUSE_ORDER, yearPalette } from '@/lib/colors';
+import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, yearPalette } from '@/lib/colors';
 import { formatLat, formatLon } from '@/lib/format';
 import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { defaultBasemap, isBasemap } from '@/map/layers';
+import { defaultBasemap, isBasemap, overlayOpacity, shortLayerLabel } from '@/map/layers';
 import { useMapInstance } from '@/map/mapRef';
 import { fitArea } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
+import { useView } from '@/map/viewStore';
+import { POINT_COLORS } from '@/map/ValidationPoints';
 import { LayerLegend, YearRamp } from './Legend';
 
 const YEAR = /\b((?:19|20)\d{2})\b/;
 const NONE = '__satellite';
+const HIRES = '__hires';
 
 interface TabGroup {
   key: string;
@@ -40,7 +43,7 @@ function groupOverlays(meta: Meta): TabGroup[] {
   const groups = new Map<string, TabGroup>();
   for (const l of meta.layers.filter((x) => !isBasemap(x))) {
     const key = l.id.replace(/_(?:19|20)\d{2}$/, '');
-    const label = l.title.replace(/\s*(?:19|20)\d{2}(?:\s*[–—\-→>]+\s*(?:19|20)\d{2})?\s*$/, '').trim() || l.title;
+    const label = shortLayerLabel(l.id) ?? (l.title.replace(/\s*(?:19|20)\d{2}(?:\s*[–—\-→>]+\s*(?:19|20)\d{2})?\s*$/, '').trim() || l.title);
     const g = groups.get(key) ?? { key, label, layers: [] };
     g.layers.push(l);
     groups.set(key, g);
@@ -53,6 +56,8 @@ const GLASS = 'border bg-paper/92 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] b
 export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null> }) {
   const meta = useMeta();
   const drawing = useUi((s) => s.drawing);
+  // during the tour the caption sits at the bottom of the map: the legend and the small print step aside
+  const touring = useView((s) => s.touring);
   if (!meta.data) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
@@ -63,9 +68,9 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
       <div className="absolute top-[60px] right-3">
         <MapButtons meta={meta.data} frameRef={frameRef} />
       </div>
-      <Caption meta={meta.data} />
+      {touring ? null : <Caption meta={meta.data} />}
       <AnimatePresence>
-        {!drawing ? (
+        {!drawing && !touring ? (
           <motion.div
             key="legend"
             // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw
@@ -79,7 +84,7 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
           </motion.div>
         ) : null}
       </AnimatePresence>
-      <Coordinates />
+      {touring ? null : <Coordinates />}
     </div>
   );
 }
@@ -111,7 +116,7 @@ function LayerTabs({ meta }: { meta: Meta }) {
   };
 
   return (
-    <div className="pointer-events-auto min-w-0 overflow-x-auto rounded-full [scrollbar-width:none]">
+    <div data-tour="layers" className="pointer-events-auto min-w-0 overflow-x-auto rounded-full [scrollbar-width:none]">
       <Segmented
         shape="pill"
         label="Map layer"
@@ -132,10 +137,15 @@ function PictureYear({ meta }: { meta: Meta }) {
   const setOverlayOnly = useUi((s) => s.setOverlayOnly);
   const active = useActiveOverlay(meta);
   const groups = useMemo(() => groupOverlays(meta), [meta]);
+  const hires = useView((s) => s.hires);
+  const setHires = useView((s) => s.setHires);
   if (!basemaps.length) return null;
-  const value = pref ?? defaultBasemap(meta) ?? basemaps[0].id;
+  const value = hires ? HIRES : (pref ?? defaultBasemap(meta) ?? basemaps[0].id);
 
   const change = (id: string) => {
+    // the optional high-res picture (only when the server is configured with one) sits over the Sentinel-2 one
+    if (id === HIRES) return setHires(true);
+    setHires(false);
     setBasemap(id);
     // the Forest tab follows the picture's year
     const l = meta.layers.find((x) => x.id === id);
@@ -146,7 +156,7 @@ function PictureYear({ meta }: { meta: Meta }) {
   };
 
   return (
-    <div className="pointer-events-auto shrink-0">
+    <div data-tour="base-year" className="pointer-events-auto shrink-0">
       <Segmented
         shape="pill"
         label="Satellite picture, summer of"
@@ -159,7 +169,10 @@ function PictureYear({ meta }: { meta: Meta }) {
             <Satellite className="size-4" />
           </span>
         }
-        options={basemaps.map((l) => ({ value: l.id, label: yearOf(l) ?? l.title, ariaLabel: l.title, title: l.title }))}
+        options={[
+          ...basemaps.map((l) => ({ value: l.id, label: yearOf(l) ?? l.title, ariaLabel: l.title, title: l.title })),
+          ...(meta.hires ? [{ value: HIRES, label: 'High-res', title: `High-resolution picture: ${meta.hires.attribution}` }] : []),
+        ]}
       />
     </div>
   );
@@ -192,18 +205,18 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-2">
       <div className={cn('flex flex-col overflow-hidden rounded-2xl', GLASS)}>
-        <MapButton label="Zoom in" onClick={() => map?.zoomIn({ duration: flyMs(250) })} disabled={!map}>
+        <MapButton label="Zoom in" onClick={() => map?.zoomIn({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
           <Plus />
         </MapButton>
-        <MapButton label="Zoom out" onClick={() => map?.zoomOut({ duration: flyMs(250) })} disabled={!map}>
+        <MapButton label="Zoom out" onClick={() => map?.zoomOut({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
           <Minus />
         </MapButton>
-        <span className="mx-2 h-px bg-ink/10" aria-hidden />
+        <span className="mx-2 h-px bg-ink/10 max-sm:hidden" aria-hidden />
         <MapButton label="Show the whole area" onClick={() => map && fitArea(map, meta, area)} disabled={!map}>
           <LocateFixed />
         </MapButton>
         {document.fullscreenEnabled ? (
-          <MapButton label={full ? 'Leave full screen' : 'Full screen'} onClick={toggleFull}>
+          <MapButton label={full ? 'Leave full screen' : 'Full screen'} onClick={toggleFull} className="max-sm:hidden">
             {full ? <Shrink /> : <Expand />}
           </MapButton>
         ) : null}
@@ -212,12 +225,13 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
         <TooltipTrigger asChild>
           <button
             type="button"
+            data-tour="draw"
             onClick={() => (drawing ? finishDrawing(null) : startDrawing(false))}
             disabled={!map}
             aria-pressed={drawing}
             className={cn(
               // paper gap under the ring: the button floats over dark imagery, where a bare Deep Forest ring would vanish
-              'grid size-9 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50',
+              'grid size-9 max-sm:size-11 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50',
               drawing ? 'border border-forest/40 bg-signal text-ink' : cn(GLASS, 'text-ink-2 hover:text-ink'),
             )}
             aria-label={drawing ? 'Cancel drawing' : 'Draw an area'}
@@ -227,6 +241,55 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
         </TooltipTrigger>
         <TooltipContent side="left">{drawing ? 'Cancel drawing (Esc)' : 'Draw an area'}</TooltipContent>
       </Tooltip>
+      <ViewToggles meta={meta} />
+    </div>
+  );
+}
+
+/** 3D relief, before/after swipe, validation points: each a pill that lights up lime when on. */
+function ViewToggles({ meta }: { meta: Meta }) {
+  const terrain = useView((s) => s.terrain3d);
+  const set3d = useView((s) => s.set3d);
+  const compare = useView((s) => s.compare);
+  const setCompare = useView((s) => s.setCompare);
+  const points = useView((s) => s.points);
+  const setPoints = useView((s) => s.setPoints);
+  const items = [
+    meta.terrain
+      ? { key: '3d', on: terrain, label: terrain ? 'Back to flat map' : '3D relief', icon: <Mountain />, text: '3D', toggle: () => set3d(!terrain) }
+      : null,
+    {
+      key: 'cmp',
+      on: compare !== null,
+      label: compare !== null ? 'Close the 2018 / 2025 comparison' : 'Compare 2018 and 2025 (swipe)',
+      icon: <Columns2 />,
+      text: null,
+      toggle: () => setCompare(compare !== null ? null : 0.5),
+    },
+    { key: 'pts', on: points, label: points ? 'Hide validation points' : 'Show validation points', icon: <Target />, text: null, toggle: () => setPoints(!points) },
+  ].filter((x): x is NonNullable<typeof x> => !!x);
+  return (
+    <div className={cn('flex flex-col overflow-hidden rounded-2xl', GLASS)}>
+      {items.map((it) => (
+        <Tooltip key={it.key}>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={it.toggle}
+              data-tour={it.key === '3d' ? '3d-toggle' : it.key === 'cmp' ? 'compare-toggle' : 'points-toggle'}
+              aria-pressed={it.on}
+              aria-label={it.label}
+              className={cn(
+                'grid size-9 max-sm:size-11 place-items-center transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-[17px]',
+                it.on ? 'bg-signal text-ink' : 'text-ink-2 hover:bg-sage hover:text-ink',
+              )}
+            >
+              {it.text ? <span className="text-[12px] font-extrabold tracking-tight">{it.text}</span> : it.icon}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="left">{it.label}</TooltipContent>
+        </Tooltip>
+      ))}
     </div>
   );
 }
@@ -235,11 +298,14 @@ function MapButton({
   label,
   onClick,
   disabled,
+  className,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  /** e.g. hidden on phones, where pinch zoom and the browser do the job */
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -250,7 +316,10 @@ function MapButton({
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className="grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 [&_svg]:size-[17px]"
+          className={cn(
+            'grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 max-sm:size-11 [&_svg]:size-[17px]',
+            className,
+          )}
         >
           {children}
         </button>
@@ -270,7 +339,7 @@ function MapLegend({ meta }: { meta: Meta }) {
   const colors = yearPalette(years, meta);
 
   return (
-    <section aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3', GLASS)}>
+    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3', GLASS)}>
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
         <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13px] font-semibold text-ink">
@@ -305,10 +374,10 @@ function MapLegend({ meta }: { meta: Meta }) {
                 <YearRamp items={years.map((y) => ({ color: colors[y], label: String(y) }))} />
               ) : (
                 <ul className="flex flex-wrap gap-x-3 gap-y-1">
-                  {CAUSE_ORDER.map((c) => (
+                  {CAUSE_GROUP_ORDER.map((c) => (
                     <li key={c} className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-ink-2">
-                      <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSES[c].color }} aria-hidden />
-                      {CAUSES[c].label}
+                      <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSE_GROUPS[c].color }} aria-hidden />
+                      {CAUSE_GROUPS[c].label}
                     </li>
                   ))}
                 </ul>
@@ -317,6 +386,7 @@ function MapLegend({ meta }: { meta: Meta }) {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      <PointsLegend />
       <AnimatePresence initial={false} mode="popLayout">
         {overlay ? (
           <motion.div
@@ -331,10 +401,33 @@ function MapLegend({ meta }: { meta: Meta }) {
               {overlay.title}
             </p>
             <LayerLegend layer={overlay} />
+            <OverlayOpacity id={overlay.id} />
           </motion.div>
         ) : null}
       </AnimatePresence>
     </section>
+  );
+}
+
+/** Opacity of the shown overlay over the satellite picture (the tiles keep their baked colours). */
+function OverlayOpacity({ id }: { id: string }) {
+  const value = useUi((s) => s.opacity[id]) ?? overlayOpacity(id);
+  const setOpacity = useUi((s) => s.setOpacity);
+  return (
+    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
+      <span className="shrink-0">Opacity</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={Math.round(value * 100)}
+        onChange={(e) => setOpacity(id, Number(e.target.value) / 100)}
+        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest"
+        aria-label="Overlay opacity"
+      />
+      <span className="num w-9 shrink-0 text-right text-ink-2">{Math.round(value * 100)}%</span>
+    </label>
   );
 }
 
@@ -390,11 +483,41 @@ function Coordinates() {
 
   if (!pos) return null;
   return (
-    <div className={cn('absolute right-[42px] bottom-3 rounded-full px-2.5 py-1', GLASS)} aria-hidden>
+    <div className={cn('absolute right-[42px] bottom-3 rounded-full px-2.5 py-1 max-md:hidden', GLASS)} aria-hidden>
       <p className="num text-[11px] whitespace-nowrap text-ink-2">
         {pos.cursor ? '' : 'Centre '}
         {formatLat(pos.lat)}, {formatLon(pos.lng)}
       </p>
+    </div>
+  );
+}
+
+function PointsLegend() {
+  const on = useView((s) => s.points);
+  if (!on) return null;
+  const dot = (c: string, kind: 'person' | 'ai' | 'none') => (
+    <span
+      className="size-2.5 shrink-0 rounded-full"
+      style={
+        kind === 'person'
+          ? { backgroundColor: c, boxShadow: '0 0 0 1.5px #f2f3ee, 0 0 0 2.5px rgb(11 13 12 / 0.25)' }
+          : kind === 'ai'
+            ? { backgroundColor: '#0b0d0c', boxShadow: `inset 0 0 0 2px ${c}` }
+            : { boxShadow: 'inset 0 0 0 1.5px #5c6761' }
+      }
+      aria-hidden
+    />
+  );
+  return (
+    <div className="mt-3 border-t pt-2.5">
+      <p className="line mb-1.5 text-[12.5px] font-semibold text-ink">Validation points: loss on the ground?</p>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2">
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'person')}yes</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.no, 'person')}no</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.unclear, 'person')}unclear</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'ai')}AI-read</li>
+        <li className="flex items-center gap-1.5">{dot('', 'none')}not labelled</li>
+      </ul>
     </div>
   );
 }

@@ -117,16 +117,23 @@ export function formatSummers(p: Period): string {
   return `${p.from - 1}→${p.to}`;
 }
 
+/** A share with two decimals; a tiny non-zero share keeps one significant digit (0.0004, not 0.00). */
+const share = (x: number) => (x !== 0 && Math.abs(x) < 0.005 ? x.toPrecision(1) : x.toFixed(2));
+
 /**
- * Validation metric, brief v1.1 §3.4 / §5.5: precision, recall, UA, PA "k/n = 0.xx [lo, hi]"; F1 has no k and n,
- * "0.xx [lo, hi]" (`counts: false`). A metric that is not measured reads "not measured" or "n too small", with no
- * numbers at all, never a bare zero.
+ * Validation metric, brief v1.1 §3.4 / §5.5. The estimate is weighted by stratum, so it is not k/n: the estimate
+ * and its interval come first, the raw point counts after it, "0.49 [0.29, 0.67] (10 of 23 points)". F1 has no k.
+ * "n too small" keeps the estimate only when it has an interval ("n too small: 0.49 [0.29, 0.67] (…)"); without
+ * one it shows the counts alone, so an unbounded "recall 1.00" never appears. Never a bare zero.
  */
 export function formatMetric(m: Metric | null | undefined, { counts = true }: { counts?: boolean } = {}): string {
   if (!m || m.status === 'not_measured') return 'not measured';
-  if (m.status === 'n_too_small') return 'n too small';
-  if (m.status !== 'measured' || !ok(m.value)) return 'not measured';
-  const head = counts && ok(m.k) && ok(m.n) ? `${m.k}/${m.n} = ` : '';
-  const ci = ok(m.lo) && ok(m.hi) ? ` [${m.lo.toFixed(2)}, ${m.hi.toFixed(2)}]` : '';
-  return `${head}${m.value.toFixed(2)}${ci}`;
+  const kn = counts && ok(m.k) && ok(m.n) ? `${m.k} of ${m.n} points` : '';
+  const ci = ok(m.lo) && ok(m.hi) ? ` [${share(m.lo)}, ${share(m.hi)}]` : '';
+  if (m.status === 'n_too_small') {
+    if (ok(m.value) && ci) return `n too small: ${share(m.value)}${ci}${kn ? ` (${kn})` : ''}`;
+    return kn ? `n too small (${kn})` : 'n too small';
+  }
+  if (!ok(m.value)) return 'not measured';
+  return `${share(m.value)}${ci}${kn ? ` (${kn})` : ''}`;
 }

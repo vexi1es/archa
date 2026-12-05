@@ -27,7 +27,10 @@ export function Section({
   children,
   className,
   aside,
+  tour,
 }: {
+  /** data-tour name: the tour's spotlight and the video's overlay rings find the section by it */
+  tour?: string;
   title: ReactNode;
   children: ReactNode;
   className?: string;
@@ -36,7 +39,7 @@ export function Section({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn('pt-7 first:pt-5', className)}>
+    <section data-tour={tour} aria-labelledby={id} className={cn('pt-7 first:pt-5', className)}>
       <div className="mb-3 flex h-4 min-w-0 items-center gap-3">
         <h3
           id={id}
@@ -125,10 +128,13 @@ export function PriorityBadge({ level, className }: { level: Level | null; class
   );
 }
 
-/** What each persistence state means for the inspector (the pill itself stays one word). */
+/**
+ * What each persistence state means, in the team's wording. "Unconfirmed" is not only the 2025 losses
+ * (no later summer yet): an earlier loss whose drop did not hold the next summer is unconfirmed too.
+ */
 const PERSISTENCE_TIP = {
-  confirmed: 'Persistent: still seen the next summer, so it is less likely to be cloud, snow or shadow',
-  unconfirmed: 'Unconfirmed: not seen again in a later summer yet. Check the pictures',
+  confirmed: 'Bare in the summer after the loss as well',
+  unconfirmed: 'Seen in one summer only, not confirmed yet',
 } as const;
 
 /** Persistence of the loss in later summers: a small pill (sage when confirmed), its meaning in a tooltip. */
@@ -146,7 +152,7 @@ export function Persistence({ value }: { value: PatchProps['persistence'] }) {
           )}
         >
           <Icon className="size-3.5" aria-hidden />
-          {confirmed ? 'Persistent' : 'Unconfirmed'}
+          {confirmed ? 'Persistent' : 'Not confirmed yet'}
         </span>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="max-w-[260px]">

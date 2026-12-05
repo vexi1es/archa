@@ -1,20 +1,21 @@
 // Right column of the Map screen, one rounded panel with two layers:
 //   overview — presumed causes (the cause filter) and "Check these first" (Loss sites);
-//   card     — the patch card, sliding in over it when a patch is selected, with Back and Previous / Next.
+//   card     — the patch card, fading in over it when a patch is selected, with Back and Previous / Next.
 // The overview stays mounted under the card (inert), so its scroll position and keyboard cursor survive.
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { LossSitesList } from '@/components/LossSitesList';
 import { PatchCard } from '@/components/PatchCard';
 import { DUR, EASE_IN_OUT, EASE_OUT, exitDur } from '@/lib/motion';
 import { useSelection } from '@/lib/useSelection';
+import { afterFreshFrame } from '@/lib/utils';
 import { useUi } from '@/store/ui';
 import { CausePanel } from './CausePanel';
 
-/** The card slides in and settles; it leaves ~30% faster, and the overview comes back in the same beat. */
+/** The card fades in as the overview drifts aside; it leaves ~30% faster, and the overview comes back in the same beat. */
 const ENTER = { duration: DUR.sheet, ease: EASE_OUT };
 const LEAVE = { duration: exitDur(DUR.sheet), ease: EASE_IN_OUT };
-/** Reduced motion: no slide, the two layers cross-fade. */
+/** Reduced motion: nothing drifts, the two layers only cross-fade. */
 const FADE = { duration: 0.15, ease: EASE_OUT };
 
 export function SidePanel() {
@@ -22,8 +23,26 @@ export function SidePanel() {
   const select = useUi((s) => s.select);
   const sel = useSelection();
   const open = !!selectedId;
-  // MotionConfig "user" would only drop the slide and pop the card in; reduced motion gets a fade instead
+  // reduced motion: the overview stays put and the layers cross-fade a little faster
   const reduce = useReducedMotion();
+  // the id the card opened on: only that opening flies the row's id and area into the card (Previous / Next do not)
+  const openedOn = useRef<string | null>(null);
+  if (!open) openedOn.current = null;
+  else if (openedOn.current === null) openedOn.current = selectedId;
+
+  // Opening blocks the main thread for ~0.2 s (the list, the flight, the card's first render), and a swap
+  // stamped inside that task is over before its first paint (audit F-05). The two layers swap on the first
+  // frame that runs on time instead. Closing is light and starts at once.
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const cancel = afterFreshFrame(() => setEntered(true));
+    return () => {
+      cancel();
+      setEntered(false);
+    };
+  }, [open]);
+  const swapped = open && entered;
 
   const index = useMemo(
     () => (selectedId ? sel.features.findIndex((f) => f.properties.id === selectedId) : -1),
@@ -56,6 +75,22 @@ export function SidePanel() {
     [sel.features, index, select],
   );
 
+  // ← → step through the sites while a card is open, unless typing or steering the map
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable], .maplibregl-canvas, [role=slider], [role=listbox]')) return;
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      e.preventDefault();
+      go(step);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, go]);
+
   return (
     <aside
       ref={asideRef}
@@ -67,8 +102,8 @@ export function SidePanel() {
         aria-hidden={open || undefined}
         className="absolute inset-0 flex min-h-0 flex-col"
         initial={false}
-        animate={{ x: open && !reduce ? -28 : 0, opacity: open ? 0 : 1 }}
-        transition={reduce ? FADE : open ? ENTER : LEAVE}
+        animate={{ x: swapped && !reduce ? -28 : 0, opacity: swapped ? 0 : 1 }}
+        transition={reduce ? FADE : swapped ? ENTER : LEAVE}
       >
         <CausePanel />
         <div className="mx-4 h-px shrink-0 bg-ink/10" aria-hidden />
@@ -80,13 +115,15 @@ export function SidePanel() {
           <motion.div
             key="card"
             className="absolute inset-0 z-10 bg-paper"
-            initial={reduce ? { opacity: 0 } : { x: '100%' }}
-            animate={reduce ? { opacity: 1 } : { x: 0 }}
-            exit={reduce ? { opacity: 0, transition: FADE } : { x: '100%', transition: LEAVE }}
+            // no slide: the row's id and area travel into place (shared elements), the rest fades in under them
+            initial={{ opacity: 0 }}
+            animate={{ opacity: swapped ? 1 : 0 }}
+            exit={{ opacity: 0, transition: reduce ? FADE : LEAVE }}
             transition={reduce ? FADE : ENTER}
           >
             <PatchCard
               id={selectedId}
+              sharedId={openedOn.current}
               onClose={() => select(null)}
               nav={
                 index >= 0

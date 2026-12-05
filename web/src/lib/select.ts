@@ -105,7 +105,12 @@ export function selectPatches(
   return out;
 }
 
-/** Inspection order (brief §3.1): priority score, then area, then id. Flags do not reorder the list:
+/** Order of the Loss sites list: largest patch first (a product decision, not an accuracy claim), then id. */
+export function byArea(a: PatchFeature, b: PatchFeature): number {
+  return b.properties.area - a.properties.area || a.properties.id.localeCompare(b.properties.id);
+}
+
+/** Inspection priority (brief §3.1): priority score, then area, then id. Flags do not reorder it:
  *  they are not an approved sort key (§9). */
 export function byPriority(a: PatchFeature, b: PatchFeature): number {
   return (
