@@ -1,5 +1,5 @@
 // Validation points on the map (results/validation_points.csv via /api/validation-points): every point as a dot,
-// coloured by its label (loss yes / no / unclear). A person's label is a solid dot; an AI-read label is a pale
+// coloured by its label (loss yes / no / unclear). A person's label is a solid dot; an AI-read label is a dark
 // dot with a coloured ring (it is not validation); an unlabelled point is hollow. Click a dot for its record.
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -14,7 +14,8 @@ import { useView } from '@/map/viewStore';
 
 type Props = Record<string, string | null>;
 
-export const POINT_COLORS = { yes: '#e8590c', no: BRAND.deepForest, unclear: '#87938b' } as const;
+// the Validation page's colours: lime = loss confirmed, magenta (--loss) = no loss, satellite grey = unclear
+export const POINT_COLORS = { yes: BRAND.signal, no: '#df63a4', unclear: BRAND.satellite } as const;
 
 const label = ['coalesce', ['get', 'label_loss'], ''] as unknown as ExpressionSpecification;
 const color = ['match', label, 'yes', POINT_COLORS.yes, 'no', POINT_COLORS.no, 'unclear', POINT_COLORS.unclear, BRAND.ink] as unknown as ExpressionSpecification;
@@ -53,8 +54,9 @@ export function ValidationPoints() {
         layout: { visibility: 'none' },
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4.5, 13, 8],
-          'circle-color': ['case', unlabelled, 'rgba(0,0,0,0)', isAi, BRAND.paper, color],
-          'circle-stroke-color': ['case', unlabelled, BRAND.ink, isAi, color, BRAND.ivory],
+          // person: solid colour, ivory ring; AI-read: dark dot with a ring in the label colour; unlabelled: hollow
+          'circle-color': ['case', unlabelled, 'rgba(0,0,0,0)', isAi, BRAND.ink, color],
+          'circle-stroke-color': ['case', unlabelled, BRAND.ivory, isAi, color, BRAND.ivory],
           'circle-stroke-width': ['case', isAi, 2.4, 1.6],
           'circle-pitch-alignment': 'viewport',
         },

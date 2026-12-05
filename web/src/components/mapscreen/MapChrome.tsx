@@ -494,10 +494,10 @@ function PointsLegend() {
       className="size-2.5 shrink-0 rounded-full"
       style={
         kind === 'person'
-          ? { backgroundColor: c, boxShadow: '0 0 0 1.5px #f2f3ee' }
+          ? { backgroundColor: c, boxShadow: '0 0 0 1.5px #f2f3ee, 0 0 0 2.5px rgb(11 13 12 / 0.25)' }
           : kind === 'ai'
-            ? { backgroundColor: '#fafaf6', boxShadow: `inset 0 0 0 2px ${c}` }
-            : { boxShadow: 'inset 0 0 0 1.5px #0b0d0c' }
+            ? { backgroundColor: '#0b0d0c', boxShadow: `inset 0 0 0 2px ${c}` }
+            : { boxShadow: 'inset 0 0 0 1.5px #5c6761' }
       }
       aria-hidden
     />
@@ -510,7 +510,7 @@ function PointsLegend() {
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.no, 'person')}no</li>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.unclear, 'person')}unclear</li>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'ai')}AI-read</li>
-        <li className="flex items-center gap-1.5">{dot('#0b0d0c', 'none')}not labelled</li>
+        <li className="flex items-center gap-1.5">{dot('', 'none')}not labelled</li>
       </ul>
     </div>
   );
