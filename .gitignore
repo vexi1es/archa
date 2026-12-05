@@ -12,3 +12,4 @@ web/dist/
 # GeoTIFFs are committed only as products in results/
 *.tif
 !results/*.tif
+logs/
