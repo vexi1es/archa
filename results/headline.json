@@ -20,8 +20,8 @@
   "source": "results/stats.json summary.patches"
  },
  "analysed_share": {
-  "value": 0.9861,
-  "text": "99 %",
+  "value": 0.9826,
+  "text": "98 %",
   "source": "results/stats.json summary.analysed_share"
  },
  "bostanlyk_patches": {

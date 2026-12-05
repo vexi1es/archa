@@ -229,7 +229,7 @@ Agreement of the AI labeller with people on the same points (calibration points 
 - Forest / non-forest mask accuracy: the team's sheets for the 153 map-independent points are not committed yet.
 - Month of loss: not estimated (July–August composites only).
 - Accuracy of the cause classes beyond the agreement line in 2.3; `natural_degradation` and the cause confidence are rule outputs.
-- Loss outside the analysed pixels (snow, cloud, terrain shadow, fewer than 3 clear views): analysed share 99 % (`results/stats.json`).
+- Loss outside the analysed pixels (snow, cloud, terrain shadow, fewer than 3 clear views): analysed share 98 % (`results/stats.json`).
 - Sparse juniper below the forest NDVI threshold: a known blind spot (README, Limitations), not evidence of no loss.
 - Field verification: none; every site needs a field check.
 
