@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PITCH = Path("D:/Hackathon/UzSpace/TEAM/pitch/video")
-FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action")
+FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action", "xfade_ms", "drift", "swipe")  # contract v1 + v2
 
 
 def app_tour(src):
@@ -32,6 +32,12 @@ def app_tour(src):
                 spot.append({"target": m.group(1), "at_ms": int(o.get("at_ms", 0)), **({"ms": int(o["ms"])} if "ms" in o else {})})
         if spot or s.get("spot"):
             step["spot"] = spot or s["spot"]
+        # numbers on screen come from the data: flag digits typed into a caption (outside {placeholders})
+        # (quantities only: shares, hectares, counts; years and gate numbers are words here)
+        text = re.sub(r"\{[^}]*\}", "", step.get("caption", ""))
+        typed = [m.strip() for m in re.findall(r"\d[\d,.]*\s*(?:%|ha|sites?|points?)", text)]
+        if typed:
+            print(f"  note: step {step.get('id')} caption types numbers {typed}; use placeholders (tour_contract.md §3, v2)")
         out["steps"].append(step)
     return out
 

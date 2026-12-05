@@ -52,6 +52,9 @@ function useCaption(step: TourStep | null): string {
       ha: ha(sel.summary.areaHa),
       all_sites: formatInt(s?.patches ?? patches?.features.length),
       all_ha: ha(s?.loss_ha),
+      // one decimal, for spoken numbers ("93.2 ha")
+      all_ha_1: typeof s?.loss_ha === 'number' ? `${s.loss_ha.toFixed(1)} ha` : '',
+      ha_1: `${sel.summary.areaHa.toFixed(1)} ha`,
       baseline_ha: ha(s?.loss_baseline_ha),
       v2_ha: ha(s?.loss_v2_candidates_ha),
       'patch.id': patch?.properties.id ?? '',
@@ -63,6 +66,8 @@ function useCaption(step: TourStep | null): string {
     for (const [g, v] of Object.entries(groups)) {
       values[`group.${g}.ha`] = ha(v.ha);
       values[`group.${g}.sites`] = formatInt(v.sites);
+      // share of the area in view, whole percent ("73 %")
+      values[`group.${g}.pct`] = sel.summary.areaHa > 0 ? `${Math.round((v.ha / sel.summary.areaHa) * 100)} %` : '';
     }
     return step.caption.replace(/\{([\w.]+)\}/g, (m, k: string) => values[k] ?? (k.startsWith('group.') ? ha(0) : m));
   }, [step, sel.features, sel.summary, stats, patches, selectedId]);

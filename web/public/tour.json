@@ -1,186 +1,233 @@
 {
-  "version": 1,
-  "title": "Archa in 2:40",
+  "version": 2,
+  "title": "Archa in 2:38",
   "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again",
   "steps": [
     {
       "id": "claim",
       "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025",
-      "caption": "{baseline_ha} of raw NDVI alarms narrowed to {all_sites} sites, {all_ha} to check",
-      "ms": 13000,
-      "fly_ms": 2000,
+      "caption": "{baseline_ha} of raw NDVI alarms narrowed to {all_sites} sites, {all_ha_1} to check",
+      "ms": 10000,
+      "fly_ms": 1500,
+      "drift": 0.04,
       "spot": [
         {
           "target": "funnel",
-          "at_ms": 6400
+          "at_ms": 5600
         }
       ]
     },
     {
       "id": "area-period",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&layer=none&pic=2018",
-      "caption": "Bostanlyk, 2019 to 2024: summer 2018, before",
-      "ms": 5500,
-      "fly_ms": 2200,
-      "spot": [
-        {
-          "target": "area",
-          "at_ms": 0
-        }
-      ]
+      "url": "#/map?years=2019-2025&layer=none&pic=2018&cam=69.94,41.49,12.5",
+      "caption": "One valley near Charvak, summer 2018",
+      "ms": 6500,
+      "fly_ms": 2500,
+      "xfade_ms": 600,
+      "drift": 0.04
     },
     {
       "id": "pic-2025",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&layer=none&pic=2025",
-      "caption": "The same season every year: July and August, 2018 to 2025",
-      "ms": 5500,
-      "fly_ms": 600,
+      "url": "#/map?years=2019-2025&layer=none&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "The same valley, summer 2025: the same season every year",
+      "ms": 6500,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04,
       "spot": [
         {
           "target": "base-year",
-          "at_ms": 0
+          "at_ms": 600
         }
       ]
     },
     {
       "id": "gate-baseline",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&layer=loss_2018_2025&pic=2025",
-      "caption": "The task's NDVI difference, with our thresholds: {baseline_ha}",
-      "ms": 9000,
-      "fly_ms": 800,
+      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "Gate 1, the task's NDVI difference with our thresholds: {baseline_ha} of alarms",
+      "ms": 12000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04,
       "spot": [
         {
-          "target": "layers",
-          "at_ms": 400
+          "target": "funnel-baseline",
+          "at_ms": 0
         }
       ]
     },
     {
       "id": "gate-v2",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&layer=loss_improved&pic=2025",
-      "caption": "Our rule two, trees in 2018: {v2_ha}. Rejected after a blind AI-read screening",
-      "ms": 8500,
-      "fly_ms": 600
+      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "Gate 2, our rule: trees in 2018 and no cropland leaves {v2_ha}",
+      "ms": 11000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04,
+      "spot": [
+        {
+          "target": "funnel-v2",
+          "at_ms": 0
+        }
+      ]
     },
     {
       "id": "gate-v3",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&layer=loss_v3&pic=2025",
-      "caption": "Held two summers, not forest in 2024 and 2025: {all_ha}, the map we stand behind",
-      "ms": 8500,
-      "fly_ms": 600,
+      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "Gate 3: still not forest in 2024 and 2025, {all_ha_1} in {all_sites} sites remain",
+      "ms": 12000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04,
       "spot": [
         {
-          "target": "funnel",
-          "at_ms": 2000
+          "target": "funnel-v3",
+          "at_ms": 0
         }
       ]
     },
     {
       "id": "draw",
-      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2024&layer=loss_v3&pic=2025",
-      "caption": "Any area: {sites} sites, {ha}, along one mountain road",
-      "ms": 12000,
+      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2025&layer=loss_v3&pic=2025",
+      "caption": "Draw any area: {sites} sites, {ha}",
+      "ms": 10000,
       "fly_ms": 2200,
+      "drift": 0.04,
       "spot": [
         {
-          "target": "funnel",
-          "at_ms": 4000
+          "target": "headline",
+          "at_ms": 2400
         }
       ]
     },
     {
       "id": "card",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&patch=BOS-2019-0006&layer=loss_v3&pic=2025&3d=1",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025&3d=1",
       "caption": "{patch.id}: {patch.area}, lost in {patch.year}, {patch.cause_label}",
-      "ms": 15000,
+      "ms": 12000,
       "fly_ms": 3000,
+      "drift": 0.04,
       "spot": [
         {
-          "target": "card-series",
-          "at_ms": 4000
+          "target": "card-before-after",
+          "at_ms": 3000
         }
       ]
     },
     {
       "id": "card-compare",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&patch=BOS-2019-0006&layer=loss_v3&compare=1",
-      "caption": "Presumed, not proven: every site requires a field check",
-      "ms": 13000,
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
+      "caption": "Summer 2018 on the left, 2025 on the right. Presumed, not proven: requires field check",
+      "ms": 14000,
       "fly_ms": 1200,
-      "action": "compare_sweep",
+      "swipe": {
+        "from": 0.15,
+        "to": 0.85,
+        "ms": 4000,
+        "at_ms": 0
+      },
       "spot": [
         {
+          "target": "swipe-handle",
+          "at_ms": 5400
+        },
+        {
           "target": "card-check",
-          "at_ms": 6500
+          "at_ms": 9000
         }
       ]
     },
     {
       "id": "false-alarm",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&patch=BOS-2022-0004&layer=loss_v3&pic=2025",
-      "caption": "An honest false alarm: the blind label says [UPDATE person's label]",
-      "ms": 16000,
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2022-0004&layer=loss_v3&pic=2025",
+      "caption": "An honest false alarm: it passes all three gates, but the blind label says [UPDATE person's label]",
+      "ms": 14000,
       "fly_ms": 2500,
+      "drift": 0.04,
       "spot": [
         {
-          "target": "card",
-          "at_ms": 4000
+          "target": "card-header",
+          "at_ms": 3000
+        },
+        {
+          "target": "card-before-after",
+          "at_ms": 8000
         }
       ]
     },
     {
       "id": "catch-miss",
       "url": "#/map?years=2019-2025&layer=loss_v3&color=cause&pic=2025",
-      "caption": "73 % of the area: clearing for construction, the footprint the brief names",
-      "ms": 7500,
+      "caption": "73 % of the area is clearing for construction: the footprint the brief names",
+      "ms": 8000,
       "fly_ms": 2200,
+      "drift": 0.04,
       "spot": [
         {
-          "target": "catch-miss",
-          "at_ms": 2500
+          "target": "cause-construction",
+          "at_ms": 2200
         }
       ]
     },
     {
       "id": "zaamin",
       "url": "#/map?area=district:Zaamin&years=2019-2025&layer=loss_v3&pic=2025",
-      "caption": "Missed: two known wildfires, and open juniper in Zaamin ({sites} sites)",
-      "ms": 6500,
-      "fly_ms": 2200
+      "caption": "Missed: two known wildfires, and open juniper in Zaamin",
+      "ms": 7000,
+      "fly_ms": 2200,
+      "drift": 0.04
     },
     {
       "id": "validation",
       "url": "#/validation",
       "caption": "[k] of [n] random points inside the map, read blind by people: real loss. Wilson 95 % [lo–hi]",
-      "ms": 13000,
-      "fly_ms": 500
+      "ms": 14000,
+      "fly_ms": 500,
+      "spot": [
+        {
+          "target": "validation-pins",
+          "at_ms": 2500
+        },
+        {
+          "target": "validation-number",
+          "at_ms": 7000
+        }
+      ]
     },
     {
       "id": "ai-opinion",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
       "caption": "AI second opinion: AlphaEarth embeddings. Tested by people, not validation",
       "ms": 8000,
       "fly_ms": 2000,
+      "drift": 0.04,
       "spot": [
         {
           "target": "ai-badge",
-          "at_ms": 2500
+          "at_ms": 2200
         }
       ]
     },
     {
       "id": "export",
-      "url": "#/data",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
       "caption": "Export for the field: GeoJSON, Shapefile, GeoPackage, GeoTIFF, CSV",
       "ms": 9000,
-      "fly_ms": 500
+      "fly_ms": 0,
+      "drift": 0.04,
+      "spot": [
+        {
+          "target": "export",
+          "at_ms": 600
+        }
+      ]
     },
     {
       "id": "end",
       "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025",
       "caption": "",
-      "ms": 10000,
-      "fly_ms": 2000
+      "ms": 4000,
+      "fly_ms": 0
     }
   ]
 }
