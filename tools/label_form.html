@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Archa: разметка точек</title>
+<style>
+:root{
+  --forest:#0f2a1d; --forest2:#1c4030; --ivory:#f6f4ec; --paper:#fffdf6; --lime:#c6f24e; --ink:#17211b;
+  --muted:#5b665f; --line:#d9d6c8; --yes:#c7432a; --no:#1f6b45; --unc:#b7791f; --err:#b3261e; --warn:#8a5a00;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ivory);color:var(--ink);font:17px/1.4 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+kbd{display:inline-block;min-width:1.5em;padding:0 .35em;border:1px solid #b9b5a4;border-bottom-width:2px;border-radius:5px;background:#fff;font:600 13px/1.5 Consolas,monospace;color:var(--ink);text-align:center}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:var(--forest);color:var(--ivory)}
+.top .wrap{display:flex;align-items:center;gap:14px;min-height:58px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.pid{font:800 30px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.01em;color:#fff;white-space:nowrap}
+.pid small{font-weight:600;font-size:14px;color:#a9c2b3;margin-left:6px}
+.prog{flex:1;min-width:150px}
+.prog .t{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#cfe0d6;white-space:nowrap;overflow:hidden}
+.prog .t b{color:#fff;font-size:16px}
+.bar{height:8px;background:#29503d;border-radius:4px;overflow:hidden;margin-top:5px}
+.bar i{display:block;height:100%;background:var(--lime);width:0;transition:width .3s}
+.tbtn{background:transparent;border:1px solid #4b7360;color:#eaf3ee;border-radius:9px;padding:6px 11px;font-size:15px;white-space:nowrap}
+.tbtn:hover{background:#1c4030}
+.tbtn.main{background:var(--lime);color:var(--forest);border-color:var(--lime);font-weight:700}
+.status{font-size:13px;color:#a9c2b3;white-space:nowrap}
+
+/* coordinates row */
+.coords{background:#e9efe2;border-bottom:1px solid var(--line)}
+.coords .wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:50px;padding-top:6px;padding-bottom:6px}
+.coords code{font:700 18px/1 Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;white-space:nowrap}
+.cbtn{border:1px solid #9fb3a2;background:#fff;border-radius:8px;padding:6px 11px;font-size:15px;white-space:nowrap}
+.cbtn:hover{border-color:var(--forest)}
+.nocoord{font-size:15px;color:var(--muted)}
+
+/* layout */
+.grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:14px 0 0}
+@media (max-width:980px){.grid{grid-template-columns:1fr}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card+.card{margin-top:14px}
+h2{font:700 15px/1.2 "Segoe UI",system-ui,sans-serif;margin:0 0 10px;color:var(--forest2);display:flex;align-items:center;gap:8px}
+h2 .req{font-size:12px;font-weight:600;color:var(--err)}
+h2 .opt{font-size:12px;font-weight:600;color:var(--muted)}
+.rule{font-size:14px;color:var(--muted);margin:6px 0 0;line-height:1.35}
+.rule q{quotes:"«" "»";color:#38443d}
+
+/* answer buttons */
+.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ans{border:2px solid var(--line);background:#fff;border-radius:13px;padding:12px 8px;text-align:center;min-height:78px}
+.ans .w{display:block;font:800 24px/1.1 "Segoe UI",system-ui,sans-serif}
+.ans .s{display:block;font-size:13px;color:var(--muted);margin-top:4px}
+.ans:hover{border-color:#9fb3a2}
+.ans.on[data-v=yes]{background:var(--yes);border-color:var(--yes);color:#fff}
+.ans.on[data-v=no]{background:var(--no);border-color:var(--no);color:#fff}
+.ans.on[data-v=unclear]{background:var(--unc);border-color:var(--unc);color:#fff}
+.ans.on .s{color:rgba(255,255,255,.85)}
+.ans.on kbd{background:rgba(255,255,255,.9)}
+.rules3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.rules3 .rule{margin:0;font-size:13px}
+
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;font-size:16px;white-space:nowrap}
+.chip:hover{border-color:#9fb3a2}
+.chip.on{background:var(--forest);border-color:var(--forest);color:#fff}
+.chip.on kbd{background:var(--lime);border-color:var(--lime)}
+.chip.soft{font-size:14px;padding:5px 10px}
+
+/* dates */
+.dates{display:grid;grid-template-columns:1fr;gap:10px}
+.drow label{display:flex;justify-content:space-between;gap:8px;font-weight:650;font-size:15px}
+.drow label span{font-weight:400;color:var(--muted);font-size:13px;text-align:right}
+.drow input,.txt{width:100%;border:2px solid var(--line);border-radius:10px;padding:8px 11px;background:#fff;font-size:18px}
+.drow input:focus,.txt:focus,select:focus{outline:none;border-color:var(--forest)}
+input,select{scroll-margin:90px 0 200px}
+.drow .p{font-size:13px;color:var(--muted);min-height:17px;margin-top:2px}
+.drow .p.bad{color:var(--err);font-weight:600}
+.drow.need input{border-color:#e3a79f;background:#fff8f6}
+.window{font:600 16px/1.3 Consolas,monospace;background:#eef3e6;border-radius:8px;padding:7px 10px;margin-top:8px}
+
+select{width:100%;border:2px solid var(--line);border-radius:10px;padding:7px 9px;background:#fff;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lbl{font-weight:650;font-size:15px;margin:10px 0 4px;display:flex;justify-content:space-between;gap:6px}
+.lbl:first-child{margin-top:0}
+
+/* messages */
+.msgs{flex-basis:100%;max-height:30vh;overflow:auto}
+.msgs:empty{display:none}
+.m{border-radius:10px;padding:7px 12px;font-size:15px;margin-top:4px}
+.m.e{background:#fbe9e7;color:var(--err);border:1px solid #f0c2bc}
+.m.w{background:#fff4dc;color:var(--warn);border:1px solid #f0d9a2}
+.m.i{background:#eef3e6;color:#2d4a39;border:1px solid #d3e0c8}
+
+/* bottom bar */
+.bottom{position:fixed;left:0;right:0;bottom:0;background:rgba(246,244,236,.96);border-top:1px solid var(--line);z-index:5}
+.bottom .wrap{display:flex;gap:10px;align-items:center;min-height:68px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.big{border:0;border-radius:12px;padding:12px 22px;font-size:18px;font-weight:750}
+.big.go{background:var(--forest);color:#fff;flex:1;min-width:200px}
+.big.go kbd{background:var(--lime);border-color:var(--lime)}
+.big.back{background:#fff;border:2px solid var(--line)}
+.bottom .hint{font-size:13px;color:var(--muted)}
+
+/* start */
+.start{max-width:720px;margin:0 auto;padding:28px 16px 80px}
+.start h1{font:800 34px/1.1 "Segoe UI",system-ui,sans-serif;margin:0 0 6px;color:var(--forest)}
+.start .lead{color:var(--muted);margin:0 0 22px}
+.step{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.step h3{margin:0 0 10px;font-size:18px}
+.step h3 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--forest);color:var(--lime);margin-right:8px;font-size:15px}
+.drop{border:2px dashed #9fb3a2;border-radius:14px;padding:22px;text-align:center;background:#fbfaf4}
+.drop.over{background:#eef7d6;border-color:var(--forest)}
+.drop .big{margin-top:10px;background:var(--forest);color:#fff}
+.loaded{margin-top:10px;font-size:15px}
+.loaded div{padding:3px 0}
+.ok{color:var(--no);font-weight:650}
+.bad{color:var(--err);font-weight:650}
+.sess{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.sess:first-of-type{border-top:0}
+.sess span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* list and done */
+.panel{max-width:900px;margin:0 auto;padding:18px 16px 100px}
+.panel h1{font:800 28px/1.15 "Segoe UI",system-ui,sans-serif;margin:0 0 12px;color:var(--forest)}
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:15px;white-space:nowrap}
+td.miss{white-space:normal;color:var(--err)}
+tr.cur td{background:#eef7d6}
+tr[data-i]{cursor:pointer}
+tr[data-i]:hover td{background:#f3f1e6}
+.tag{display:inline-block;padding:1px 9px;border-radius:7px;font-size:14px;font-weight:700;color:#fff}
+.tag.yes{background:var(--yes)}.tag.no{background:var(--no)}.tag.unclear{background:var(--unc)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 18px}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font:800 32px/1.1 "Segoe UI",system-ui,sans-serif}
+.stat span{font-size:14px;color:var(--muted)}
+.send{background:var(--forest);color:var(--ivory);border-radius:14px;padding:16px 18px;font-size:18px;margin:14px 0}
+.send code{background:#29503d;color:var(--lime);padding:2px 7px;border-radius:6px;font-size:16px;word-break:break-all}
+
+/* help */
+.ovl{position:fixed;inset:0;background:rgba(15,42,29,.55);z-index:10;display:grid;place-items:center;padding:16px}
+.ovl .box{background:var(--paper);border-radius:16px;max-width:620px;width:100%;max-height:90vh;overflow:auto;padding:18px 20px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px;align-items:center}
+.banner{background:#fbe9e7;color:var(--err);padding:8px 16px;font-weight:650;text-align:center}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;font-size:15px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.second{background:#3a2f0a;color:#ffe9a8;font-size:14px;padding:6px 16px;text-align:center}
+
+@media (min-width:981px){.rules3 .rule{font-size:12.5px}.dates{grid-template-columns:1fr 1fr}.drow[data-d=extra]{grid-column:1/-1}.drow label span{display:block;font-size:12px}.drow label{display:block}}
+/* narrow: next to Google Earth */
+@media (max-width:620px){
+  html,body{font-size:16px}
+  .pid{font-size:26px}
+  .top .wrap{gap:8px}
+  .prog{order:3;flex-basis:100%}
+  .status{display:none}
+  .rules3{grid-template-columns:1fr}
+  .ans{min-height:70px;padding:10px 4px}
+  .ans .w{font-size:21px}
+  .two{grid-template-columns:1fr}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .bottom .hint{display:none}
+  .big.go{min-width:0}
+  .big{padding:11px 14px}
+  .coords code{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div id="lsBanner" class="banner hidden">Браузер не даёт сохранять работу. Нажимайте «Скачать CSV» после каждых нескольких точек.</div>
+
+<!-- ============ START ============ -->
+<section id="start" class="start hidden">
+  <h1>Разметка точек Archa</h1>
+  <p class="lead">Одна точка на экране. Всё сохраняется в этом браузере после каждого поля. В конце скачайте CSV и отправьте тимлиду.</p>
+
+  <div class="step">
+    <h3><b>1</b>Ваше имя</h3>
+    <input id="nameIn" class="txt" placeholder="например, Azamat" autocomplete="off">
+    <div id="nameOut" class="rule">Имя пойдёт в столбец labeler и в имя файла латиницей.</div>
+  </div>
+
+  <div class="step">
+    <h3><b>2</b>Ваш лист</h3>
+    <div id="drop" class="drop">
+      <div>Перетащите сюда свой файл <b>CSV</b> и, если есть, <b>KML</b> с тем же именем</div>
+      <div class="rule">KML нужен только для кнопок координат. Без него точки ищите по номеру в Google Earth Pro.</div>
+      <button id="pickBtn" class="big">Выбрать файлы</button>
+      <input id="fileIn" type="file" multiple accept=".csv,.kml,.txt" class="hidden">
+    </div>
+    <div id="loaded" class="loaded"></div>
+  </div>
+
+  <div id="resumeBox" class="step hidden"></div>
+
+  <button id="beginBtn" class="big go" style="width:100%" disabled>Начать <kbd>Enter</kbd></button>
+
+  <div id="savedBox" class="step hidden" style="margin-top:18px">
+    <h3>Сохранённая работа в этом браузере</h3>
+    <div id="savedList"></div>
+  </div>
+</section>
+
+<!-- ============ WORK ============ -->
+<section id="work" class="hidden">
+  <div class="top">
+    <div class="wrap">
+      <div class="pid" id="pid">R-000</div>
+      <div class="prog">
+        <div class="t"><span><b id="doneN">0</b> из <span id="totalN">0</span> готово</span><span id="timeTxt"></span></div>
+        <div class="bar"><i id="barI"></i></div>
+      </div>
+      <span class="status" id="saveTxt"></span>
+      <button class="tbtn" id="listBtn" title="Список точек (L)">Список <kbd>L</kbd></button>
+      <button class="tbtn main" id="dlBtn" title="Скачать CSV (Ctrl+S)">Скачать CSV</button>
+      <button class="tbtn" id="helpBtn" title="Клавиши">?</button>
+    </div>
+  </div>
+  <div id="secondBar" class="second hidden"></div>
+  <div class="coords"><div class="wrap" id="coordsRow"></div></div>
+
+  <div class="wrap">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Потеря леса 2018–2025 <span class="req">обязательно</span></h2>
+          <div class="answers">
+            <button class="ans" data-v="yes"><span class="w">Да</span><span class="s">yes <kbd>Y</kbd></span></button>
+            <button class="ans" data-v="no"><span class="w">Нет</span><span class="s">no <kbd>N</kbd></span></button>
+            <button class="ans" data-v="unclear"><span class="w">Неясно</span><span class="s">unclear <kbd>U</kbd></span></button>
+          </div>
+          <div class="rules3">
+            <p class="rule"><q>на снимке «до» кроны закрывают блок 30 × 30 м хотя бы наполовину, на снимке «после» их нет хотя бы на половине блока</q></p>
+            <p class="rule"><q>деревьев не было и нет, либо они стоят на снимке июля 2024 года или позже</q></p>
+            <p class="rule"><q>деревья стоят на последнем снимке, но он старше июля 2024 года; либо тень, облако, сдвиг кадров</q></p>
+          </div>
+        </div>
+
+        <div class="card yesonly" id="causeCard">
+          <h2>Причина <span class="req">при «да» обязательно</span></h2>
+          <div class="chips" id="causeChips"></div>
+          <p class="rule"><q>Причину (loss_cause) ставим только при yes</q></p>
+        </div>
+
+        <div class="card unconly" id="whyCard">
+          <h2>Почему неясно <span class="opt">по желанию, попадёт в комментарий</span></h2>
+          <div class="chips" id="whyChips"></div>
+        </div>
+        <div class="card">
+          <h2>Снимки <span class="opt">даты как в Google Earth: 2018-07-15, 15.07.2018 или 7/15/2018</span></h2>
+          <div class="dates">
+            <div class="drow" data-d="before">
+              <label for="d_before">«До» <span><q>снимок 2017 или 2018 года, ближайший к лету 2018</q></span></label>
+              <input id="d_before" autocomplete="off" placeholder="ДД.ММ.ГГГГ">
+              <div class="p"></div>
+            </div>
+            <div class="drow" data-d="lastTrees">
+              <label for="d_lastTrees">Позже деревья ещё видны <span>если есть: последний снимок с деревьями</span></label>
+              <input id="d_lastTrees" autocomplete="off" placeholder="ДД.ММ.ГГГГ, если есть">
+              <div class="p"></div>
+            </div>
+            <div class="drow yesonly" data-d="firstNo">
+              <label for="d_firstNo">Первый снимок без деревьев <span>только при «да»</span></label>
+              <input id="d_firstNo" autocomplete="off" placeholder="ДД.ММ.ГГГГ">
+              <div class="p"></div>
+            </div>
+            <div class="drow" data-d="after">
+              <label for="d_after">«После» <span><q>самый поздний чёткий снимок</q></span></label>
+              <input id="d_after" autocomplete="off" placeholder="ДД.ММ.ГГГГ">
+              <div class="p"></div>
+            </div>
+            <div class="drow" data-d="extra">
+              <label for="d_extra">Ещё даты <span>через «;», можно с пометкой: 2019-09-21 (облако)</span></label>
+              <input id="d_extra" autocomplete="off" placeholder="необязательно">
+              <div class="p"></div>
+            </div>
+          </div>
+          <div class="window yesonly" id="winTxt"></div>
+          <p class="rule">В файл: <code>imagery_dates</code> = все даты выше; при «да» <code>loss_year</code> = <q>последний снимок с деревьями .. первый снимок без них</q>. Клавиша <kbd>F</kbd> ставит курсор в первое поле.</p>
+        </div>
+
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Кроны сейчас <span class="opt">crown_cover</span></h2>
+          <div class="chips" id="coverChips"></div>
+          <p class="rule">Доля квадрата 30 × 30 м под кронами деревьев на самом позднем снимке. Отдельные деревья не считаются потерей.</p>
+        </div>
+
+        <div class="card">
+          <h2>Класс <span class="opt">по желанию</span></h2>
+          <div class="two">
+            <div><div class="lbl"><span>Сейчас</span><kbd>K</kbd></div><select id="class_2025"></select></div>
+            <div><div class="lbl"><span>В 2018</span><kbd>J</kbd></div><select id="class_2018"></select></div>
+          </div>
+          <div class="lbl"><span>Подпись (sublabel)</span></div>
+          <input id="sublabel" class="txt" list="subList" autocomplete="off" placeholder="riparian, elfin, pine, reed, terrace, village">
+          <datalist id="subList"><option value="riparian"><option value="elfin"><option value="pine"><option value="reed"><option value="terrace"><option value="village"></datalist>
+        </div>
+
+        <div class="card">
+          <h2>Уверенность</h2>
+          <div class="chips" id="confChips"></div>
+          <div class="lbl" style="margin-top:12px"><span>Где смотрели</span></div>
+          <div class="chips" id="srcChips"></div>
+        </div>
+
+        <div class="card">
+          <h2>Комментарий <kbd>T</kbd></h2>
+          <input id="comment" class="txt" autocomplete="off" placeholder="что видно, что мешало">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom" id="bottom">
+    <div class="wrap">
+      <div class="msgs" id="msgs"></div>
+      <button class="big back" id="backBtn" title="Назад (PageUp)">Назад</button>
+      <button class="big go" id="nextBtn">Сохранить и дальше <kbd>Enter</kbd></button>
+      <span class="hint"><kbd>Esc</kbd> выйти из поля, <kbd>?</kbd> все клавиши</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ LIST ============ -->
+<section id="list" class="hidden">
+  <div class="top"><div class="wrap"><div class="pid">Все точки</div><div class="prog"></div>
+    <button class="tbtn main" id="dlBtn2">Скачать CSV</button><button class="tbtn" id="closeList">К точке <kbd>L</kbd></button></div></div>
+  <div class="panel">
+    <div class="chips" style="margin-bottom:12px">
+      <button class="chip on" id="fAll">Все</button><button class="chip" id="fMiss">Только незаконченные</button>
+      <button class="chip" id="toDone">Итог</button><button class="chip" id="otherSheet">Другой лист</button>
+    </div>
+    <div id="listBody"></div>
+  </div>
+</section>
+
+<!-- ============ DONE ============ -->
+<section id="done" class="hidden">
+  <div class="top"><div class="wrap"><div class="pid">Итог</div><div class="prog"></div>
+    <button class="tbtn" id="doneToList">Список <kbd>L</kbd></button></div></div>
+  <div class="panel" id="doneBody"></div>
+</section>
+
+<div id="help" class="ovl hidden"><div class="box">
+  <h2 style="font-size:20px">Клавиши</h2>
+  <div class="keys">
+    <span><kbd>Y</kbd> <kbd>N</kbd> <kbd>U</kbd></span><span>Да, нет, неясно (работают и в русской раскладке)</span>
+    <span><kbd>1</kbd>…<kbd>5</kbd></span><span>При «да»: причина. При «неясно»: почему</span>
+    <span><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd></span><span>Кроны сейчас: &lt;10, 10-30, 30-60, &gt;60 %</span>
+    <span><kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Уверенность: низкая, средняя, высокая</span>
+    <span><kbd>G</kbd> <kbd>V</kbd> <kbd>B</kbd></span><span>Где смотрели: Google Earth, Wayback, оба</span>
+    <span><kbd>F</kbd></span><span>К датам снимков (дальше <kbd>Tab</kbd>)</span>
+    <span><kbd>K</kbd> <kbd>J</kbd></span><span>Класс сейчас и в 2018: нажмите, потом наберите код, например 12</span>
+    <span><kbd>T</kbd></span><span>Комментарий</span>
+    <span><kbd>C</kbd> <kbd>O</kbd> <kbd>M</kbd></span><span>Копировать координаты, открыть Esri Wayback, открыть Google Maps (одно и то же второе окно)</span>
+    <span><kbd>Enter</kbd></span><span>Сохранить и дальше (и в полях тоже)</span>
+    <span><kbd>PageUp</kbd> <kbd>PageDown</kbd></span><span>Назад и вперёд без проверки</span>
+    <span><kbd>L</kbd></span><span>Список точек и что не заполнено</span>
+    <span><kbd>Ctrl</kbd>+<kbd>S</kbd></span><span>Скачать CSV</span>
+    <span><kbd>Esc</kbd></span><span>Выйти из поля ввода, закрыть это окно</span>
+  </div>
+  <p class="rule">Правило 3: <q>Идём по списку сверху вниз, не выбирая «лёгкие». Если не успели, останавливаемся там, где остановились.</q></p>
+  <button class="big go" id="helpClose" style="width:100%;margin-top:10px">Понятно</button>
+</div></div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- constants (from tools/tally_blind_batch.py, score.py, SPEC 7.2)
+const FIELDS = ["point_id","class_2025","class_2018","sublabel","crown_cover","loss_2018_2025","loss_year","loss_cause",
+                "imagery_source","imagery_dates","confidence","labeler","comment"];
+const YES = new Set(["yes","y","да","ha","1","true"]);
+const NO = new Set(["no","n","нет","yo'q","yoq","0","false"]);
+const CAUSES = [["logging","рубка"],["construction","стройка"],["fire","пожар"],["degradation","деградация"],["unclear","неясно"]];
+const WHY = ["последний снимок с деревьями старше июля 2024","тень","облако","сдвиг кадров"];
+const COVERS = [["<10","KeyQ","Q"],["10-30","KeyW","W"],["30-60","KeyE","E"],[">60","KeyR","R"]];
+const CONFS = [["low","низкая","KeyA","A"],["medium","средняя","KeyS","S"],["high","высокая","KeyD","D"]];
+const SRCS = [["google_earth","Google Earth","KeyG","G"],["esri_wayback","Esri Wayback","KeyV","V"],["google_earth+esri_wayback","оба","KeyB","B"]];
+const CLASSES = [["11","арча и хвойные"],["12","лиственный лес"],["21","кустарник"],["31","сады, ряды деревьев"],["32","поля"],
+                 ["41","сухая трава, степь"],["42","субальпийский луг"],["51","скалы, голая земля"],["52","застройка"],["53","вода, камыш"]];
+// words that morning_update.py drops when it reads the person from a file name
+const STOPWORDS = new Set(["batch3","batch2","batch","a","b","c","second","pass","done","team","labels","label","final","sheet","csv",
+                           "filled","first","v2","v3","copy","new"]);
+const LS = "archaLabel.v1.";
+const MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+
+// ---------------------------------------------------------------- state
+let S = null;          // current session
+let pending = {sheets: [], kml: {}};   // files dropped on the start screen
+let tStart = Date.now();
+let lsOk = true;
+let listFilter = "all";
+let keyMode = null;    // "K" or "J" while a class code is typed
+let keyBuf = "";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function toast(t){ const e=$("toast"); e.textContent=t; e.classList.add("on"); clearTimeout(toast.h); toast.h=setTimeout(()=>e.classList.remove("on"),1800); }
+
+// ---------------------------------------------------------------- names
+const TR = {"а":"a","б":"b","в":"v","г":"g","д":"d","е":"e","ё":"yo","ж":"zh","з":"z","и":"i","й":"y","к":"k","л":"l","м":"m","н":"n","о":"o",
+  "п":"p","р":"r","с":"s","т":"t","у":"u","ф":"f","х":"kh","ц":"ts","ч":"ch","ш":"sh","щ":"sch","ъ":"","ы":"y","ь":"","э":"e","ю":"yu","я":"ya",
+  "ў":"o","қ":"q","ғ":"g","ҳ":"h","і":"i","ї":"yi","є":"ye"};
+function slugify(name){
+  return [...(name||"").toLowerCase()].map(c => c in TR ? TR[c] : c).join("").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
+}
+function nameProblem(slug){
+  if(!slug) return "Напишите имя.";
+  if(slug.length < 2 || !/[a-z]/.test(slug)) return "Имя слишком короткое.";
+  if(slug.includes("claude") || slug === "ai" || slug === "llm") return "Такое имя нельзя: по нему подсчёт решит, что это метки ИИ.";
+  if(STOPWORDS.has(slug)) return "Такое имя нельзя: скрипт подсчёта не узнает его в имени файла. Напишите своё имя.";
+  return "";
+}
+function cleanSheet(stem){
+  let s = stem.replace(/\s*\(\d+\)$/,"").replace(/[^A-Za-z0-9_]+/g,"_").replace(/_+/g,"_").replace(/^_|_$/g,"");
+  s = s.replace(/claude/ig,"");
+  return s || "sheet";
+}
+function fileName(){ return `labels_${S.slug}_${S.sheet}.csv`.replace(/claude/ig,""); }
+
+// ---------------------------------------------------------------- reading files (same tolerance as tally_blind_batch.read)
+function decode(buf){
+  const u8 = new Uint8Array(buf);
+  if(u8[0]===0xFF && u8[1]===0xFE) return new TextDecoder("utf-16le").decode(u8.subarray(2));
+  if(u8[0]===0xFE && u8[1]===0xFF) return new TextDecoder("utf-16be").decode(u8.subarray(2));
+  let t;
+  try { t = new TextDecoder("utf-8",{fatal:true}).decode(u8); } catch(e){ t = new TextDecoder("windows-1251").decode(u8); }
+  return t.replace(/^﻿/,"");
+}
+function parseCSV(text, sep){
+  const rows=[]; let row=[], cell="", q=false, i=0;
+  while(i<text.length){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){ cell+='"'; i+=2; continue; } q=false; i++; continue; }
+      cell+=c; i++; continue;
+    }
+    if(c==='"' && cell===""){ q=true; i++; continue; }
+    if(c===sep){ row.push(cell); cell=""; i++; continue; }
+    if(c==="\r"){ i++; continue; }
+    if(c==="\n"){ row.push(cell); rows.push(row); row=[]; cell=""; i++; continue; }
+    cell+=c; i++;
+  }
+  if(cell!=="" || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+function readSheet(name, text){
+  text = text.replace(/^[\r\n]+/,"");
+  if(/^sep=/i.test(text)) text = text.includes("\n") ? text.slice(text.indexOf("\n")+1) : "";
+  const head = (text.split(/\r?\n/).find(l=>l.trim()) || "");
+  const sep = [",",";","\t"].reduce((a,b)=> head.split(b).length > head.split(a).length ? b : a, ",");
+  const all = parseCSV(text, sep).filter(r => r.some(c => c.trim()!==""));
+  if(!all.length) throw new Error("файл пустой");
+  const header = all[0].map(h=>h.trim());
+  const low = header.map(h=>h.toLowerCase());
+  if(!low.includes("point_id")) throw new Error("нет столбца point_id: это не лист разметки");
+  for(const f of FIELDS) if(!low.includes(f)){ header.push(f); low.push(f); }
+  const rows = all.slice(1).map(cells => {
+    while(cells.length < header.length) cells.push("");
+    const v = {}; FIELDS.forEach(f => v[f] = (cells[low.indexOf(f)]||"").trim());
+    return {cells, v};
+  });
+  return {stem: name.replace(/\.[^.]+$/,""), header, low, rows};
+}
+function readKml(text){
+  const doc = new DOMParser().parseFromString(text, "application/xml");
+  const out = {};
+  for(const pm of doc.getElementsByTagName("Placemark")){
+    const n = pm.getElementsByTagName("name")[0];
+    const pt = pm.getElementsByTagName("Point")[0];
+    const co = pt ? pt.getElementsByTagName("coordinates")[0] : null;
+    if(!n || !co) continue;
+    const [lon, lat] = co.textContent.trim().split(/[\s,]+/).map(Number);
+    if(isFinite(lon) && isFinite(lat)) out[normId(n.textContent)] = [lon, lat];
+  }
+  return out;
+}
+function normId(s){
+  s = (s||"").trim().toUpperCase().replace(/Р/g,"P").replace(/Х/g,"X").replace(/ /g,"").replace(/_/g,"-").replace(/[–—]/g,"-");
+  const letters = [...s].filter(c=>/\p{L}/u.test(c)).join(""), digits = [...s].filter(c=>/\d/.test(c)).join("");
+  if(!letters || !digits) return s;
+  const n = parseInt(digits,10);
+  return letters + "-" + (letters==="CAL" ? String(n).padStart(2,"0") : String(n).padStart(3,"0"));
+}
+function lossOf(v){
+  const s = (v||"").trim().toLowerCase().replace(/^[ .!,;]+|[ .!,;]+$/g,"");
+  if(!s) return "";
+  return YES.has(s) ? "yes" : NO.has(s) ? "no" : "unclear";
+}
+
+// ---------------------------------------------------------------- dates
+function parseDate(raw){
+  const s = (raw||"").trim().replace(/\s+/g,"");
+  if(!s) return null;
+  let y,m=0,d=0,mt;
+  if((mt = s.match(/^(\d{4})[-./](\d{1,2})(?:[-./](\d{1,2}))?$/))){ y=+mt[1]; m=+mt[2]; d=mt[3]?+mt[3]:0; }
+  else if((mt = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/))){ d=+mt[1]; m=+mt[2]; y=+mt[3]; }
+  else if((mt = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/))){ m=+mt[1]; d=+mt[2]; y=+mt[3]; }  // Google Earth in English: M/D/YYYY
+  else if((mt = s.match(/^(\d{1,2})[./](\d{4})$/))){ m=+mt[1]; y=+mt[2]; }
+  else if((mt = s.match(/^(\d{4})$/))){ y=+mt[1]; }
+  else return {bad:true};
+  if(y<1990 || y>2026 || m<0 || m>12 || d<0 || d>31) return {bad:true};
+  const iso = y + (m ? "-" + String(m).padStart(2,"0") + (d ? "-" + String(d).padStart(2,"0") : "") : "");
+  const human = (d ? d + " " : "") + (m ? (d ? MONTHS[m-1] : ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"][m-1]) + " " : "") + y;
+  return {y,m,d,iso,ym: y + (m ? "-" + String(m).padStart(2,"0") : ""),key: y*10000 + m*100 + d, human};
+}
+const DKEYS = ["before","lastTrees","firstNo","after","extra"];
+
+// rows of an earlier, partly filled sheet: dates back into the fields
+function datesFromImport(r){
+  const h = {before:"",lastTrees:"",firstNo:"",after:"",extra:""};
+  const ly = r.v.loss_year;
+  let mt;
+  if((mt = ly.match(/^\s*(\S+)\s*\.\.\s*(\S+)\s*$/)) || (mt = ly.match(/^\s*(\d{4}(?:-\d{2})?)\s*[-–]\s*(\d{4}(?:-\d{2})?)\s*$/))){
+    const a = parseDate(mt[1]), b = parseDate(mt[2]);
+    if(a && !a.bad) h.lastTrees = a.iso;
+    if(b && !b.bad) h.firstNo = b.iso;
+  } else if(ly) r.rawYear = ly;
+  const parts = r.v.imagery_dates.split(";").map(x=>x.trim()).filter(Boolean);
+  const good = [], rest = [];
+  for(const p of parts){ const d = parseDate(p); (d && !d.bad ? good : rest).push(d && !d.bad ? d : p); }
+  const used = new Set([h.lastTrees, h.firstNo].filter(Boolean));
+  const b4 = good.filter(d => d.y===2017 || d.y===2018).sort((a,b)=>Math.abs(a.key-20180701)-Math.abs(b.key-20180701))[0];
+  if(b4){ h.before = b4.iso; used.add(b4.iso); }
+  const latest = good.slice().sort((a,b)=>b.key-a.key)[0];
+  if(latest && !used.has(latest.iso)){ h.after = latest.iso; used.add(latest.iso); }
+  if(h.lastTrees === h.before) h.lastTrees = "";
+  const extra = good.filter(d => !used.has(d.iso)).map(d=>d.iso).concat(rest);
+  h.extra = extra.join("; ");
+  return h;
+}
+
+// ---------------------------------------------------------------- session
+function newRow(sheet, x){
+  const r = {id: x.v.point_id, cells: x.cells, v: x.v, t: 0, ack: ""};
+  r.v.loss_2018_2025 = lossOf(r.v.loss_2018_2025);
+  r.h = datesFromImport(r);
+  r.isPoint = !!r.v.point_id;
+  return r;
+}
+function makeSession(slug, typed, sheet){
+  const st = cleanSheet(sheet.stem);
+  let base = st, fromName = null, mt;
+  if((mt = st.match(/^labels_([a-z0-9]+)_(.+)$/))){ fromName = mt[1]; base = mt[2]; }  // our own output, loaded again
+  const s = {v:1, id: slug + "|" + base, slug, typed, sheet: base, header: sheet.header, low: sheet.low,
+             rows: sheet.rows.map(x => newRow(base, x)), coords: {}, idx: 0, created: Date.now(), updated: Date.now(), lastSrc: ""};
+  s.second = /^(second_pass|team_second)_/i.test(base);
+  s.idx = Math.max(0, s.rows.findIndex(r => r.isPoint && status(r, s) !== "done"));
+  if(s.idx < 0 || !s.rows[s.idx] || !s.rows[s.idx].isPoint) s.idx = s.rows.findIndex(r=>r.isPoint);
+  return s;
+}
+function points(){ return S.rows.filter(r=>r.isPoint); }
+function store(){
+  if(!S) return;
+  S.updated = Date.now();
+  try{
+    localStorage.setItem(LS + "s:" + S.id, JSON.stringify(S));
+    const idx = JSON.parse(localStorage.getItem(LS + "index") || "{}");
+    const pts = points();
+    idx[S.id] = {sheet: S.sheet, slug: S.slug, updated: S.updated, done: pts.filter(r=>status(r)==="done").length, total: pts.length};
+    localStorage.setItem(LS + "index", JSON.stringify(idx));
+    localStorage.setItem(LS + "current", S.id);
+    lsOk = true; $("lsBanner").classList.add("hidden");
+    const t = new Date(); $("saveTxt").textContent = "сохранено " + String(t.getHours()).padStart(2,"0") + ":" + String(t.getMinutes()).padStart(2,"0") + ":" + String(t.getSeconds()).padStart(2,"0");
+  }catch(e){ lsOk = false; $("lsBanner").classList.remove("hidden"); }
+}
+function loadStored(id){ try{ return JSON.parse(localStorage.getItem(LS + "s:" + id)); }catch(e){ return null; } }
+function savedIndex(){ try{ return JSON.parse(localStorage.getItem(LS + "index") || "{}"); }catch(e){ return {}; } }
+
+// ---------------------------------------------------------------- checks (the labellers' rules of README_KIT.md)
+function dates(r){ const o={}; for(const k of DKEYS) o[k] = k==="extra" ? null : parseDate(r.h[k]); return o; }
+function check(r){
+  const e=[], w=[], miss=[], info=[];
+  const v = r.v, d = dates(r);
+  for(const k of ["before","lastTrees","firstNo","after"]) if(d[k] && d[k].bad) e.push({k, t:"Не понимаю дату «" + r.h[k] + "». Пишите 2018-07-15 или 15.07.2018."});
+  if(!v.loss_2018_2025){ e.push({k:"ans", t:"Выберите ответ: да, нет или неясно."}); miss.push("ответ"); }
+  if(v.loss_2018_2025==="yes"){
+    if(!d.before){ e.push({k:"before", t:"При «да» нужна дата снимка «до» (2017 или 2018 год)."}); miss.push("дата «до»"); }
+    if(!d.firstNo){ e.push({k:"firstNo", t:"При «да» нужна дата первого снимка без деревьев: из неё окно loss_year."}); miss.push("первый без деревьев"); }
+    if(!v.loss_cause){ e.push({k:"cause", t:"При «да» выберите причину (1–5). Не видно причины: «неясно» (5)."}); miss.push("причина"); }
+    const last = d.lastTrees && !d.lastTrees.bad ? d.lastTrees : d.before;
+    if(last && !last.bad && d.firstNo && !d.firstNo.bad && d.firstNo.key <= last.key)
+      e.push({k:"firstNo", t:"Первый снимок без деревьев должен быть позже последнего снимка с деревьями."});
+    if(d.before && !d.before.bad && d.before.y!==2017 && d.before.y!==2018)
+      w.push({k:"before", t:"Правило 4: «До» — снимок 2017 или 2018 года, ближайший к лету 2018. Здесь " + d.before.y + "."});
+    if(d.after && !d.after.bad && d.firstNo && !d.firstNo.bad && d.after.key < d.firstNo.key)
+      w.push({k:"after", t:"«После» раньше первого снимка без деревьев: проверьте даты."});
+    if(last && !last.bad && last.key < 20180600)
+      info.push("Последний снимок с деревьями старше июня 2018: такая точка считается, но в отчёте её посчитают отдельно (поправка 9).");
+  }
+  if(v.loss_2018_2025==="no"){
+    if(!d.after && !d.before){ e.push({k:"after", t:"Запишите хотя бы дату «после»: по ней решали."}); miss.push("дата «после»"); }
+    const trees = ["10-30","30-60",">60"].includes(v.crown_cover);
+    if(trees && d.after && !d.after.bad && d.after.key < 20240700)
+      w.push({k:"after", t:"Деревья стоят, а «после» старше июля 2024. Правило 7: это «неясно», не «нет»."});
+    if(trees && !d.after) w.push({k:"after", t:"Деревья стоят: по правилу 6 «нет» нужен снимок июля 2024 года или позже. Запишите его дату."});
+    if(d.before && !d.before.bad && d.before.y!==2017 && d.before.y!==2018)
+      w.push({k:"before", t:"Правило 4: «До» — снимок 2017 или 2018 года. Здесь " + d.before.y + "."});
+  }
+  if(v.loss_2018_2025 && !v.crown_cover) miss.push("кроны");
+  if(v.loss_2018_2025 && !v.confidence) miss.push("уверенность");
+  return {e, w, miss, info};
+}
+function touched(r){ return FIELDS.some(f => f!=="point_id" && f!=="labeler" && r.v[f]) || DKEYS.some(k=>r.h[k]); }
+function status(r){
+  if(!r.isPoint) return "skip";
+  if(!r.v.loss_2018_2025) return touched(r) ? "partial" : "empty";
+  return check(r).e.length ? "partial" : "done";
+}
+
+// ---------------------------------------------------------------- output (header and order of the sheet, UTF-8 with BOM)
+function windowStr(r){
+  const d = dates(r);
+  const last = d.lastTrees && !d.lastTrees.bad ? d.lastTrees : d.before;
+  if(!last || last.bad || !d.firstNo || d.firstNo.bad) return r.rawYear || "";
+  return last.ym + ".." + d.firstNo.ym;
+}
+function imageryStr(r){
+  const out = [];
+  for(const k of ["before","lastTrees","firstNo","after"]){
+    const d = parseDate(r.h[k]);
+    const s = d && !d.bad ? d.iso : (r.h[k]||"").trim();
+    if(s && !out.includes(s)) out.push(s);
+  }
+  for(const p of (r.h.extra||"").split(";").map(x=>x.trim()).filter(Boolean)){
+    const d = parseDate(p); const s = d && !d.bad ? d.iso : p;
+    if(!out.includes(s)) out.push(s);
+  }
+  return out.join("; ");
+}
+function outValue(r, f){
+  const v = r.v, yes = v.loss_2018_2025 === "yes";
+  switch(f){
+    case "point_id": return v.point_id;
+    case "loss_year": return yes ? windowStr(r) : "";
+    case "loss_cause": return yes ? v.loss_cause : "";
+    case "imagery_dates": return imageryStr(r);
+    case "labeler": return touched(r) ? S.slug : v.labeler;
+    default: return v[f] || "";
+  }
+}
+function cell(s){ s = s == null ? "" : String(s); return /[",\r\n;]/.test(s) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; }
+function csvText(){
+  const lines = [S.header.map(cell).join(",")];
+  for(const r of S.rows){
+    const cells = S.header.map((h,i) => { const f = S.low[i]; return FIELDS.includes(f) ? outValue(r, f) : (r.cells[i]||""); });
+    lines.push(cells.map(cell).join(","));
+  }
+  return "﻿" + lines.join("\r\n") + "\r\n";
+}
+function download(){
+  if(!S) return;
+  addTime(); store();
+  const blob = new Blob([csvText()], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = fileName();
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  toast("Скачан " + fileName() + " (папка «Загрузки»)");
+}
+
+// ---------------------------------------------------------------- time
+function addTime(){
+  if(!S) return;
+  const r = S.rows[S.idx]; const now = Date.now();
+  if(r && r.isPoint && $("work").offsetParent !== null) r.t += Math.min(now - tStart, 10*60*1000);
+  tStart = now;
+}
+function fmt(ms){ const s = Math.round(ms/1000); return s >= 3600 ? Math.floor(s/3600) + " ч " + Math.round((s%3600)/60) + " мин" : Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function timeLine(){
+  const pts = points(), r = S.rows[S.idx];
+  const times = pts.filter(p => status(p)==="done" && p.t > 15000).map(p=>p.t).sort((a,b)=>a-b);
+  const med = times.length >= 3 ? times[Math.floor(times.length/2)] : 120000;   // 2 minutes a point (README_KIT.md) until there are three
+  const left = pts.filter(p => status(p)!=="done").length;
+  const here = (r ? r.t : 0) + (Date.now() - tStart);
+  return "эта " + fmt(here) + ", в среднем " + fmt(med) + ", ещё ≈ " + (left ? fmt(left*med) : "0");
+}
+
+// ---------------------------------------------------------------- screens
+function show(id){ for(const s of ["start","work","list","done"]) $(s).classList.toggle("hidden", s!==id); window.scrollTo(0,0); }
+
+function chipRow(el, items, getOn, onClick){
+  el.innerHTML = items.map((it,i) => `<button class="chip" data-i="${i}">${it.html}</button>`).join("");
+  el.querySelectorAll(".chip").forEach(b => b.onclick = () => onClick(items[+b.dataset.i]));
+}
+function buildStatic(){
+  chipRow($("causeChips"), CAUSES.map((c,i)=>({v:c[0], html:`${c[1]} <small>${c[0]}</small> <kbd>${i+1}</kbd>`})), null, it => setField("loss_cause", S.rows[S.idx].v.loss_cause===it.v ? "" : it.v));
+  chipRow($("whyChips"), WHY.map((w,i)=>({v:w, html:`${w} <kbd>${i+1}</kbd>`})), null, it => addWhy(it.v));
+  chipRow($("coverChips"), COVERS.map(c=>({v:c[0], html:`${esc(c[0])} % <kbd>${c[2]}</kbd>`})), null, it => setField("crown_cover", it.v));
+  chipRow($("confChips"), CONFS.map(c=>({v:c[0], html:`${c[1]} <kbd>${c[3]}</kbd>`})), null, it => setField("confidence", it.v));
+  chipRow($("srcChips"), SRCS.map(c=>({v:c[0], html:`${c[1]} <kbd>${c[3]}</kbd>`})), null, it => setField("imagery_source", it.v));
+  $("class_2025").innerHTML = `<option value="">не указан</option>` + CLASSES.map(c=>`<option value="${c[0]}">${c[0]} ${c[1]}</option>`).join("");
+  $("class_2018").innerHTML = `<option value="">не указан</option><option value="same">same: как сейчас</option><option value="unclear">unclear</option>` + CLASSES.map(c=>`<option value="${c[0]}">${c[0]} ${c[1]}</option>`).join("");
+  document.querySelectorAll(".ans").forEach(b => b.onclick = () => setAnswer(b.dataset.v));
+  for(const k of DKEYS){
+    const inp = $("d_" + k);
+    inp.oninput = () => { S.rows[S.idx].h[k] = inp.value; afterEdit(); };
+  }
+  for(const f of ["class_2025","class_2018"]) $(f).onchange = () => setField(f, $(f).value);
+  $("sublabel").oninput = () => { S.rows[S.idx].v.sublabel = $("sublabel").value.trim(); afterEdit(); };
+  $("comment").oninput = () => { S.rows[S.idx].v.comment = $("comment").value; afterEdit(); };
+  $("nextBtn").onclick = saveNext;
+  $("backBtn").onclick = () => go(S.idx - 1);
+  $("listBtn").onclick = openList; $("closeList").onclick = () => openWork(); $("doneToList").onclick = openList;
+  $("dlBtn").onclick = download; $("dlBtn2").onclick = download;
+  $("helpBtn").onclick = () => $("help").classList.remove("hidden");
+  $("helpClose").onclick = () => $("help").classList.add("hidden");
+  $("fAll").onclick = () => { listFilter="all"; renderList(); };
+  $("fMiss").onclick = () => { listFilter="miss"; renderList(); };
+  $("toDone").onclick = openDone;
+  $("otherSheet").onclick = () => { localStorage.removeItem(LS + "current"); S = null; openStart(); };
+}
+
+function setAnswer(v){
+  const r = S.rows[S.idx];
+  r.v.loss_2018_2025 = r.v.loss_2018_2025 === v ? "" : v;
+  if(r.v.loss_2018_2025 && !r.v.imagery_source && S.lastSrc) r.v.imagery_source = S.lastSrc;   // as on the previous point; change with G / V / B
+  afterEdit(true);
+}
+function setField(f, v){
+  const r = S.rows[S.idx];
+  r.v[f] = v;
+  if(f === "imagery_source") S.lastSrc = v;
+  afterEdit(true);
+}
+function addWhy(w){
+  const r = S.rows[S.idx];
+  const c = r.v.comment.trim();
+  if(c.includes(w)) return;
+  r.v.comment = c ? c + "; " + w : w;
+  $("comment").value = r.v.comment;
+  afterEdit();
+}
+function afterEdit(){ const r = S.rows[S.idx]; r.ack = ""; store(); refresh(); }
+
+function renderPoint(){
+  const r = S.rows[S.idx];
+  $("pid").innerHTML = esc(r.id) + `<small>${pointNo(r)} по списку</small>`;
+  for(const k of DKEYS) $("d_" + k).value = r.h[k] || "";
+  $("class_2025").value = CLASSES.some(c=>c[0]===r.v.class_2025) ? r.v.class_2025 : "";
+  $("class_2018").value = ["same","unclear"].concat(CLASSES.map(c=>c[0])).includes(r.v.class_2018) ? r.v.class_2018 : "";
+  $("sublabel").value = r.v.sublabel || "";
+  $("comment").value = r.v.comment || "";
+  const c = S.coords[normId(r.id)];
+  if(c){
+    const ll = c[1].toFixed(6) + ", " + c[0].toFixed(6);
+    $("coordsRow").innerHTML = `<code id="ll">${ll}</code><button class="cbtn" id="cpy">Копировать <kbd>C</kbd></button>` +
+      `<button class="cbtn" id="wb">Esri Wayback <kbd>O</kbd></button><button class="cbtn" id="gm">Google Maps <kbd>M</kbd></button>`;
+    $("cpy").onclick = copyLL; $("wb").onclick = () => openImg("wayback"); $("gm").onclick = () => openImg("gmaps");
+  } else {
+    $("coordsRow").innerHTML = `<span class="nocoord">Найдите метку <b>${esc(r.id)}</b> в Google Earth Pro. Для кнопок координат перетащите сюда KML своего листа.</span>`;
+  }
+  refresh();
+}
+function pointNo(r){ return points().indexOf(r) + 1; }
+function refresh(){
+  if(!S) return;
+  const r = S.rows[S.idx], v = r.v, pts = points();
+  const doneN = pts.filter(p=>status(p)==="done").length;
+  $("doneN").textContent = doneN; $("totalN").textContent = pts.length;
+  $("barI").style.width = (pts.length ? 100*doneN/pts.length : 0) + "%";
+  $("timeTxt").textContent = timeLine();
+  document.querySelectorAll(".ans").forEach(b => b.classList.toggle("on", b.dataset.v === v.loss_2018_2025));
+  const yes = v.loss_2018_2025 === "yes", unc = v.loss_2018_2025 === "unclear";
+  document.querySelectorAll(".yesonly").forEach(e => e.classList.toggle("hidden", !yes));
+  $("whyCard").classList.toggle("hidden", !unc);
+  const on = (id, val) => $(id).querySelectorAll(".chip").forEach((b,i) => b.classList.toggle("on", val(i)));
+  on("causeChips", i => CAUSES[i][0] === v.loss_cause);
+  on("whyChips", i => (v.comment||"").includes(WHY[i]));
+  on("coverChips", i => COVERS[i][0] === v.crown_cover);
+  on("confChips", i => CONFS[i][0] === v.confidence);
+  on("srcChips", i => SRCS[i][0] === v.imagery_source);
+  const ck = check(r);
+  for(const k of DKEYS){
+    const row = document.querySelector(`.drow[data-d="${k}"]`), p = row.querySelector(".p");
+    if(k === "extra"){ p.textContent = ""; continue; }
+    const d = parseDate(r.h[k]);
+    p.className = "p" + (d && d.bad ? " bad" : "");
+    p.textContent = !d ? "" : d.bad ? "не понимаю дату" : d.human;
+    row.classList.toggle("need", ck.e.some(x => x.k === k && !d));
+  }
+  $("winTxt").textContent = "loss_year: " + (windowStr(r) || "появится, когда будут даты");
+  const msgs = [];
+  if(r.showMsgs){
+    for(const x of ck.e) msgs.push(`<div class="m e">${esc(x.t)}</div>`);
+    for(const x of ck.w) msgs.push(`<div class="m w">${esc(x.t)}${(r.ack||"").startsWith("pending:") ? " <b>Enter ещё раз: сохранить как есть.</b>" : ""}</div>`);
+  }
+  for(const t of ck.info) if(r.showMsgs) msgs.push(`<div class="m i">${esc(t)}</div>`);
+  $("msgs").innerHTML = msgs.join("");
+  $("work").style.paddingBottom = ($("bottom").offsetHeight + 16) + "px";
+}
+
+function go(i){
+  const pts = S.rows;
+  if(i < 0) { toast("Это первая точка"); return; }
+  while(i < pts.length && !pts[i].isPoint) i++;
+  if(i >= pts.length){ addTime(); store(); openDone(); return; }
+  addTime();
+  S.rows[S.idx].showMsgs = false;
+  S.idx = i; store(); renderPoint(); show("work");
+  const a = document.activeElement; if(a && a.blur) a.blur();
+}
+function saveNext(){
+  const r = S.rows[S.idx];
+  r.showMsgs = true;
+  const ck = check(r);
+  if(ck.e.length){
+    refresh();
+    const k = ck.e[0].k;
+    if(DKEYS.includes(k)) $("d_" + k).focus();
+
+    return;
+  }
+  const sig = ck.w.map(x=>x.t).join("|");
+  // a warning has to be read once: the next Enter on the same warnings saves
+  if(sig && r.ack !== sig){
+    if(r.ack === "pending:" + sig) r.ack = sig;
+    else { r.ack = "pending:" + sig; refresh(); return; }
+  }
+  r.showMsgs = false;
+  // next point that is not finished; the order of the sheet is kept
+  let j = S.idx + 1;
+  while(j < S.rows.length && !S.rows[j].isPoint) j++;
+  if(j >= S.rows.length){
+    const first = S.rows.findIndex(p => p.isPoint && status(p) !== "done");
+    addTime(); store();
+    if(first >= 0) toast("Остались незаконченные точки: см. итог");
+    openDone(); return;
+  }
+  go(j);
+}
+
+function copyLL(){
+  const t = $("ll") ? $("ll").textContent : ""; if(!t) return;
+  const done = () => toast("Скопировано: " + t + ". В Google Earth: вставить в поиск.");
+  if(navigator.clipboard && window.isSecureContext !== false) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done));
+  else fallbackCopy(t, done);
+}
+function fallbackCopy(t, done){ const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); try{ document.execCommand("copy"); }catch(e){} ta.remove(); done(); }
+function openImg(kind){
+  const c = S.coords[normId(S.rows[S.idx].id)]; if(!c) return;
+  const [lon, lat] = c;
+  const url = kind === "wayback"
+    ? `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon.toFixed(6)}%2C${lat.toFixed(6)}%2C18`
+    : `https://www.google.com/maps/@${lat.toFixed(6)},${lon.toFixed(6)},150m/data=!3m1!1e3`;
+  const w = window.open(url, "archa_imagery");   // one second window, reused for every point
+  if(w) w.focus();
+}
+
+// ---------------------------------------------------------------- list and summary
+function openList(){ addTime(); store(); renderList(); show("list"); }
+function openWork(){ tStart = Date.now(); renderPoint(); show("work"); }
+function renderList(){
+  $("fAll").classList.toggle("on", listFilter==="all"); $("fMiss").classList.toggle("on", listFilter==="miss");
+  const rows = S.rows.map((r,i)=>({r,i})).filter(x => x.r.isPoint);
+  const html = rows.filter(x => listFilter==="all" || status(x.r)!=="done").map(x => {
+    const r = x.r, st = status(r), ck = check(r), a = r.v.loss_2018_2025;
+    const miss = st === "empty" ? "не начата" : ck.e.length ? ck.e.map(e=>e.t.split(".")[0]).join("; ") : ck.miss.length ? "<span style='color:var(--muted)'>не обязательно: " + esc(ck.miss.join(", ")) + "</span>" : "";
+    return `<tr data-i="${x.i}" class="${x.i===S.idx?"cur":""}"><td>${pointNo(r)}</td><td><b>${esc(r.id)}</b></td>` +
+      `<td>${a ? `<span class="tag ${a}">${{yes:"да",no:"нет",unclear:"неясно"}[a]}</span>` : ""}</td>` +
+      `<td>${st==="done" ? "<span class='ok'>готово</span>" : "<span class='bad'>не готово</span>"}</td><td class="miss">${ck.e.length||st==="empty" ? esc(miss) : miss}</td></tr>`;
+  }).join("");
+  $("listBody").innerHTML = `<table><tr><th>№</th><th>Точка</th><th>Ответ</th><th></th><th>Чего не хватает</th></tr>${html || "<tr><td colspan=5>Все точки готовы.</td></tr>"}</table>`;
+  $("listBody").querySelectorAll("tr[data-i]").forEach(tr => tr.onclick = () => { S.idx = +tr.dataset.i; openWork(); store(); });
+}
+function openDone(){
+  const pts = points();
+  const c = {yes:0,no:0,unclear:0};
+  pts.forEach(p => { if(p.v.loss_2018_2025) c[p.v.loss_2018_2025]++; });
+  const notDone = pts.filter(p=>status(p)!=="done");
+  const noAns = notDone.filter(p=>!p.v.loss_2018_2025).length, half = notDone.length - noAns;
+  const total = pts.reduce((s,p)=>s+p.t,0);
+  $("doneBody").innerHTML = `
+    <h1>${notDone.length ? "Готово " + (pts.length-notDone.length) + " из " + pts.length : "Все " + pts.length + " точек готовы"}</h1>
+    <div class="stats">
+      <div class="stat"><b style="color:var(--yes)">${c.yes}</b><span>да (yes)</span></div>
+      <div class="stat"><b style="color:var(--no)">${c.no}</b><span>нет (no)</span></div>
+      <div class="stat"><b style="color:var(--unc)">${c.unclear}</b><span>неясно</span></div>
+      <div class="stat"><b>${notDone.length}</b><span>не закончено</span></div>
+    </div>
+    ${half ? `<p class="m w">${half} с ответом, но без обязательных дат или причины: ответ в файл попадёт, но лучше дописать.</p>` : ""}
+    ${notDone.length ? `<p>Не закончены:${notDone.slice(0,30).map(p=>`<a href="#" data-i="${S.rows.indexOf(p)}">${esc(p.id)}</a>`).join(", ")}${notDone.length>30?" …":""}.
+       Если время вышло, это нормально: правило 3 <q>Если не успели, останавливаемся там, где остановились.</q></p>` : ""}
+    <p class="rule">Время на разметку: ${fmt(total)}.</p>
+    <button class="big go" id="dl3" style="width:100%">Скачать CSV <kbd>Ctrl</kbd>+<kbd>S</kbd></button>
+    <div class="send">Отправьте файл <code>${esc(fileName())}</code> из папки «Загрузки» тимлиду в общий чат команды: файлом, не фото и не скриншотом.</div>
+    <button class="big back" id="backWork">Вернуться к точкам</button>`;
+  $("dl3").onclick = download;
+  $("backWork").onclick = () => openWork();
+  $("doneBody").querySelectorAll("a[data-i]").forEach(a => a.onclick = ev => { ev.preventDefault(); S.idx = +a.dataset.i; openWork(); });
+  show("done");
+}
+
+// ---------------------------------------------------------------- start screen
+async function takeFiles(files){
+  for(const f of files){
+    const text = decode(await f.arrayBuffer());
+    if(/\.kml$/i.test(f.name) || /^\s*<\?xml|<kml/i.test(text.slice(0,200))){
+      const k = readKml(text);
+      if(S && !$("work").classList.contains("hidden") || S && !$("list").classList.contains("hidden")){ mergeCoords(k, f.name); }
+      else { Object.assign(pending.kml, k); pending.kmlNames = (pending.kmlNames||[]).concat(f.name); }
+      continue;
+    }
+    let sh;
+    try{ sh = readSheet(f.name, text); }catch(e){ toast(f.name + ": " + e.message); if(!S) pendingNote(f.name + ": " + e.message, true); continue; }
+    if(S && $("start").classList.contains("hidden")) addSheetToSession(sh);
+    else { pending.sheets = pending.sheets.filter(x => x.stem !== sh.stem).concat([sh]); }
+  }
+  if(!S || !$("start").classList.contains("hidden")) renderStart();
+}
+function mergeCoords(k, name){
+  const ids = new Set(points().map(r=>normId(r.id)));
+  let n = 0; for(const [id,c] of Object.entries(k)) if(ids.has(id)){ S.coords[id] = c; n++; }
+  store(); renderPoint();
+  toast(n ? `Координаты: ${n} точек из ${name}` : `В ${name} нет точек этого листа`);
+}
+function addSheetToSession(sh){
+  const st = cleanSheet(sh.stem);
+  const have = new Set(points().map(r=>normId(r.id)));
+  const fresh = sh.rows.filter(x => x.v.point_id && !have.has(normId(x.v.point_id)));
+  if(!fresh.length){ toast("Все точки этого листа уже есть"); return; }
+  const box = document.createElement("div");
+  box.className = "ovl";
+  box.innerHTML = `<div class="box"><h2 style="font-size:20px">Добавить лист ${esc(st)}?</h2>
+    <p>${fresh.length} точек этого листа ещё нет в вашей работе. Они встанут в конец, в том порядке, как в файле; ${sh.rows.length - fresh.length} общих точек второй раз не спрашиваются.
+    Так один человек размечает batch2_A, а потом остаток batch2_B. Всё уйдёт в один файл.</p>
+    <div class="two"><button class="big go" id="addYes">Добавить</button><button class="big back" id="addNo">Отмена</button></div></div>`;
+  document.body.appendChild(box);
+  $("addNo").onclick = () => box.remove();
+  $("addYes").onclick = () => {
+    const idx = sh.low.map(f => S.low.indexOf(f));
+    for(const x of fresh){
+      const cells = S.header.map((h,i) => { const j = sh.low.indexOf(S.low[i]); return j >= 0 ? x.cells[j] : ""; });
+      S.rows.push(newRow(S.sheet, {cells, v: x.v}));
+    }
+    S.sheet = joinSheet(S.sheet, st);
+    store(); box.remove(); refresh(); toast(`Добавлено ${fresh.length} точек. Файл теперь: ${fileName()}`);
+  };
+}
+function joinSheet(a, b){
+  let i = 0; while(i < a.length && i < b.length && a[i] === b[i]) i++;
+  while(i > 0 && a[i-1] !== "_") i--;
+  return a + "_" + b.slice(i);
+}
+function pendingNote(t, bad){ pending.notes = (pending.notes||[]).concat([{t,bad}]); }
+function renderStart(){
+  const slug = slugify($("nameIn").value), prob = nameProblem(slug);
+  const sh = pending.sheets[pending.sheets.length-1];
+  if(sh && !$("nameIn").value){
+    const mt = cleanSheet(sh.stem).match(/^(?:second_pass|team_second)_([a-z0-9]+)/i) || cleanSheet(sh.stem).match(/^labels_([a-z0-9]+)_/);
+    const lab = sh.rows.map(r=>r.v.labeler).find(Boolean);
+    const guess = mt ? mt[1] : (lab || "");
+    if(guess){ $("nameIn").value = guess; return renderStart(); }
+  }
+  $("nameOut").innerHTML = !$("nameIn").value ? "Имя пойдёт в столбец labeler и в имя файла латиницей." :
+    prob ? `<span class="bad">${esc(prob)}</span>` : `В файле: <b>${esc(slug)}</b>`;
+  const lines = [];
+  for(const s of pending.sheets){
+    const n = s.rows.filter(r=>r.v.point_id).length, filled = s.rows.filter(r=>lossOf(r.v.loss_2018_2025)).length;
+    lines.push(`<div class="ok">Лист ${esc(cleanSheet(s.stem))}: ${n} точек${filled ? `, уже размечено ${filled}: продолжим с них` : ""}</div>`);
+  }
+  if(pending.sheets.length > 1) lines.push(`<div class="rule">Несколько листов: первый станет основным, точки остальных добавятся в конец без повторов (один человек на весь набор).</div>`);
+  const ids = new Set(pending.sheets.flatMap(s => s.rows.map(r=>normId(r.v.point_id))));
+  const kn = Object.keys(pending.kml).filter(id => ids.has(id)).length;
+  if(pending.kmlNames) lines.push(kn ? `<div class="ok">KML: координаты ${kn} из ${ids.size} точек</div>` : `<div class="bad">KML не подходит к листу (${esc(pending.kmlNames.join(", "))})</div>`);
+  else if(pending.sheets.length) lines.push(`<div class="rule">KML не загружен: координат не будет, точки ищите по номеру в Google Earth Pro. Можно добавить позже.</div>`);
+  for(const x of pending.notes||[]) lines.push(`<div class="${x.bad?"bad":"ok"}">${esc(x.t)}</div>`);
+  if(sh && /^(second_pass|team_second)_/i.test(cleanSheet(sh.stem))){
+    const who = cleanSheet(sh.stem).replace(/^(second_pass|team_second)_/i,"").toLowerCase();
+    lines.push(`<div class="rule">Это лист второго чтения для <b>${esc(who)}</b>. Те же правила, вслепую.</div>`);
+    if(slug && who && slug !== who) lines.push(`<div class="bad">Лист сделан для «${esc(who)}», а имя «${esc(slug)}». Это точно ваш лист? Имя должно быть как в первом проходе.</div>`);
+  }
+  $("loaded").innerHTML = lines.join("");
+  $("beginBtn").disabled = !(sh && !prob);
+  // resume choice
+  const rb = $("resumeBox");
+  if(sh && !prob){
+    const s0 = cleanSheet(pending.sheets[0].stem).replace(/^labels_[a-z0-9]+_/,"");
+    const old = loadStored(slug + "|" + s0);
+    if(old){
+      const d = old.rows.filter(r=>r.isPoint && statusOf(old, r)==="done").length;
+      rb.innerHTML = `<h3>В браузере уже есть ваша работа над ${esc(old.sheet)}: готово ${d} из ${old.rows.filter(r=>r.isPoint).length}</h3>
+        <div class="two"><button class="big go" id="resOld">Продолжить сохранённую</button><button class="big back" id="resNew">Начать из файла</button></div>
+        <p class="rule">«Начать из файла» заменит сохранённую работу тем, что записано в файле.</p>`;
+      rb.classList.remove("hidden");
+      $("resOld").onclick = () => { S = old; finishStart(false); };
+      $("resNew").onclick = () => begin(true);
+    } else rb.classList.add("hidden");
+  } else rb.classList.add("hidden");
+  // saved sessions
+  const idx = savedIndex(), keys = Object.keys(idx).sort((a,b)=>idx[b].updated-idx[a].updated);
+  $("savedBox").classList.toggle("hidden", !keys.length);
+  $("savedList").innerHTML = keys.map(k => `<div class="sess"><span><b>${esc(idx[k].sheet)}</b>, ${esc(idx[k].slug)}: готово ${idx[k].done} из ${idx[k].total}</span><button class="cbtn" data-k="${esc(k)}">Продолжить</button></div>`).join("");
+  $("savedList").querySelectorAll("button").forEach(b => b.onclick = () => { const s = loadStored(b.dataset.k); if(s){ S = s; finishStart(false); } });
+}
+function statusOf(sess, r){ const keep = S; S = sess; const st = status(r); S = keep; return st; }
+function begin(force){
+  const slug = slugify($("nameIn").value);
+  if(nameProblem(slug) || !pending.sheets.length) return;
+  const s0 = pending.sheets[0];
+  const id = slug + "|" + cleanSheet(s0.stem).replace(/^labels_[a-z0-9]+_/,"");
+  if(!force && loadStored(id)) return;   // the resume box asks first
+  S = makeSession(slug, $("nameIn").value.trim(), s0);
+  for(const sh of pending.sheets.slice(1)){
+    const have = new Set(points().map(r=>normId(r.id)));
+    const fresh = sh.rows.filter(x => x.v.point_id && !have.has(normId(x.v.point_id)));
+    for(const x of fresh){
+      const cells = S.header.map((h,i) => { const j = sh.low.indexOf(S.low[i]); return j >= 0 ? x.cells[j] : ""; });
+      S.rows.push(newRow(S.sheet, {cells, v: x.v}));
+    }
+    S.sheet = joinSheet(S.sheet, cleanSheet(sh.stem));
+  }
+  finishStart(true);
+}
+function finishStart(fresh){
+  const ids = new Set(points().map(r=>normId(r.id)));
+  for(const [id,c] of Object.entries(pending.kml)) if(ids.has(id)) S.coords[id] = c;
+  pending = {sheets: [], kml: {}};
+  if(fresh){ const i = S.rows.findIndex(r => r.isPoint && status(r) !== "done"); S.idx = i >= 0 ? i : S.rows.findIndex(r=>r.isPoint); }
+  store();
+  $("secondBar").classList.toggle("hidden", !S.second);
+  $("secondBar").textContent = S.second ? "Второе чтение: те же правила, вслепую. Не спрашивайте, что ответил первый." : "";
+  tStart = Date.now();
+  renderPoint(); show("work");
+}
+function openStart(){ pending = {sheets: [], kml: {}}; $("nameIn").value = ""; renderStart(); show("start"); }
+
+// ---------------------------------------------------------------- keys
+function inField(t){ return t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"); }
+document.addEventListener("keydown", ev => {
+  const help = !$("help").classList.contains("hidden");
+  if(ev.key === "Escape"){ if(help) $("help").classList.add("hidden"); const o = document.querySelector(".ovl:not(#help)"); if(o) o.remove(); if(document.activeElement) document.activeElement.blur(); keyMode = null; return; }
+  if((ev.ctrlKey || ev.metaKey) && ev.code === "KeyS"){ ev.preventDefault(); download(); return; }
+  if(!$("start").classList.contains("hidden")){
+    if(ev.key === "Enter" && !$("beginBtn").disabled){ ev.preventDefault(); begin(false); }
+    return;
+  }
+  if(help) return;
+  if(!S) return;
+  const onWork = !$("work").classList.contains("hidden");
+  if(ev.code === "KeyL" && !inField(ev.target) && !ev.ctrlKey && !ev.altKey){ ev.preventDefault(); $("list").classList.contains("hidden") ? openList() : openWork(); return; }
+  if(!onWork) return;
+  if(ev.key === "Enter"){
+    if(ev.target && ev.target.tagName === "BUTTON" && !ev.target.closest(".bottom")) { /* Enter on a focused chip: treat as save */ }
+    ev.preventDefault(); saveNext(); return;
+  }
+  if(ev.key === "PageUp" || (ev.altKey && ev.key === "ArrowLeft")){ ev.preventDefault(); go(S.idx - 1); return; }
+  if(ev.key === "PageDown" || (ev.altKey && ev.key === "ArrowRight")){ ev.preventDefault(); let j = S.idx + 1; go(j); return; }
+  if(inField(ev.target) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  const r = S.rows[S.idx], code = ev.code;
+  if(keyMode){
+    const dg = code.match(/^(?:Digit|Numpad)(\d)$/);
+    if(keyMode === "J" && code === "KeyS"){ setField("class_2018","same"); keyMode=null; ev.preventDefault(); return; }
+    if(dg){ keyBuf += dg[1]; ev.preventDefault();
+      if(keyBuf.length === 2){ const f = keyMode === "K" ? "class_2025" : "class_2018";
+        if(CLASSES.some(c=>c[0]===keyBuf)){ setField(f, keyBuf); $(f).value = keyBuf; toast((keyMode==="K"?"Класс сейчас: ":"Класс 2018: ") + keyBuf); }
+        else toast("Нет класса " + keyBuf);
+        keyMode = null; }
+      return; }
+    keyMode = null;
+  }
+  const dig = code.match(/^(?:Digit|Numpad)([1-9])$/);
+  if(dig){
+    const n = +dig[1];
+    if(r.v.loss_2018_2025 === "yes" && n <= CAUSES.length){ setField("loss_cause", CAUSES[n-1][0]); ev.preventDefault(); }
+    else if(r.v.loss_2018_2025 === "unclear" && n <= WHY.length){ addWhy(WHY[n-1]); refresh(); ev.preventDefault(); }
+    return;
+  }
+  const map = {KeyY:()=>setAnswer("yes"), KeyN:()=>setAnswer("no"), KeyU:()=>setAnswer("unclear"),
+    KeyF:()=>$("d_before").focus(), KeyT:()=>$("comment").focus(), KeyC:copyLL, KeyO:()=>openImg("wayback"), KeyM:()=>openImg("gmaps"),
+    KeyK:()=>{ keyMode="K"; keyBuf=""; toast("Класс сейчас: наберите код, например 12"); },
+    KeyJ:()=>{ keyMode="J"; keyBuf=""; toast("Класс 2018: код или S (как сейчас)"); }};
+  for(const c of COVERS) map[c[1]] = () => setField("crown_cover", c[0]);
+  for(const c of CONFS) map[c[2]] = () => setField("confidence", c[0]);
+  for(const c of SRCS) map[c[2]] = () => setField("imagery_source", c[0]);
+  if(ev.key === "?" || ev.code === "F1"){ ev.preventDefault(); $("help").classList.remove("hidden"); return; }
+  if(map[code]){ ev.preventDefault(); map[code](); }
+});
+
+// ---------------------------------------------------------------- drag and drop, boot
+["dragover","dragenter"].forEach(t => document.addEventListener(t, ev => { ev.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave","drop"].forEach(t => document.addEventListener(t, ev => { ev.preventDefault(); $("drop").classList.remove("over"); }));
+document.addEventListener("drop", ev => { if(ev.dataTransfer && ev.dataTransfer.files.length) takeFiles([...ev.dataTransfer.files]); });
+$("pickBtn").onclick = () => $("fileIn").click();
+$("fileIn").onchange = () => { takeFiles([...$("fileIn").files]); $("fileIn").value = ""; };
+$("nameIn").oninput = () => renderStart();
+$("beginBtn").onclick = () => begin(false);
+window.addEventListener("pagehide", () => { addTime(); store(); });
+setInterval(() => { if(S && !$("work").classList.contains("hidden")) $("timeTxt").textContent = timeLine(); }, 1000);
+
+buildStatic();
+(function boot(){
+  try{ localStorage.setItem(LS + "probe", "1"); localStorage.removeItem(LS + "probe"); }catch(e){ lsOk = false; $("lsBanner").classList.remove("hidden"); }
+  let cur = null; try{ cur = localStorage.getItem(LS + "current"); }catch(e){}
+  const s = cur ? loadStored(cur) : null;
+  if(s){ S = s; $("secondBar").classList.toggle("hidden", !S.second); $("secondBar").textContent = S.second ? "Второе чтение: те же правила, вслепую. Не спрашивайте, что ответил первый." : ""; tStart = Date.now(); renderPoint(); show("work"); }
+  else openStart();
+})();
+</script>
+</body>
+</html>
