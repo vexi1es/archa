@@ -35,7 +35,7 @@ CAUSE_ORDER = ["construction", "other_human_clearing", "natural_degradation", "f
 # The polygon and the period of the storyboard step "draw" (TEAM/pitch/video/storyboard.json, url
 # "#/map?area=poly:…&years=2019-2024"). draw_area_counts counts it the way the app does, so the narration says what
 # the screen shows. tools/morning_update.py warns when the storyboard and this constant differ.
-DRAW_AREA = {"polygon": [(70.235, 41.800), (70.315, 41.800), (70.315, 41.845), (70.235, 41.845)], "years": (2019, 2024)}
+DRAW_AREA = {"polygon": [(70.235, 41.800), (70.315, 41.800), (70.315, 41.845), (70.235, 41.845)], "years": (2019, 2025)}
 SEEN_FALLBACK = "no tree loss between 2018 and the latest image"
 
 
