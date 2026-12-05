@@ -109,11 +109,11 @@ def metric_text(m, what, unit="points"):
     return f"{what}: {word}{m['value']:.2f}{ci}{kn}"
 
 
-def recall_text(m, what):
+def recall_text(m, what, unit="reference-loss points"):
     if not m or m.get("value") is None or m.get("lo") is None or m.get("hi") is None:
         n = (m or {}).get("n")
-        return f"{what}: not measured yet" + (f" ({n} reference-loss points so far)" if n else "")
-    return metric_text(m, what, unit="reference-loss points")
+        return f"{what}: not measured yet" + (f" ({n} {unit} so far)" if n else "")
+    return metric_text(m, what, unit=unit)
 
 
 def r4(x):
@@ -122,6 +122,10 @@ def r4(x):
 
 def interval_text(lo, hi):
     return f"95 % {lo:.2f}–{hi:.2f}" if lo is not None and hi is not None else "no interval"
+
+
+def out_value(put, key):
+    return (put.out.get(key) or {}).get("value")
 
 
 def person_rows(inp):
@@ -184,6 +188,17 @@ def people_fields(inp, put):
             "results/validation_points.csv (rows labelled by a person, inside v3), Wilson interval")
     else:
         put("human_v3_precision", None, "pending: " + no_people, "results/validation.json loss[v3].precision")
+
+    # 1b. the same in the unit of the claim: random points (10 m pixels), k of n decided, Wilson on the points
+    hp = out_value(put, "human_v3_precision")
+    if hp:
+        lo, hi = wilson(hp["k"], hp["n"])
+        val = {"k": hp["k"], "n": hp["n"], "value": r4(hp["k"] / hp["n"]), "lo": r4(lo), "hi": r4(hi),
+               "status": hp["status"], "unit": "random point (10 m pixel) inside v3, read blind by a person"}
+        put("human_v3_points", val, f"{hp['k']} of {hp['n']} points, Wilson {interval_text(lo, hi)}",
+            "human_v3_precision k and n; Wilson interval on the points (the area estimate is human_v3_precision.value)")
+    else:
+        put("human_v3_points", None, "pending: " + no_people, "human_v3_precision")
 
     # 2. outcome counts
     yes_ids = [r["point_id"] for r in inp.get("product_points") or [] if r.get("person") == "yes"]
@@ -402,7 +417,7 @@ def build(inp):
     fm = forest[0] if forest else None
     if fm and fm["ua"].get("value") is not None:
         lines.append("- " + metric_text(fm["ua"], "Forest/non-forest mask (NDVI ≥ 0.45), user's accuracy") + "; "
-                     + recall_text(fm["pa"], "producer's accuracy") + ".")
+                     + recall_text(fm["pa"], "producer's accuracy", unit="reference-forest points") + ".")
     else:
         lines.append("- Forest/non-forest mask accuracy (map-independent points labelled by people): not measured yet.")
     controls, ctl = people_fields(inp, put)

@@ -93,13 +93,13 @@ def parse_pairs(items, role):
         name = name or person_of(path)
         if not name:
             raise Stop(f"cannot tell whose sheet {path} is: give it as name=path")
-        out.append({"name": name, "path": Path(path), "role": role})
+        out.append({"name": name, "path": Path(path).resolve(), "role": role})
     return out
 
 
 def from_dir(folder):
     out = []
-    for p in sorted(Path(folder).glob("*.csv")):
+    for p in sorted(Path(folder).resolve().glob("*.csv")):
         rows = tally.read(p)
         ids = [r.get("point_id", "") for r in rows if r.get("point_id")]
         kind = "team" if sum(tally.norm_id(i).startswith(("P-", "CAL-")) for i in ids) > len(ids) / 2 else "blind"
@@ -332,6 +332,9 @@ def main(argv=None):
 
 
 def update(a):
+    # every path absolute: the tools below run with the repository as their working folder
+    a.kit, a.deck_build = a.kit.resolve(), a.deck_build.resolve()
+    a.deck_out = a.deck_out.resolve() if a.deck_out else None
     kit = a.kit
     if not (kit / "batch_key.csv").exists():
         raise Stop(f"{kit / 'batch_key.csv'} not found: give the labelling kit folder with --kit")
@@ -568,11 +571,16 @@ def update(a):
             problems.append("the deck still lacks data fields: " + "; ".join(m[6:] for m in miss))
         deck_html = next((ln.split("deck: ", 1)[1].rsplit(" (", 1)[0] for ln in lines if ln.startswith("deck: ")), None)
         if deck_html and hp:
-            html = Path(deck_html).read_text(encoding="utf-8")
-            if f"people checked {hp['k']} of {hp['n']} of them blind" not in html:
-                problems.append(f"the deck does not say 'people checked {hp['k']} of {hp['n']}'")
+            text = re.sub(r"<[^>]+>", "", Path(deck_html).read_text(encoding="utf-8"))
+            m = (re.search(r"[Pp]eople checked (\d+) random points inside it blind: (\d+) are real", text)
+                 or re.search(r"[Pp]eople checked (\d+) of (\d+)", text))
+            if not m:
+                problems.append("the deck's claim sentence with people's k and n was not found")
             else:
-                say(f"  deck says: people checked {hp['k']} of {hp['n']} of them blind")
+                got = (int(m.group(2)), int(m.group(1))) if "random points" in m.group(0) else (int(m.group(1)), int(m.group(2)))
+                say(f"  deck says: {m.group(0)}")
+                if got != (hp["k"], hp["n"]):
+                    problems.append(f"the deck's claim has k, n = {got}, headline has {hp['k']}, {hp['n']}")
 
     say("")
     if problems:

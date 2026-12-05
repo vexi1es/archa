@@ -479,11 +479,11 @@ def agreement(pairs):
 # ---------- year and cause ----------
 
 def label_years(text):
-    s = (text or "").replace("–", "-").replace(" ", "")
-    parts = [p for p in s.split("-") if p.isdigit() and len(p) == 4]
-    if not parts:
+    # every four-digit year: "2017-2022", "2019", and the window of the labelling rule "2017-07..2022-09"
+    # (split on "-" alone read that as 2017 only)
+    ys = [int(y) for y in re.findall(r"(?<!\d)((?:19|20)\d\d)(?!\d)", text or "")]
+    if not ys:
         return None
-    ys = [int(p) for p in parts]
     return min(ys), max(ys)
 
 

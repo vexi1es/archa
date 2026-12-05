@@ -139,6 +139,11 @@
   "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
   "source": "results/validation.json loss[v3].precision"
  },
+ "human_v3_points": {
+  "value": null,
+  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
+  "source": "human_v3_precision"
+ },
  "human_v3_counts": {
   "value": null,
   "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",

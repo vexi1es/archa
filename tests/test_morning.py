@@ -167,6 +167,11 @@ def vp_row(pid, stratum, v2, v3, cat, src="person", lon="70.0", lat="41.6"):
 
 def test_people_fields_pending_without_people(inputs):
     v = copy.deepcopy(inputs["validation"])
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    v3["precision"]["labels"] = {"ai": 23}
+    for r in v["forest_mask"]:
+        r["ua"]["value"] = None
+    v.get("v3_precision_by_ai_tier", {})["person_labels"] = 0
     out, _ = headline.build({**inputs, "validation": v, "validation_points": [vp_row("P-282", 7, 1, 1, "correct", "ai")],
                              "product_points": None, "person_labels": None})
     for key in ("human_v3_precision", "human_v3_counts", "forest_mask_person", "ai_tier_person", "false_alarm_example"):
@@ -238,6 +243,17 @@ def test_draw_area_matches_the_storyboard_polygon_when_present():
 
 
 # ---------- scorer output
+
+def test_label_years_reads_the_window_of_the_labelling_rule():
+    from archa import score
+
+    assert score.label_years("2017-07..2022-09") == (2017, 2022)
+    assert score.label_years("2017-2022") == (2017, 2022)
+    assert score.label_years("2019") == (2019, 2019)
+    assert score.label_years("2018–2020") == (2018, 2020)
+    assert score.label_years("") is None and score.label_years("unclear") is None
+
+
 
 def test_scorer_writes_utf8_without_escapes(tmp_path):
     from archa import score
