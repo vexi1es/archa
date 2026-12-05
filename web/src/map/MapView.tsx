@@ -785,6 +785,15 @@ export function MapView({ active }: { active: boolean }) {
     // holes in the pictures (water, no clear view) must not glow pale on the quiet picture
     map.setPaintProperty('bg', 'background-color-transition', { duration: ms, delay: 0 });
     map.setPaintProperty('bg', 'background-color', quiet ? '#3a403c' : BRAND.sage);
+    // the forest map (dark green tiles) is lifted to a light, saturated green on the dark stage, so "this much is
+    // called forest" reads as clearly as the veil and the orange patches
+    for (const id of ['forest_2018', 'forest_2025']) {
+      const lid = `r-${id}`;
+      if (!map.getLayer(lid)) continue;
+      map.setPaintProperty(lid, 'raster-brightness-min', quiet ? 0.42 : 0);
+      map.setPaintProperty(lid, 'raster-saturation', quiet ? 0.55 : 0);
+      map.setPaintProperty(lid, 'raster-contrast', quiet ? 0.15 : 0);
+    }
     for (const id of FUNNEL_MASKS) {
       if (!map.getLayer(`r-${id}`)) continue;
       // the grey baseline as a light veil on the dark picture

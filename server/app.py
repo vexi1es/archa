@@ -425,11 +425,16 @@ def tour_state():
     for k, v in head.items():
         if isinstance(v, dict) and v.get("value") is not None and v.get("text"):
             values[f"headline.{k}"] = str(v["text"])
-    hp = head.get("human_v3_points") or {}
+    # people's numbers (tools/headline.py writes them under "value"; null until the morning count)
+    hp = (head.get("human_v3_points") or {}).get("value") or {}
     if hp.get("k") is not None and hp.get("n"):
         values["human.k"], values["human.n"] = str(hp["k"]), str(hp["n"])
         if hp.get("lo") is not None and hp.get("hi") is not None:
-            values["human.ci"] = f"{float(hp['lo']) * 100:.0f}–{float(hp['hi']) * 100:.0f} %"
+            values["human.ci"] = f"{float(hp['lo']):.2f}–{float(hp['hi']):.2f}"
+    for tier, key in (("high", "ai_tier_person"), ("other", "ai_tier_low_person")):
+        tv = (head.get(key) or {}).get("value") or {}
+        if tv.get("k") is not None and tv.get("n"):
+            values[f"human.tier_{tier}_k"], values[f"human.tier_{tier}_n"] = str(tv["k"]), str(tv["n"])
     alerts = _read_json("alerts/latest.json", {})
     n_new = sum(int(a.get("n_new") or 0) for a in alerts.get("acquisitions") or [] if a.get("district") == "Bostanlyk")
     if alerts:

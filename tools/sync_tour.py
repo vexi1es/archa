@@ -20,7 +20,7 @@ FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action", "xfade_ms", "drift",
 
 
 PENDING = "People are checking random points inside the map, blind"
-KNOWN = re.compile(r"^(sites|ha|ha_1|all_sites|all_ha|all_ha_1|baseline_ha|v2_ha|false_alarm|human\.(k|n|ci)|alerts\.(n_new|n_new_word)|headline\.[a-z0-9_]+"
+KNOWN = re.compile(r"^(sites|ha|ha_1|all_sites|all_ha|all_ha_1|baseline_ha|v2_ha|false_alarm|human\.(k|n|ci|tier_high_k|tier_high_n|tier_other_k|tier_other_n)|alerts\.(n_new|n_new_word)|headline\.[a-z0-9_]+"
                    r"|patch\.(id|area|year|cause_label|district)|group\.[a-z_]+\.(ha|sites|pct))$")
 BRACKETS = {"[k]": "{human.k}", "[n]": "{human.n}", "[lo–hi]": "{human.ci}", "[lo-hi]": "{human.ci}"}
 
