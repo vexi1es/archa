@@ -19,7 +19,7 @@ import type { Meta } from '@/api/types';
 import { geometryBBox, type BBox } from '@/lib/geo';
 import { flyMs } from '@/lib/motion';
 import { featureNames, resolveArea } from '@/lib/select';
-import { isBasemap } from '@/map/layers';
+import { isBasemap, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING } from '@/map/view';
 import { useView } from '@/map/viewStore';
@@ -203,7 +203,7 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
               : link.patch
                 ? 110
                 : FRAME_PADDING,
-            maxZoom: link.patch ? 15.5 : 13,
+            maxZoom: link.patch ? (d3 ? SITE_MAX_ZOOM - 0.3 : SITE_MAX_ZOOM) : 13,
             pitch,
             bearing,
           },

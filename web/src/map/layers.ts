@@ -27,6 +27,9 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 /** Sentinel-2 is 10 m: past z14 MapLibre over-zooms instead of asking for tiles, unless the layer says otherwise. */
 const DEFAULT_MAXZOOM = 14;
 export const OVERLAY_MAXZOOM = 15;
+export const PICTURE_MAXZOOM = 15;
+/** Closest camera on a site: the 10 m picture still holds; the outline keeps the smallest sites findable. */
+export const SITE_MAX_ZOOM = 14.8;
 
 /** Raster source of a meta layer with its own tileSize, zoom range and bounds (brief v1.1 §5.3). */
 export function rasterSource(l: LayerInfo): RasterSourceSpecification {
@@ -35,7 +38,8 @@ export function rasterSource(l: LayerInfo): RasterSourceSpecification {
     tiles: [tileUrl(l.tiles)],
     tileSize: l.tileSize === 512 ? 512 : 256,
     // overlays are 10 m (Hansen 30 m) masks: past z15 their tiles are only magnified, so MapLibre magnifies z15 itself
-    maxzoom: Math.min(isNum(l.maxzoom) ? l.maxzoom : DEFAULT_MAXZOOM, isBasemap(l) ? 16 : OVERLAY_MAXZOOM),
+    // the true-colour picture is a 10 m composite: z15 tiles magnified look crisper than the server's soft z16 ones
+    maxzoom: Math.min(isNum(l.maxzoom) ? l.maxzoom : DEFAULT_MAXZOOM, isBasemap(l) ? PICTURE_MAXZOOM : OVERLAY_MAXZOOM),
     attribution: l.attribution,
   };
   if (isNum(l.minzoom)) src.minzoom = l.minzoom;

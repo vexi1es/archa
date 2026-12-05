@@ -15,6 +15,7 @@ import { formatArea, formatInt } from '@/lib/format';
 import { DUR, EASE_EXIT, EASE_IN_OUT, EASE_OUT, exitDur, prefersReducedMotion, stagger } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
+import { useView } from '@/map/viewStore';
 import { cn } from '@/lib/utils';
 import { defaultBasemap } from '@/map/layers';
 import { useUi } from '@/store/ui';
@@ -28,7 +29,12 @@ const ListRoot = createContext<RefObject<HTMLUListElement | null> | null>(null);
 
 export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
   const meta = useMeta();
-  const sel = useSelection();
+  const selLive = useSelection();
+  // while the years play, the list holds still (no 200-row re-render per year); it catches up when playback ends
+  const playing = useView((s) => s.playing || s.tourPlaying);
+  const held = useRef(selLive);
+  if (!playing) held.current = selLive;
+  const sel = held.current;
   const selectedId = useUi((s) => s.selectedId);
   const hoveredId = useUi((s) => s.hoveredId);
   const select = useUi((s) => s.select);
@@ -259,7 +265,8 @@ const SiteRow = memo(function SiteRow({
           <span className="min-w-0 flex-1">
             {/* shared element: this id travels into the card's id pill when the row opens */}
             <motion.span
-              layoutId={`site-id-${p.id}`}
+              // only the row under the pointer or the keyboard cursor carries the shared id (not 226 of them)
+              layoutId={hovered || active ? `site-id-${p.id}` : undefined}
               transition={SHARED}
               className={cn('num line inline-block max-w-full align-middle text-[13.5px] font-semibold', active ? 'text-forest' : 'text-ink')}
             >
@@ -269,7 +276,7 @@ const SiteRow = memo(function SiteRow({
           <PriorityBadge level={p.priority_level} score={p.priority_score} reasons={p.priority_reasons} />
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
-          <motion.span layoutId={`site-area-${p.id}`} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
+          <motion.span layoutId={hovered || active ? `site-area-${p.id}` : undefined} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
             {formatArea(p.area)}
           </motion.span>
           <span aria-hidden>·</span>
