@@ -1,6 +1,7 @@
-# data: only the AOI snapshot and the run manifest are committed
+# data: only the AOI snapshot, the OSM roads of 5 Dec (tools/osm_roads.py) and the run manifest are committed
 data/*
 !data/aoi/
+!data/osm/
 !data/manifest.json
 .env
 .secrets/
@@ -15,3 +16,9 @@ web/dist/
 # demo tile cache (tools/demo_bundle.py fetch), published as a release asset, not in git
 tile_cache/
 logs/
+# outputs of tools/ee_exports (the committed copies are results/*.tif, results/hansen_*.csv, docs/rasters.md and
+# docs/hansen_comparison.md)
+tools/ee_exports/work/
+tools/ee_exports/*.csv
+tools/ee_exports/README_rasters.md
+tools/ee_exports/hansen_comparison.md

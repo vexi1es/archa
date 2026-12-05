@@ -1,0 +1,44 @@
+probe tile bostanlyk 3 3 (1792, 1792) 5.3s
+  forest_2018 {0: 2553192, 1: 391698, 255: 266374}
+  forest_2025 {0: 2797045, 1: 154298, 255: 259921}
+  loss_baseline {0: 2787850, 1: 154490, 255: 268924}
+  loss_v3 {0: 2941452, 1: 888, 255: 268924}
+  inside {0: 195196, 1: 3016068}
+  hansen_lossyear {0: 3211020, 3: 6, 6: 17, 7: 18, 8: 6, 9: 39, 18: 24, 19: 134}
+  hansen_treecover2000 {0: 3056340, 1: 1570, 2: 2230, 3: 3126, 4: 4015, 5: 226, 6: 3478, 7: 4789, 8: 594, 9: 1493, 10: 2059, 11: 3565}
+ EECU·s PeakMem Count  Description
+  3.423     52M    24  Algorithm Image.unmask computing pixels
+  1.338     49M     1  Reprojection precalculation between EPSG:4326 and EPSG:32642
+  0.235     33M   212  Loading assets: projects/mythical-harbor-455404-b7/assets/archa/p0_bostanlyk@1796475374399067
+  0.081    2.2M    14  Algorithm Image.load computing pixels
+  0.044    6.0M    53  Loading assets: projects/mythical-harbor-455404-b7/assets/archa/loss_v3_bostanlyk@1796479697950048
+  0.043     48k   255  (plumbing)
+  0.038     14k    16  no description available
+  0.027    2.5M    36  Loading assets: UMD/hansen/global_forest_change_2025_v1_13@1777573507020386
+  0.004     35k    21  Algorithm Image.unmask
+  0.002     15k    21  Algorithm Image.select
+  0.001     23k    18  Algorithm Image.addBands
+  0.001     16k    21  Algorithm Image.rename
+  0.001     20k    21  Algorithm Image.uint8
+  0.001     240     4  Algorithm Image.constant computing pixels
+  0.001      88    10  Reprojecting pixels from EPSG:32642 to EPSG:32642
+  0.000     176    14  Algorithm Image.uint8 computing pixels
+  0.000     120     4  Reprojecting pixels from EPSG:4326 to EPSG:32642
+  0.000    2.9k     6  Algorithm Image.constant
+  0.000    1.4k     5  Listing collection
+  0.000    3.0k     3  Algorithm Image.mask
+  0.000    3.3k     3  Algorithm Image.gt
+  0.000     18M     5  Computing image mask from geometry
+  0.000     288     2  Algorithm Image.gt computing pixels
+  0.000     208     2  Algorithm Image.mask computing pixels
+   -       1.1M     6  Loading assets: UMD/hansen/global_forest_change_2025_v1_13
+   -        46k    12  Loading assets: projects/mythical-harbor-455404-b7/assets/archa/p0_bostanlyk
+   -        43k    16  Algorithm Image.load
+   -        15k     6  Loading assets: projects/mythical-harbor-455404-b7/assets/archa/loss_v3_bostanlyk
+   -        12k    12  Loading assets: projects/mythical-harbor-455404-b7/assets/archa
+   -       2.5k     4  Loading assets: UMD/hansen
+
+tiles in both districts: 76
+TOTAL_EECU_S 5.240
+TILE_PX 3211264
+ALL_PX 219523362

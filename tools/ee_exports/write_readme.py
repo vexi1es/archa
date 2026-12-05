@@ -245,22 +245,34 @@ by their share inside it. The small differences between the columns come only fr
 
 ## Reproduce
 
+These scripts need an Earth Engine Cloud project (`EE_PROJECT`) that holds the Archa assets `p0_<district>` and
+`loss_v3_<district>`. The team's own assets are private: in another project, rebuild them first (last paragraph). Run
+the scripts in `tools/ee_exports/`; they write next to themselves (`.gitignore` keeps their outputs out of git).
+
 ```
-python make_rasters.py probe > probe.log   # one tile with an Earth Engine cost profile
-python make_rasters.py run                 # downloads 76 tiles from the assets, writes the GeoTIFFs and work/
-python write_readme.py
+cd tools/ee_exports
+python make_rasters.py probe > probe.log   # one tile with an EECU profile; PowerShell 5.1: cmd /c "python make_rasters.py probe > probe.log" (UTF-8)
+python make_rasters.py run                 # downloads 76 tiles from the assets, writes the six GeoTIFFs and work/
+python hansen_compare.py                   # Hansen GFC v1.13 against v3 and the baseline: hansen_comparison.csv, hansen_loss_by_year.csv
+python write_hansen_md.py                  # hansen_comparison.md
+python ee_usage.py                         # optional: EECU of your batch tasks -> ee_usage.json (the committed one is the 5 Dec log)
+python write_readme.py                     # this page, README_rasters.md (needs scipy, in requirements.txt)
 ```
 
-`make_rasters.py` reads the project's private assets `p0_<district>` (these six files) and `loss_v3_<district>` (only for
+The GeoTIFFs and the two CSV files correspond to the copies in `results/` (compare the SHA-256 above); the two pages
+correspond to `docs/rasters.md` and `docs/hansen_comparison.md`, which carry repository paths.
+`make_rasters.py` reads the assets `p0_<district>` (these six files) and `loss_v3_<district>` (only for
 `work/`, the input of the Hansen comparison). One full 1,792 × 1,792 tile cost {eecu_s:.2f} EECU-seconds in `probe.log`,
 {float(reproj.group(1)) if reproj else 0:.2f} of them for the EPSG:4326 → 32642 reprojection set-up, which each request pays again. The two districts hold
 {all_px / tile_px:.1f} such tiles of pixels, so the download costs about {est_s:,.0f} EECU-seconds (≈ {est_s / 3600:.1f} EECU-hours).
-Without access to the assets, rebuild them first (batch exports; costs on 5 Dec from `ee_usage.json`, in EECU-hours):
+Without access to the assets, rebuild them first (batch exports; costs on 5 Dec from `ee_usage.json`, in EECU-hours).
+Each command only queues tasks on Google's servers; `archa wait` blocks until they are done (exit code 1 if one failed):
 `archa baseline --level L1C bostanlyk zaamin` for p0 ({cost('archa_p0_bostanlyk', 'archa_p0_zaamin')}; it also queues the
-true-colour assets, {cost('archa_truecolor_bostanlyk', 'archa_truecolor_zaamin')}), then `archa patches --stage raster bostanlyk zaamin`
-({cost('archa_series_bostanlyk', 'archa_series_zaamin')}) and `archa v3-export` for loss_v3
+true-colour assets, {cost('archa_truecolor_bostanlyk', 'archa_truecolor_zaamin')}), `archa wait`, then `archa patches --stage raster bostanlyk zaamin`
+({cost('archa_series_bostanlyk', 'archa_series_zaamin')}), `archa wait`, then `archa v3-export` for loss_v3
 ({cost('archa_loss_v3_bostanlyk', 'archa_loss_v3_zaamin')}; it also queues the v3 patch tables,
-{cost('archa_patches_v3_bostanlyk', 'archa_patches_v3_zaamin')}): about {rebuild_total:.0f} EECU-hours in all, against the 150 a month of a Community project. The scripts read
+{cost('archa_patches_v3_bostanlyk', 'archa_patches_v3_zaamin')}) and `archa wait`: about {rebuild_total:.0f} EECU-hours in all, against the 150 a month of a
+Community project (`archa` = `python -m archa.cli` from the repository root with `PYTHONPATH=pipeline`). The scripts read
 `EE_PROJECT` and `ARCHA_REPO` from the environment.
 
 ## Credits

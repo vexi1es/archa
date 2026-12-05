@@ -20,6 +20,8 @@ Pillow==11.2.1
 # GeoTIFF products (tools/rasterize_loss.py, tools/make_geotiff.py)
 rasterio==1.4.4
 numpy==2.2.6
+# Raster documentation (tools/ee_exports/write_readme.py counts the patches cut by the district outline)
+scipy==1.15.3
 
 # Tests
 pytest==8.3.3

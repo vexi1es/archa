@@ -1,0 +1,151 @@
+{
+ "checked_at": "2026-12-05T18:17:38.119363+00:00",
+ "batch_eecu_h_by_month": {
+  "2026-12": 93.95
+ },
+ "monitoring": {
+  "error": "HTTP 403: the Cloud Monitoring API requires billing on this project, so online EECU use is not measured"
+ },
+ "tasks": [
+  {
+   "description": "archa_p0_tuning",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:31:55.869744Z",
+   "updated": "2026-12-05T12:39:23.230832Z",
+   "eecu_h": 0.796
+  },
+  {
+   "description": "archa_truecolor_tuning",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:31:56.944077Z",
+   "updated": "2026-12-05T12:42:30.517681Z",
+   "eecu_h": 0.587
+  },
+  {
+   "description": "archa_p0_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:37:51.766181Z",
+   "updated": "2026-12-05T12:56:14.593533Z",
+   "eecu_h": 16.405
+  },
+  {
+   "description": "archa_truecolor_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:37:52.696647Z",
+   "updated": "2026-12-05T12:55:15.719337Z",
+   "eecu_h": 7.613
+  },
+  {
+   "description": "archa_p0_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:37:55.068567Z",
+   "updated": "2026-12-05T13:07:53.002609Z",
+   "eecu_h": 5.168
+  },
+  {
+   "description": "archa_truecolor_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:37:55.749973Z",
+   "updated": "2026-12-05T13:04:21.354660Z",
+   "eecu_h": 2.992
+  },
+  {
+   "description": "archa_patches_tuning",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T12:43:28.870505Z",
+   "updated": "2026-12-05T13:06:51.682098Z",
+   "eecu_h": 24.186
+  },
+  {
+   "description": "archa_patches_bostanlyk",
+   "state": "FAILED",
+   "created": "2026-12-05T12:56:42.589909Z",
+   "updated": "2026-12-05T13:08:13.543250Z",
+   "eecu_h": 6.079
+  },
+  {
+   "description": "archa_patches_zaamin",
+   "state": "CANCELLED",
+   "created": "2026-12-05T13:08:09.236857Z",
+   "updated": "2026-12-05T13:13:36.139566Z",
+   "eecu_h": 0.016
+  },
+  {
+   "description": "archa_series_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:12:28.452823Z",
+   "updated": "2026-12-05T13:32:32.959498Z",
+   "eecu_h": 14.672
+  },
+  {
+   "description": "archa_series_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:12:34.109452Z",
+   "updated": "2026-12-05T13:31:35.726075Z",
+   "eecu_h": 6.877
+  },
+  {
+   "description": "archa_patches_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:32:39.168809Z",
+   "updated": "2026-12-05T13:34:47.426632Z",
+   "eecu_h": 2.916
+  },
+  {
+   "description": "archa_patches_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:32:40.567424Z",
+   "updated": "2026-12-05T13:33:28.895539Z",
+   "eecu_h": 0.221
+  },
+  {
+   "description": "archa_patches_tuning",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:32:41.645466Z",
+   "updated": "2026-12-05T13:34:47.111025Z",
+   "eecu_h": 0.725
+  },
+  {
+   "description": "archa_improved_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:32:43.460388Z",
+   "updated": "2026-12-05T13:40:48.687063Z",
+   "eecu_h": 0.217
+  },
+  {
+   "description": "archa_improved_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:32:45.115346Z",
+   "updated": "2026-12-05T13:54:51.890013Z",
+   "eecu_h": 0.097
+  },
+  {
+   "description": "archa_loss_v3_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:58:55.413916Z",
+   "updated": "2026-12-05T14:08:18.192908Z",
+   "eecu_h": 1.138
+  },
+  {
+   "description": "archa_patches_v3_bostanlyk",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:58:57.539771Z",
+   "updated": "2026-12-05T14:00:04.760921Z",
+   "eecu_h": 2.079
+  },
+  {
+   "description": "archa_loss_v3_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:58:58.300334Z",
+   "updated": "2026-12-05T14:04:41.213481Z",
+   "eecu_h": 0.305
+  },
+  {
+   "description": "archa_patches_v3_zaamin",
+   "state": "SUCCEEDED",
+   "created": "2026-12-05T13:58:59.897554Z",
+   "updated": "2026-12-05T14:05:14.040816Z",
+   "eecu_h": 0.857
+  }
+ ]
+}

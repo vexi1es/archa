@@ -127,6 +127,43 @@ def cmd_v3_export(args):
               "v3 table:", patches.export_series(name, region, name, kind="v3", suffix="_v3"))
 
 
+def cmd_v2_export(args):
+    """Queue the v2 loss rasters (assets improved_<district>: the woody-land rule, the funnel's 2,299 ha)."""
+    from . import aoi, patches
+
+    for name in ("bostanlyk", "zaamin"):
+        print(name, "v2 raster:", patches.export_improved_raster(name, aoi.district(name.capitalize())))
+
+
+def cmd_wait(args):
+    """Wait for queued batch tasks: until no task whose description starts with --prefix (created in the last
+    --hours) is waiting or running. Exit code 1 if the newest run of any of them failed or was cancelled, 2 on timeout."""
+    import sys
+    import time
+
+    since_ms = (time.time() - args.hours * 3600) * 1000
+    deadline = time.time() + args.timeout_h * 3600
+    while True:
+        newest = {}
+        for t in ee.data.getTaskList():  # newest first
+            d = t.get("description", "")
+            if d.startswith(args.prefix) and t.get("creation_timestamp_ms", 0) >= since_ms and d not in newest:
+                newest[d] = t
+        busy = sorted(d for d, t in newest.items() if t.get("state") in ("UNSUBMITTED", "READY", "RUNNING"))
+        bad = sorted(d for d, t in newest.items() if t.get("state") in ("FAILED", "CANCELLED", "CANCEL_REQUESTED"))
+        eecu_h = sum(t.get("batch_eecu_usage_seconds") or 0 for t in newest.values()) / 3600
+        print(time.strftime("%H:%M:%S"), f"{len(newest)} tasks '{args.prefix}*': {len(busy)} waiting or running, "
+              f"{len(bad)} failed, {eecu_h:.1f} EECU-hours so far", (", ".join(busy[:4]) if busy else ""), flush=True)
+        if not busy:
+            for d in bad:
+                print("FAILED:", d, newest[d].get("error_message", ""))
+            sys.exit(1 if bad else 0)
+        if time.time() > deadline:
+            print("timeout; still waiting or running:", ", ".join(busy))
+            sys.exit(2)
+        time.sleep(args.every)
+
+
 def cmd_process(args):
     from . import process
 
@@ -222,6 +259,13 @@ def main():
     pr.add_argument("--forest", action="store_true", help="also compute forest areas per unit from the P0 assets")
     pr.add_argument("--version", choices=["v2", "v3"], default="v3", help="which patch tables to read")
     sub.add_parser("v3-export", help="queue the v3 loss raster and v3 patch tables").set_defaults(func=cmd_v3_export)
+    sub.add_parser("v2-export", help="queue the v2 loss rasters (improved_<district>, the funnel's 2,299 ha)").set_defaults(func=cmd_v2_export)
+    w = sub.add_parser("wait", help="wait until the queued Earth Engine batch tasks are done (exit 1 if one failed)")
+    w.add_argument("--prefix", default="archa_", help="task descriptions to watch (default archa_)")
+    w.add_argument("--hours", type=float, default=24, help="only tasks created in the last N hours (default 24)")
+    w.add_argument("--every", type=int, default=60, help="seconds between checks (default 60)")
+    w.add_argument("--timeout-h", type=float, default=12, help="give up after N hours (default 12)")
+    w.set_defaults(func=cmd_wait)
     pr.set_defaults(func=cmd_process)
     s = sub.add_parser("sample-types", help="map-independent validation KML")
     s.add_argument("--zaamin", type=int, default=6, help="points per stratum in Zaamin")
