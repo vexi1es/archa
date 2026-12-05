@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Marker } from 'maplibre-gl';
 import { BellDot, ChevronDown, Crosshair, X } from 'lucide-react';
+import { useView } from '@/map/viewStore';
 import { useQuery } from '@tanstack/react-query';
 import { Segmented } from '@/components/Segmented';
 import { formatDate, formatInt } from '@/lib/format';
@@ -74,6 +75,8 @@ export function AlertsChip() {
   useEffect(() => {
     const check = () => {
       if (/[?&]alerts=1(?:&|$)/.test(window.location.hash)) setOpen(true);
+      // in a tour every step is a whole view: the next step without alerts=1 closes the panel
+      else if (useView.getState().touring) setOpen(false);
     };
     check();
     window.addEventListener('hashchange', check);
