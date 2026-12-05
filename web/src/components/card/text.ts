@@ -5,9 +5,10 @@ const MINUS = '−';
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const CONF_LABEL: Record<Conf, string> = {
-  high: 'High confidence',
-  medium: 'Medium confidence',
-  low: 'Low confidence',
+  // rule strength, not a validated confidence (blind labels disagree with it)
+  high: 'Rules matched: strong',
+  medium: 'Rules matched: partial',
+  low: 'Rules matched: weak',
 };
 
 /** Under the presumed cause, as on the deck: the cause is a guess until someone checks on the ground. */

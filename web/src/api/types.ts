@@ -135,6 +135,10 @@ export interface StatsUnit {
   forest_2018_ha: number | null;
   forest_2025_ha: number | null;
   analysed_share: number | null; // 0–1
+  /** the funnel: NDVI drop only (baseline), woody land one summer (v2), held two summers (v3 raster) */
+  loss_baseline_ha?: number | null;
+  loss_v2_candidates_ha?: number | null;
+  loss_v3_raster_ha?: number | null;
 }
 
 export interface Stats {
@@ -146,6 +150,9 @@ export interface Stats {
     loss_pct_forest_2018: number | null;
     patches: number;
     analysed_share: number | null; // share of the area with enough clear scenes
+    loss_baseline_ha?: number | null;
+    loss_v2_candidates_ha?: number | null;
+    loss_version?: string;
   } | null;
   units: StatsUnit[];
   by_year: { year: number; loss_ha: number; patches: number }[];
@@ -162,12 +169,12 @@ export interface Metric {
   /** present for precision, recall, ua, pa and missed_share when measured; never for F1 */
   k?: number;
   n?: number;
-  status: 'measured' | 'not_measured' | 'n_too_small';
+  status: 'measured' | 'not_measured' | 'n_too_small' | 'indicative';
 }
 
 export interface Validation {
   loss: {
-    version: 'baseline' | 'improved' | 'hansen';
+    version: string; // 'baseline' | 'v2' | 'v3' | 'hansen' (older runs: 'improved')
     precision: Metric;
     recall: Metric;
     f1: Metric;
@@ -175,11 +182,15 @@ export interface Validation {
   }[];
   loss_by_district: { district: string; version: string; precision: Metric; recall: Metric; f1: Metric }[];
   forest_mask: { product: string; ua: Metric; pa: Metric; f1: Metric }[];
-  sparse_canopy: { product: string; missed_share: Metric }[];
+  sparse_canopy: { product: string; district?: string; missed_share: Metric }[];
   n_points: number;
   labels_csv: string; // link to the labels CSV
   limitations: string[];
   command: string; // command that reproduces these numbers
+  /** who decided the loss labels behind the scores (score.py) */
+  label_source?: { person: number; ai: number };
+  year_agreement?: Metric;
+  cause_agreement?: Metric;
   types?: Record<string, unknown>; // P2 (§3.7): format to agree with vexi1es; no block without it
 }
 

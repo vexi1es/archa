@@ -105,7 +105,12 @@ export function selectPatches(
   return out;
 }
 
-/** Inspection order of the Loss sites list, the server's default order (meta.priority_rule):
+/** Order of the Loss sites list: largest patch first (a product decision, not an accuracy claim), then id. */
+export function byArea(a: PatchFeature, b: PatchFeature): number {
+  return b.properties.area - a.properties.area || a.properties.id.localeCompare(b.properties.id);
+}
+
+/** The server's priority order (meta.priority_rule), the server's default order (meta.priority_rule):
  *  flagged patches last, then priority score, then area, then id. */
 export function byPriority(a: PatchFeature, b: PatchFeature): number {
   const flagged = (f: PatchFeature) => (f.properties.flags?.length ? 1 : 0);

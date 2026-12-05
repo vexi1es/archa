@@ -97,7 +97,7 @@ export default function ValidationPage() {
       </PageSection>
 
       <PageSection index={4} kicker="Sparse canopy" title="Sparse canopy: the Zaamin test">
-        {body('the sparse-canopy test', (v) => <SparseCanopy rows={asList(v.sparse_canopy)} />, 2)}
+        {body('the sparse-canopy test', (v) => <SparseCanopy rows={asList(v.sparse_canopy).filter((r) => (r.district ?? 'Zaamin') === 'Zaamin')} />, 2)}
       </PageSection>
 
       <PageSection

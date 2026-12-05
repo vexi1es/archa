@@ -18,9 +18,11 @@ export function asList<T>(x: T[] | null | undefined): T[] {
 
 /** `plain` is the deck's word for each method (the "X of 10" sentences); `detail` names it technically. */
 const VERSIONS: Record<string, { plain: string; detail: string; rank: number }> = {
-  baseline: { plain: 'Simple method', detail: 'ΔNDVI threshold', rank: 0 },
-  improved: { plain: 'Archa', detail: 'improved', rank: 1 },
-  hansen: { plain: 'Hansen world map', detail: 'Hansen GFC', rank: 2 },
+  baseline: { plain: 'Simple method', detail: 'NDVI drop only (task baseline)', rank: 0 },
+  v2: { plain: 'Woody land, one summer', detail: 'v2, rejected', rank: 1 },
+  v3: { plain: 'Archa', detail: 'v3: forest lost, held two summers', rank: 2 },
+  improved: { plain: 'Archa', detail: 'improved', rank: 2 },
+  hansen: { plain: 'Hansen world map', detail: 'Hansen GFC', rank: 3 },
 };
 
 function versionKey(version: string | null | undefined): string {
@@ -46,12 +48,17 @@ export function versionDetail(version: string | null | undefined): string | null
 
 /** Our method gets the accent mark; the comparison methods stay neutral. */
 export function isOurs(version: string | null | undefined): boolean {
-  return version === 'improved';
+  return version === 'v3' || version === 'improved';
 }
 
 /** Products the run names as Archa's own (the forest mask table): "Archa forest mask". */
 export function isOurProduct(product: string | null | undefined): boolean {
   return typeof product === 'string' && /^\s*archa\b/i.test(product);
+}
+
+/** Archa's own row: v3 (the product) when the run has it, else the older "improved". */
+export function oursOf<T extends { version: string }>(rows: readonly T[]): T | undefined {
+  return rows.find((r) => r.version === 'v3') ?? rows.find((r) => r.version === 'improved');
 }
 
 /** The row of one method, when the run reports it. */

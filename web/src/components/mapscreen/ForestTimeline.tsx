@@ -1,4 +1,4 @@
-// Under the map: forest 2018 → 2025 for the area, and loss by year. The year bars ARE the period filter:
+// Under the map: the funnel from NDVI change to loss for the area, and loss by year. The year bars ARE the period filter:
 // click a year to look at it alone (again for every year), drag across bars for a range, Shift-click to extend.
 // Each bar is a button, so the keyboard does the same (Enter, Shift+Enter). The same period goes to the list,
 // the headline and the export.
@@ -35,43 +35,68 @@ export function ForestTimeline() {
   );
 }
 
+/** The task-minimum mask is "summer NDVI ≥ 0.45": it includes meadows and fields, so it is not a forest area. */
+const MASK_NOTE = (f2018: number | null, f2025: number | null) =>
+  `Task-minimum mask (summer NDVI ≥ 0.45, includes meadows and fields): ${f2018 === null ? '—' : formatInt(f2018)} ha in 2018, ` +
+  `${f2025 === null ? '—' : formatInt(f2025)} ha in 2025. Not a forest area.`;
+
+/**
+ * From NDVI change to loss (the run's funnel, all loss years): plain NDVI differencing with our first thresholds,
+ * then woody land seen in one summer (v2), then the product: forest lost and held two summers (v3).
+ * Each row narrows the one above; the last is the map. Districts and protected areas have their own figures.
+ */
 function ForestStat() {
   const stats = useStats();
   const area = useUi((s) => s.area);
   const forest = forestFor(area, stats.data);
   const custom = isCustomArea(area);
+  const f = forest?.funnel;
+  const rows = f
+    ? [
+        { label: 'NDVI drop only', ha: f.baseline, tip: 'Summer NDVI ≥ 0.45 in 2018 and a drop of ≥ 0.15 by 2025 (task baseline)' },
+        { label: 'Woody land, one summer', ha: f.v2, tip: 'Baseline on woody land, outside cropland (v2, rejected after a blind check)' },
+        { label: 'Held two summers', ha: f.v3, tip: 'Forest in 2018, not forest in 2024 and 2025 (v3, the map)' },
+      ]
+    : [];
 
   return (
-    <div className="flex w-[196px] shrink-0 flex-col justify-center 2xl:w-[230px]">
-      <p className="caps text-forest">Forest 2018 → 2025</p>
+    <div
+      className="flex w-[236px] shrink-0 flex-col justify-center 2xl:w-[270px]"
+      title={forest ? MASK_NOTE(forest.f2018, forest.f2025) : undefined}
+    >
+      <p className="caps line text-forest">From NDVI change to loss</p>
       {stats.error && !custom ? (
         <p className="mt-1.5 text-[12.5px] leading-5 text-ink-3">
-          Forest totals didn't load.{' '}
+          Loss totals didn't load.{' '}
           <button type="button" onClick={() => void stats.refetch()} className="font-semibold text-forest underline-offset-2 hover:underline">
             Retry
           </button>
         </p>
       ) : custom ? (
-        <p className="mt-1.5 line text-[12.5px] text-ink-3" title="Forest totals exist for districts and protected areas">
+        <p className="mt-1.5 line text-[12.5px] text-ink-3" title="Run totals exist for districts and protected areas">
           Not available for {areaLabel(area).toLowerCase()}
         </p>
       ) : forest === undefined ? (
         <div className="mt-2 flex flex-col gap-1.5">
+          <Skeleton className="h-4 w-40 rounded-md bg-ink/[0.07]" />
+          <Skeleton className="h-4 w-36 rounded-md bg-ink/[0.07]" />
           <Skeleton className="h-4 w-32 rounded-md bg-ink/[0.07]" />
-          <Skeleton className="h-4 w-28 rounded-md bg-ink/[0.07]" />
         </div>
-      ) : forest === null || (forest.f2018 === null && forest.f2025 === null) ? (
+      ) : !rows.some((r) => r.ha !== null) ? (
         <p className="mt-1.5 line text-[12.5px] text-ink-3">Not computed for this area yet</p>
       ) : (
-        <dl className="mt-1.5 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-0.5">
-          <dt className="num text-[12px] text-ink-3">2018</dt>
-          <dd className="num line text-[16px] font-semibold text-ink">
-            {forest.f2018 === null ? '—' : <CountUp value={forest.f2018} format={haText} />}
-          </dd>
-          <dt className="num text-[12px] text-ink-3">2025</dt>
-          <dd className="num line text-[16px] font-semibold text-forest">
-            {forest.f2025 === null ? '—' : <CountUp value={forest.f2025} format={haText} />}
-          </dd>
+        <dl className="mt-1.5 grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
+          {rows.map((r, i) => {
+            const last = i === rows.length - 1;
+            return (
+              <div key={r.label} className="contents" title={r.tip}>
+                <dt className={cn('line text-[12px]', last ? 'font-semibold text-ink' : 'text-ink-3')}>{r.label}</dt>
+                <dd className={cn('num line text-right', last ? 'text-[16px] font-semibold text-forest' : 'text-[13px] text-ink-2')}>
+                  {r.ha === null ? '—' : last ? <CountUp value={r.ha} format={haText} /> : `${formatInt(r.ha)} ha`}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       )}
     </div>

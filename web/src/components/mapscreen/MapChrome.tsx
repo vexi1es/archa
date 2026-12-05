@@ -18,7 +18,7 @@ import { CAUSES, CAUSE_ORDER, yearPalette } from '@/lib/colors';
 import { formatLat, formatLon } from '@/lib/format';
 import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { defaultBasemap, isBasemap } from '@/map/layers';
+import { defaultBasemap, isBasemap, overlayOpacity, shortLayerLabel } from '@/map/layers';
 import { useMapInstance } from '@/map/mapRef';
 import { fitArea } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
@@ -40,7 +40,7 @@ function groupOverlays(meta: Meta): TabGroup[] {
   const groups = new Map<string, TabGroup>();
   for (const l of meta.layers.filter((x) => !isBasemap(x))) {
     const key = l.id.replace(/_(?:19|20)\d{2}$/, '');
-    const label = l.title.replace(/\s*(?:19|20)\d{2}(?:\s*[–—\-→>]+\s*(?:19|20)\d{2})?\s*$/, '').trim() || l.title;
+    const label = shortLayerLabel(l.id) ?? (l.title.replace(/\s*(?:19|20)\d{2}(?:\s*[–—\-→>]+\s*(?:19|20)\d{2})?\s*$/, '').trim() || l.title);
     const g = groups.get(key) ?? { key, label, layers: [] };
     g.layers.push(l);
     groups.set(key, g);
@@ -327,10 +327,33 @@ function MapLegend({ meta }: { meta: Meta }) {
               {overlay.title}
             </p>
             <LayerLegend layer={overlay} />
+            <OverlayOpacity id={overlay.id} />
           </motion.div>
         ) : null}
       </AnimatePresence>
     </section>
+  );
+}
+
+/** Opacity of the shown overlay over the satellite picture (the tiles keep their baked colours). */
+function OverlayOpacity({ id }: { id: string }) {
+  const value = useUi((s) => s.opacity[id]) ?? overlayOpacity(id);
+  const setOpacity = useUi((s) => s.setOpacity);
+  return (
+    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
+      <span className="shrink-0">Opacity</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={Math.round(value * 100)}
+        onChange={(e) => setOpacity(id, Number(e.target.value) / 100)}
+        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest"
+        aria-label="Overlay opacity"
+      />
+      <span className="num w-9 shrink-0 text-right text-ink-2">{Math.round(value * 100)}%</span>
+    </label>
   );
 }
 

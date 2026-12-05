@@ -114,9 +114,11 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
           </h2>
           {!sel.isLoading && !sel.error ? <span className="num text-[13px] text-ink-3">{formatInt(total)}</span> : null}
         </div>
-        {meta.data?.priority_rule ? (
-          <OneLine text={meta.data.priority_rule} className="mt-0.5 text-[12px] text-ink-3" />
-        ) : null}
+        <OneLine
+          text="Sorted by area, largest first. Priority is a label, not a ranking."
+          tooltip={meta.data?.priority_rule ? `Sorted by area, largest first. Server priority rule: ${meta.data.priority_rule}` : undefined}
+          className="mt-0.5 text-[12px] text-ink-3"
+        />
       </div>
 
       {sel.error ? (

@@ -34,7 +34,6 @@ export function MapHeader() {
 
   const custom = isCustomArea(area);
   const forest = forestFor(area, stats.data);
-  const f2018 = forest?.f2018 ?? null;
   const share = custom || stats.error ? null : (forest?.analysed ?? null);
   const changed =
     period.from !== Math.min(...years) ||
@@ -83,7 +82,7 @@ export function MapHeader() {
             <span className="text-forest tabular-nums">
               <CountUp value={sel.summary.areaHa} format={formatHa} /> ha
             </span>{' '}
-            of forest lost between {period.from - 1} and {period.to}
+            of tree-cover loss between {period.from - 1} and {period.to}
           </>
         )}
       </h1>
@@ -101,20 +100,10 @@ export function MapHeader() {
               <span className="num font-semibold text-ink">{formatInt(sel.summary.count)}</span>{' '}
               {plural(sel.summary.count, 'patch', 'patches')} to check
             </span>
-            {f2018 ? (
-              <>
-                <Dot />
-                <span className="line min-w-0 shrink">
-                  <span className="num font-semibold text-ink">{formatPercent(sel.summary.areaHa / f2018, 2)}</span> of the
-                  2018 forest
-                </span>
-              </>
-            ) : custom ? (
-              <>
-                <Dot />
-                <span className="line min-w-0 shrink text-ink-3">no forest share for {areaLabel(area).toLowerCase()}</span>
-              </>
-            ) : null}
+            <Dot />
+            <span className="line min-w-0 shrink">
+              held two summers; causes presumed, <span className="font-semibold text-ink">each site needs a field check</span>
+            </span>
             <span className="hidden shrink-0 items-center gap-2 2xl:flex">
               <Dot />≈ <span className="num font-semibold text-ink">{formatInt(sel.summary.areaHa / FOOTBALL_FIELD_HA)}</span>{' '}
               football fields

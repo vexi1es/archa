@@ -13,7 +13,7 @@ import { formatInt, formatMetric } from '@/lib/format';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { CountUp } from './CountUp';
-import { asList, finite, outOfTen, rowOf, versionPlain } from './metric';
+import { asList, finite, oursOf, outOfTen, rowOf, versionPlain } from './metric';
 import { VIEWPORT } from './PageShell';
 
 type LossRow = Validation['loss'][number];
@@ -29,7 +29,7 @@ const BONE = 'bg-ink/[0.06]';
 export function ValidationHero({ v }: { v: Validation | null }) {
   const loading = v === null;
   const rows = v ? asList(v.loss) : [];
-  const ours = rowOf(rows, 'improved');
+  const ours = oursOf(rows);
   const others = (['baseline', 'hansen'] as const)
     .map((version) => rowOf(rows, version))
     .filter((r): r is LossRow => r !== undefined);
@@ -66,7 +66,7 @@ export function ValidationHero({ v }: { v: Validation | null }) {
           </>
         )}
       </div>
-      <HeroAside n={n} loading={loading} />
+      <HeroAside n={n} loading={loading} source={v?.label_source ?? null} />
     </div>
   );
 }
@@ -208,7 +208,8 @@ function Icon({ src, className }: { src: string; className?: string }) {
 /** "8 of 10" in large Deep Forest numerals, counting up as the pictograms fill. */
 function BigScore({ x, metric, shown }: { x: number | null; metric: Metric | null | undefined; shown: boolean }) {
   if (x === null) {
-    const text = formatMetric(metric);
+    // the full estimate, interval and counts sit in the line under the row; here only the verdict
+    const text = metric?.status === 'n_too_small' ? 'Too few points yet' : 'Not measured';
     return (
       <p className="shrink-0 text-[28px] leading-tight font-extrabold tracking-[-0.02em] text-ink-3 2xl:text-[32px]">
         {text.charAt(0).toUpperCase() + text.slice(1)}
@@ -260,7 +261,15 @@ function OutOfTen({ metric }: { metric: Metric | null | undefined }): ReactNode 
 }
 
 /** The target sketch on its blob, and the sample behind both rows. */
-function HeroAside({ n, loading }: { n: number | null; loading: boolean }) {
+function HeroAside({
+  n,
+  loading,
+  source,
+}: {
+  n: number | null;
+  loading: boolean;
+  source: Validation['label_source'] | null;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, VIEWPORT);
   return (
@@ -282,6 +291,14 @@ function HeroAside({ n, loading }: { n: number | null; loading: boolean }) {
           <p className="text-[17px] font-semibold text-ink-3">not reported</p>
         )}
         <p className="caps mt-2.5 text-ink">Labelled points</p>
+        {source && finite(source.person) && finite(source.ai) ? (
+          // who labelled them, said plainly: AI labels alone are not validation
+          <p className="mt-2 max-w-[220px] text-[12.5px] leading-[18px] text-ink-3 lg:@4xl:mx-auto">
+            <span className="num font-semibold text-ink-2">{source.person}</span> by people,{' '}
+            <span className="num font-semibold text-ink-2">{source.ai}</span> by an AI labeller
+            {source.person === 0 ? ': not yet checked by people' : ''}
+          </p>
+        ) : null}
       </div>
     </div>
   );

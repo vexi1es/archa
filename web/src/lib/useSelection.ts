@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import { useMeta, usePatches } from '@/api/client';
 import type { PatchFeature } from '@/api/types';
-import { byPriority, selectPatches, summarize, type SelectionSummary } from '@/lib/select';
+import { byArea, selectPatches, summarize, type SelectionSummary } from '@/lib/select';
 import { useUi } from '@/store/ui';
 
 export const DEFAULT_LOSS_YEARS: readonly number[] = [2019, 2020, 2021, 2022, 2023, 2024, 2025];
@@ -39,7 +39,7 @@ export function useSelection(): SelectionResult {
     if (!meta.data || !patches.data) return { all, inArea: [] as PatchFeature[], areaMissing: false };
     const sel = selectPatches(all, { area, period: ALL_YEARS, causes }, meta.data);
     if (!sel) return { all, inArea: [] as PatchFeature[], areaMissing: true };
-    sel.sort(byPriority);
+    sel.sort(byArea);
     return { all, inArea: sel, areaMissing: false };
   }, [meta.data, patches.data, area, causes]);
 

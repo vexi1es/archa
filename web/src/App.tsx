@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMeta } from '@/api/client';
 import { Sidebar } from '@/components/Sidebar';
 import { EASE_OUT } from '@/lib/motion';
+import { usePermalink } from '@/lib/permalink';
 import { useRoute } from '@/lib/route';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
@@ -19,6 +20,8 @@ export default function App() {
   useEffect(() => {
     if (meta.data) init(meta.data.years.loss);
   }, [meta.data, init]);
+  // map position, area, period and the open patch in the URL
+  usePermalink(meta.data);
 
   const onMap = route === 'map';
 

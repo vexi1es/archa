@@ -59,7 +59,7 @@ export const isYearLegend = (items: readonly LegendItem[]) =>
  * server does send always wins.
  */
 const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: LegendItem[] }[] = [
-  { test: /^forest_/, kind: 'categorical', items: [{ value: '1', color: '#1D4738', label: 'Forest' }] },
+  { test: /^forest_/, kind: 'categorical', items: [{ value: '1', color: '#1D4738', label: 'Summer NDVI ≥ 0.45 (task minimum, not only forest)' }] },
   {
     test: /^dndvi_/,
     kind: 'gradient',
@@ -69,7 +69,9 @@ const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: L
       { value: '0.3', color: '#1A9850', label: '≥ +0.30' },
     ],
   },
-  { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Loss' }] },
+  { test: /^loss_v3/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Forest lost, held two summers (the map)' }] },
+  { test: /^loss_improved/, kind: 'categorical', items: [{ value: '1', color: '#E8A33D', label: 'Woody land, one summer (v2)' }] },
+  { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#87938B', label: 'NDVI drop ≥ 0.15 (task baseline)' }] },
   { test: /^hansen/, kind: 'categorical', items: [{ value: '1', color: '#E8590C', label: 'Hansen GFC loss' }] },
 ];
 
@@ -82,6 +84,17 @@ export function layerLegend(l: LayerInfo): { items: LegendItem[]; kind: LayerInf
   }
   const f = FALLBACK_LEGENDS.find((x) => x.test.test(l.id));
   return f ? { items: f.items, kind: f.kind } : { items: [], kind: 'categorical' };
+}
+
+/** Short names for the map tabs; the full title stays in the tab's tooltip and the legend. */
+export function shortLayerLabel(id: string): string | null {
+  if (id.startsWith('forest_')) return 'Forest mask';
+  if (id.startsWith('dndvi')) return 'NDVI change';
+  if (id === 'loss_v3') return 'Loss map';
+  if (id === 'loss_improved') return 'v2 candidates';
+  if (id.startsWith('loss_')) return 'NDVI baseline';
+  if (id.startsWith('hansen')) return 'Hansen loss';
+  return null;
 }
 
 /** Overlay opacity over the true-colour background, by layer kind. */

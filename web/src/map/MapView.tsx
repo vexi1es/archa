@@ -284,6 +284,7 @@ export function MapView({ active }: { active: boolean }) {
   const colorBy = useUi((s) => s.colorBy);
   const showPatches = useUi((s) => s.showPatches);
   const overlays = useUi((s) => s.overlays);
+  const opacity = useUi((s) => s.opacity);
   const basemapPref = useUi((s) => s.basemap);
   const selectedId = useUi((s) => s.selectedId);
   const selectSource = useUi((s) => s.selectSource);
@@ -449,6 +450,15 @@ export function MapView({ active }: { active: boolean }) {
     }
     for (const id of PATCH_LAYERS) map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
   }, [map, ready, meta.data, basemapId, overlays, showPatches]);
+
+  // ---- overlay opacity (legend slider)
+  useEffect(() => {
+    if (!map || !ready || !meta.data) return;
+    for (const l of meta.data.layers) {
+      if (isBasemap(l) || !map.getLayer(`r-${l.id}`)) continue;
+      map.setPaintProperty(`r-${l.id}`, 'raster-opacity', opacity[l.id] ?? overlayOpacity(l.id));
+    }
+  }, [map, ready, meta.data, opacity]);
 
   // ---- selected outline
   useEffect(() => {
