@@ -5,11 +5,11 @@
   "steps": [
     {
       "id": "claim",
-      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025",
       "caption": "{baseline_ha} of raw NDVI alarms narrowed to {all_sites} sites, {all_ha_1} to check",
       "ms": 10000,
       "fly_ms": 1500,
-      "drift": 0.04,
+      "drift": 0.12,
       "spot": [
         {
           "target": "funnel",
@@ -24,7 +24,7 @@
       "ms": 6500,
       "fly_ms": 2500,
       "xfade_ms": 600,
-      "drift": 0.04
+      "drift": -0.12
     },
     {
       "id": "pic-2025",
@@ -33,7 +33,7 @@
       "ms": 5500,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04,
+      "drift": 0.12,
       "spot": [
         {
           "target": "base-year",
@@ -48,7 +48,7 @@
       "ms": 12000,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04,
+      "drift": -0.12,
       "spot": [
         {
           "target": "funnel-baseline",
@@ -63,7 +63,7 @@
       "ms": 5000,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04
+      "drift": 0.12
     },
     {
       "id": "gate-v2",
@@ -72,7 +72,7 @@
       "ms": 9000,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04,
+      "drift": -0.12,
       "spot": [
         {
           "target": "funnel-v2",
@@ -87,7 +87,7 @@
       "ms": 12000,
       "fly_ms": 0,
       "xfade_ms": 600,
-      "drift": 0.04,
+      "drift": 0.12,
       "spot": [
         {
           "target": "funnel-v3",
@@ -97,11 +97,11 @@
     },
     {
       "id": "draw",
-      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2025&layer=loss_v3&pic=2025",
+      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2025&layer=none&pic=2025",
       "caption": "Draw any area: {sites} sites, {ha}",
       "ms": 10000,
       "fly_ms": 2200,
-      "drift": 0.04,
+      "drift": -0.12,
       "spot": [
         {
           "target": "headline",
@@ -111,11 +111,11 @@
     },
     {
       "id": "card",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025&3d=1",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none&pic=2025&3d=1",
       "caption": "{patch.id}: {patch.area}, lost in {patch.year}, {patch.cause_label}",
       "ms": 12000,
       "fly_ms": 3000,
-      "drift": 0.04,
+      "drift": 0.12,
       "spot": [
         {
           "target": "card-before-after",
@@ -125,7 +125,7 @@
     },
     {
       "id": "card-compare",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none",
       "caption": "Summer 2018 on the left, 2025 on the right. Presumed, not proven: requires field check",
       "ms": 12000,
       "fly_ms": 1200,
@@ -148,18 +148,18 @@
     },
     {
       "id": "false-alarm",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2022-0004&layer=loss_v3&pic=2025",
+      "url": "#/map?years=2019-2025&patch=BOS-2022-0004&layer=none&pic=2025",
       "caption": "An honest false alarm: it passes all three gates, but the person who checked it found no tree loss",
       "ms": 11000,
       "fly_ms": 2500,
-      "drift": 0.04,
+      "drift": -0.12,
       "variants": {
         "pending": {
           "skip": true
         },
         "result": {
           "caption": "An honest false alarm: it passes all three gates, but the person who checked it found no tree loss",
-          "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch={false_alarm}&layer=loss_v3&pic=2025"
+          "url": "#/map?years=2019-2025&patch={false_alarm}&layer=none&pic=2025"
         }
       },
       "spot": [
@@ -175,11 +175,11 @@
     },
     {
       "id": "catch-miss",
-      "url": "#/map?years=2019-2025&layer=loss_v3&color=cause&pic=2025",
+      "url": "#/map?years=2019-2025&layer=none&color=cause&pic=2025",
       "caption": "{group.construction.pct} of the mapped area: presumed clearing for construction, the footprint the brief names",
       "ms": 8000,
       "fly_ms": 2200,
-      "drift": 0.04,
+      "drift": 0.12,
       "spot": [
         {
           "target": "cause-construction",
@@ -189,11 +189,11 @@
     },
     {
       "id": "zaamin",
-      "url": "#/map?area=district:Zaamin&years=2019-2025&layer=loss_v3&pic=2025",
+      "url": "#/map?area=district:Zaamin&years=2019-2025&layer=none&pic=2025",
       "caption": "Missed: two known wildfires, and open juniper in Zaamin",
       "ms": 7000,
       "fly_ms": 2200,
-      "drift": 0.04
+      "drift": -0.12
     },
     {
       "id": "validation",
@@ -201,9 +201,12 @@
       "caption": "People are checking random points inside the map, blind",
       "ms": 13000,
       "fly_ms": 500,
+      "action": "scroll",
+      "scroll_to": "How the check works",
       "variants": {
         "pending": {
-          "caption": "People are checking random points inside the map, blind"
+          "caption": "People are checking random points inside the map, blind",
+          "ms": 9000
         },
         "result": {
           "caption": "{human.k} of {human.n} random points inside the map, read blind by people: real loss. Wilson 95 % {human.ci}"
@@ -222,11 +225,13 @@
     },
     {
       "id": "ai-opinion",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none&pic=2025",
       "caption": "AI second opinion: AlphaEarth embeddings. Tested by people, not validation",
       "ms": 7000,
       "fly_ms": 2000,
-      "drift": 0.04,
+      "action": "scroll",
+      "drift": 0.12,
+      "scroll_to": "ai-badge",
       "spot": [
         {
           "target": "ai-badge",
@@ -236,10 +241,11 @@
     },
     {
       "id": "alerts",
-      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&alerts=1",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025&alerts=1",
       "caption": "Experimental alerts: {alerts.n_new} candidates from one summer scene, none validated",
       "ms": 8000,
       "fly_ms": 1500,
+      "drift": -0.12,
       "spot": [
         {
           "target": "alerts-panel",
@@ -249,24 +255,25 @@
     },
     {
       "id": "export",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
-      "caption": "Export for the field: GeoJSON, Shapefile, GeoPackage, GeoTIFF, CSV",
+      "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=none&pic=2025&export=1",
+      "caption": "Export for the field, one zip: GeoJSON, Shapefile, CSV, KML for Google Earth, GPX for a GPS or phone",
       "ms": 8000,
       "fly_ms": 0,
-      "drift": 0.04,
+      "drift": 0.12,
       "spot": [
         {
-          "target": "export",
+          "target": "export-dialog",
           "at_ms": 600
         }
       ]
     },
     {
       "id": "end",
-      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025",
+      "url": "#/map?years=2019-2025&layer=none&pic=2025",
       "caption": "",
       "ms": 4000,
-      "fly_ms": 0
+      "fly_ms": 0,
+      "drift": -0.12
     }
   ]
 }

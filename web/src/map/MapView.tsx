@@ -768,10 +768,12 @@ export function MapView({ active }: { active: boolean }) {
   // ---- funnel scene: while a funnel mask (baseline, v2, loss) is the shown overlay, the pictures go quiet
   // (desaturated, darker) so the mask reads from the back of a room; v3 sites get a pulsing lime ring
   const funnelMask = useMemo(() => Object.keys(overlays).find((id) => overlays[id] && FUNNEL_MASKS.includes(id)) ?? null, [overlays]);
+  // the forest map belongs to the same dark stage (it sits between the funnel's gates)
+  const quietStage = useMemo(() => !!funnelMask || Object.keys(overlays).some((id) => overlays[id] && id.startsWith('forest_')), [overlays, funnelMask]);
   useEffect(() => {
     if (!map || !ready || !meta.data) return;
     const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
-    const quiet = !!funnelMask;
+    const quiet = quietStage;
     for (const l of meta.data.layers.filter(isBasemap)) {
       const lid = `r-${l.id}`;
       if (!map.getLayer(lid)) continue;
@@ -789,7 +791,7 @@ export function MapView({ active }: { active: boolean }) {
       map.setPaintProperty(`r-${id}`, 'raster-brightness-min', id === 'loss_2018_2025' && quiet ? 0.35 : 0);
     }
     if (map.getLayer('funnel-rings')) map.setLayoutProperty('funnel-rings', 'visibility', funnelMask === 'loss_v3' ? 'visible' : 'none');
-  }, [map, ready, meta.data, funnelMask]);
+  }, [map, ready, meta.data, funnelMask, quietStage]);
   useEffect(() => {
     if (!map || !ready || funnelMask !== 'loss_v3' || prefersReducedMotion()) return;
     let raf = 0;

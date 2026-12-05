@@ -1,3 +1,6 @@
+import { useMapStore } from '@/map/mapRef';
+import { useView } from '@/map/viewStore';
+import { useUi } from '@/store/ui';
 // Tour mode state: the steps of /tour.json (or /<name>.json), where we are, and the pause. The clock and the
 // camera live in TourPlayer. Grammar and schema: NIGHT/tour_contract.md.
 import { create } from 'zustand';
@@ -8,13 +11,15 @@ export interface TourStep {
   caption: string;
   ms: number;
   fly_ms?: number;
-  action?: 'play_years' | 'compare_sweep';
+  action?: 'play_years' | 'compare_sweep' | 'scroll';
   /** spotlight rings: a lime ring round the element with data-tour="<target>" from at_ms, for ms (default to the end) */
   spot?: { target: string; at_ms: number; ms?: number }[];
   /** contract v2: raster cross-fade time (default 600), hold drift in zoom levels, one swipe-handle move */
   xfade_ms?: number;
   drift?: number;
   swipe?: { from: number; to: number; ms: number; at_ms: number };
+  /** action "scroll": the element (data-tour name or a heading's text) the page glides to during the hold */
+  scroll_to?: string;
 }
 
 export interface Tour {
@@ -56,7 +61,7 @@ function spotsOf(s: TourStep & { overlay?: unknown }): TourStep['spot'] {
   return out.length ? out : undefined;
 }
 
-type Variant = { url?: string; caption?: string; skip?: boolean };
+type Variant = { url?: string; caption?: string; skip?: boolean; ms?: number };
 /** Picks each step's variant and fills {false_alarm} (the server's rule-chosen site); unusable result -> pending. */
 function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?: string | null }): unknown[] {
   const out: unknown[] = [];
@@ -71,6 +76,7 @@ function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?:
       if (pick?.skip) continue;
       if (pick?.url) s.url = pick.url;
       if (pick?.caption !== undefined) s.caption = pick.caption;
+      if (typeof pick?.ms === 'number' && pick.ms > 0) s.ms = pick.ms;
     }
     for (const k of ['url', 'caption'] as const)
       if (typeof s[k] === 'string' && state.false_alarm) s[k] = (s[k] as string).split('{false_alarm}').join(state.false_alarm);
@@ -104,7 +110,8 @@ function clean(t: unknown): Tour {
         caption: typeof s.caption === 'string' ? s.caption : '',
         ms,
         fly_ms: Math.min(typeof s.fly_ms === 'number' && s.fly_ms >= 0 ? s.fly_ms : 2200, Math.max(0, ms - 500)),
-        action: s.action === 'play_years' || s.action === 'compare_sweep' ? s.action : undefined,
+        action: s.action === 'play_years' || s.action === 'compare_sweep' || s.action === 'scroll' ? s.action : undefined,
+        scroll_to: typeof s.scroll_to === 'string' ? s.scroll_to : undefined,
         spot: spotsOf(s),
         xfade_ms: typeof s.xfade_ms === 'number' && s.xfade_ms >= 0 ? s.xfade_ms : 600,
         drift: (s.drift as unknown) === true ? 0.04 : typeof s.drift === 'number' && Number.isFinite(s.drift) ? s.drift : 0,
@@ -112,6 +119,22 @@ function clean(t: unknown): Tour {
       };
     });
   return { version: Number(raw.version) || 1, title: raw.title, steps };
+}
+
+/** Esc or Exit mid-tour: back to a clean base view (no 3D, swipe, dim, panels or tour-opened card). */
+function resetToBase(): void {
+  if (!useTour.getState().active) return;
+  const v = useView.getState();
+  v.set3d(false);
+  v.setCompare(null);
+  v.setTourPlaying(false);
+  const ui = useUi.getState();
+  ui.setShowPatches(true);
+  ui.setExportOpen(false);
+  ui.setOverlayOnly(null);
+  ui.select(null);
+  const m = useMapStore.getState().map;
+  if (m && (m.getPitch() > 0 || m.getBearing() !== 0)) m.easeTo({ pitch: 0, bearing: 0, duration: 600 });
 }
 
 export const useTour = create<TourState>()((set, get) => ({
@@ -146,6 +169,7 @@ export const useTour = create<TourState>()((set, get) => ({
     }
   },
   stop: () => {
+    resetToBase();
     // F5 after the tour must not start it again: drop ?tour and ?step from the address bar
     const q = new URLSearchParams(window.location.search);
     if (q.has('tour') || q.has('step')) {

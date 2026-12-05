@@ -77,6 +77,7 @@ export function ExportDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
+        data-tour="export-dialog"
         onOpenAutoFocus={() => {
           const a = document.activeElement;
           opener.current = a instanceof HTMLElement && a !== document.body ? a : null;
