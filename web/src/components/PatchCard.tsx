@@ -112,7 +112,7 @@ export function PatchCard({
   };
 
   return (
-    <article aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
+    <article data-tour="card" aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
       <CardHeader id={id} p={p} loading={status === 'loading'} onClose={onClose} metaRef={metaRef} nav={nav} shared={sharedId === id} />
 
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -143,14 +143,14 @@ export function PatchCard({
               <AiEvidenceSection p={p} />
               <GroundSection p={p} centre={centre} />
               <PrioritySection p={p} />
-              <Section title="Before and after" aside={<SwipeButton />}>
+              <Section title="Before and after" aside={<SwipeButton />} tour="card-before-after">
                 {isArea(feature.geometry) ? (
                   <SnapshotPair geometry={feature.geometry} patchId={id} />
                 ) : (
                   <EmptyState title="No outline" reason="This patch has no polygon to show." />
                 )}
               </Section>
-              <Section title="NDVI and NBR by year">
+              <Section title="NDVI and NBR by year" tour="card-series">
                 {/* holds the chart's height while the series loads, so the sections below do not jump */}
                 <div className="min-h-[178px]">
                   <WithDetail q={detail} what="series" rows={4}>
@@ -172,7 +172,7 @@ export function PatchCard({
         </div>
       </div>
 
-      <footer className="shrink-0 border-t bg-sage/55 px-4 py-2.5">
+      <footer data-tour="card-check" className="shrink-0 border-t bg-sage/55 px-4 py-2.5">
         <p className="line text-[12px] leading-5" title={`${CAPTION_LEAD} ${CAPTION_CHECK}`}>
           <span className="text-ink-2">{CAPTION_LEAD}</span> <span className="font-bold text-forest">{CAPTION_CHECK}</span>
         </p>
@@ -199,7 +199,7 @@ function CardHeader({
   nav?: CardNav;
 }) {
   return (
-    <header className="shrink-0 border-b px-4 pt-2.5 pb-3">
+    <header data-tour="card-header" className="shrink-0 border-b px-4 pt-2.5 pb-3">
       <div className="flex h-8 items-center gap-1">
         <Button
           variant="ghost"

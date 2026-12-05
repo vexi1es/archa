@@ -45,6 +45,7 @@ function PlayYears({ years }: { years: number[] }) {
   return (
     <button
       type="button"
+      data-tour="play-years"
       onClick={() => setPlaying(!playing)}
       aria-label={playing ? 'Stop playing the years' : 'Play the years one by one'}
       title={playing ? 'Stop' : 'Play the years one by one'}
@@ -104,6 +105,7 @@ function ForestStat() {
 
   return (
     <div
+      data-tour="funnel"
       className="flex w-[236px] shrink-0 flex-col justify-center 2xl:w-[270px]"
       title={forest ? MASK_NOTE(forest.f2018, forest.f2025) : undefined}
     >
@@ -217,7 +219,7 @@ function LossByYear() {
   const shown = hover !== null ? data[hover] : null;
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div data-tour="year-bars" className="flex min-w-0 flex-1 flex-col">
       <div className="flex h-5 min-w-0 items-center gap-3">
         <PlayYears years={data.map((d) => d.year)} />
         <p className="caps line min-w-0 flex-1 text-forest" aria-live="polite">

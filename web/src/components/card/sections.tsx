@@ -58,7 +58,7 @@ export function PrioritySection({ p }: { p: PatchProps }) {
   const level = levelOf(p.priority_level);
   const reasons = splitReasons(p.priority_reasons);
   return (
-    <Section title="Priority">
+    <Section title="Priority" tour="priority">
       <div className="flex min-w-0 items-center gap-3">
         <PriorityBadge level={level} />
         <p className="ml-auto flex shrink-0 items-baseline gap-1.5">
@@ -105,7 +105,7 @@ export function CauseSection({ p, flags, detail }: { p: PatchProps; flags: strin
   const met = checks ? checks.filter((c) => c?.passed).length : 0;
 
   return (
-    <Section title="Presumed cause">
+    <Section title="Presumed cause" tour="cause">
       <div className="flex min-w-0 items-center gap-3.5">
         <Sketch name={sketch} size={56} />
         <div className="min-w-0 flex-1">
@@ -252,6 +252,7 @@ export function AiEvidenceSection({ p }: { p: PatchProps }) {
   const strong = p.ai_tier === 'high';
   return (
     <Section
+      tour="ai-badge"
       title="AI evidence"
       aside={
         <Tooltip>
@@ -333,7 +334,7 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
   const link =
     'flex h-9 min-w-0 items-center gap-2 rounded-xl border border-ink/15 bg-paper px-3 text-[13px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/25 hover:bg-sage [&_svg]:size-4 [&_svg]:shrink-0';
   return (
-    <Section title="On the ground">
+    <Section title="On the ground" tour="ground">
       {chips.length ? (
         <ul aria-label="Risks for the visit" className="mb-2.5 flex flex-wrap gap-1.5">
           {chips.map((c, i) => (

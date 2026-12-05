@@ -42,6 +42,7 @@ export function AreaMenu() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
+          data-tour="area"
           type="button"
           disabled={!meta.data}
           className={cn(

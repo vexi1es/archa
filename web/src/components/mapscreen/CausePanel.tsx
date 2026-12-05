@@ -33,7 +33,7 @@ export function CausePanel() {
   );
 
   return (
-    <section aria-labelledby="causes-title" className="shrink-0 px-4 pt-4 pb-3">
+    <section data-tour="catch-miss" aria-labelledby="causes-title" className="shrink-0 px-4 pt-4 pb-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 id="causes-title" className="caps text-forest">
           Presumed cause

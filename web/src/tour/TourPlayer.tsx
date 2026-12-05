@@ -10,7 +10,7 @@ import type { PatchFeature } from '@/api/types';
 import { causeLabel } from '@/lib/colors';
 import { formatArea, formatInt } from '@/lib/format';
 import { EASE_OUT } from '@/lib/motion';
-import { goToLink, parseLink } from '@/lib/permalink';
+import { goToLink, parseLink, siteBearing } from '@/lib/permalink';
 import { useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useMapStore } from '@/map/mapRef';
@@ -74,6 +74,14 @@ export function TourPlayer() {
   const step = active && tour ? (tour.steps[index] ?? null) : null;
   const caption = useCaption(step);
   const bar = useRef<HTMLDivElement>(null);
+  const [spot, setSpot] = useState<string | null>(null);
+  const spotRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!active) {
+      spotRef.current = null;
+      setSpot(null);
+    }
+  }, [active]);
   const clock = useRef({ start: 0, pausedAt: 0, pausedTotal: 0 });
 
   // ?tour=1 (or ?tour=<name>) starts the tour once the map is ready; &step=N starts at step N (1-based)
@@ -152,9 +160,14 @@ export function TourPlayer() {
       // a 3D step that holds: the camera orbits slowly round the site (deterministic: from the step clock)
       if (link.d3 && t > fly + 200) {
         const m = useMapStore.getState().map;
-        const b0 = link.cam?.bearing ?? -20;
+        const b0 = link.cam?.bearing ?? (link.patch ? siteBearing(useMapStore.getState().patchProps?.(link.patch)?.northness) : 0);
         const ramp = Math.min(1, (t - fly - 200) / 1500); // ease into the orbit, no jolt after the flight
         m?.setBearing(b0 + ORBIT_DEG_PER_S * ((t - fly - 200) / 1000) * ramp);
+      }
+      const spot = step.spot?.filter((x) => t >= x.at_ms && (x.ms === undefined || t < x.at_ms + x.ms)).pop()?.target ?? null;
+      if (spot !== spotRef.current) {
+        spotRef.current = spot;
+        setSpot(spot);
       }
       if (t >= step.ms) {
         cancelAnimationFrame(raf);
@@ -185,6 +198,8 @@ export function TourPlayer() {
   const n = tour?.steps.length ?? 0;
   const place = useMapFramePlace(!!step);
   return (
+    <>
+    <SpotRing target={step ? spot : null} />
     <AnimatePresence>
       {step ? (
         <motion.div
@@ -243,6 +258,50 @@ export function TourPlayer() {
             ))}
           </div>
         </motion.div>
+      ) : null}
+    </AnimatePresence>
+    </>
+  );
+}
+
+/** The spotlight: a lime ring that finds [data-tour=<target>] and follows it (the same names the video overlays use). */
+function SpotRing({ target: wanted }: { target: string | null }) {
+  let target = wanted;
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number; r: number } | null>(null);
+  // ?spot=0: no ring (for a screen capture that gets its rings from the video overlays)
+  const off = useMemo(() => new URLSearchParams(window.location.search).get('spot') === '0', []);
+  if (off) target = null;
+  useEffect(() => {
+    if (!target) {
+      setBox(null);
+      return;
+    }
+    let raf = 0;
+    const measure = () => {
+      raf = requestAnimationFrame(measure);
+      const el = document.querySelector<HTMLElement>(`[data-tour="${target}"]`);
+      const r = el?.getBoundingClientRect();
+      if (!el || !r || r.width < 2 || el.closest('[inert]')) return setBox((b) => (b ? null : b));
+      const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12;
+      const next = { x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12, r: radius + 6 };
+      setBox((b) => (b && Math.abs(b.x - next.x) < 0.5 && Math.abs(b.y - next.y) < 0.5 && Math.abs(b.w - next.w) < 0.5 && Math.abs(b.h - next.h) < 0.5 ? b : next));
+    };
+    measure();
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return (
+    <AnimatePresence>
+      {target && box ? (
+        <motion.div
+          key={target}
+          aria-hidden
+          className="pointer-events-none fixed z-[59] rounded-2xl border-[3px] border-signal shadow-[0_0_0_4px_rgb(11_13_12/0.35),0_0_28px_6px_rgb(200_243_106/0.55)]"
+          style={{ left: box.x, top: box.y, width: box.w, height: box.h, borderRadius: box.r }}
+          initial={{ opacity: 0, scale: 1.08 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 1.04 }}
+          transition={{ duration: 0.3, ease: EASE_OUT }}
+        />
       ) : null}
     </AnimatePresence>
   );

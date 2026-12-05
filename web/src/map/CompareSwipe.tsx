@@ -143,6 +143,7 @@ export function CompareSwipe() {
             <div className="absolute inset-y-0 -left-px w-0.5 bg-ivory shadow-[0_0_0_1px_rgb(11_13_12/0.35)]" />
             <div
               role="slider"
+              data-tour="swipe-handle"
               tabIndex={0}
               aria-label={`Swipe between ${yearOf(before.id)} and ${yearOf(after.id)}`}
               aria-valuemin={0}

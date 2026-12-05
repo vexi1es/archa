@@ -63,6 +63,7 @@ export function MapHeader() {
         ) : null}
         <AreaMenu />
         <Button
+          data-tour="tour"
           variant="outline"
           onClick={() => useTour.getState().start()}
           className="h-9 rounded-full border-ink/15 bg-paper px-3.5 text-[13.5px] font-semibold text-ink hover:bg-sage"
@@ -72,6 +73,7 @@ export function MapHeader() {
           Tour
         </Button>
         <Button
+          data-tour="export"
           onClick={() => setExportOpen(true)}
           className="h-9 rounded-full bg-signal px-4 text-[13.5px] font-bold text-ink shadow-[inset_0_0_0_1px_rgb(11_13_12/0.12)] hover:bg-[#bde65c]"
         >
@@ -80,7 +82,7 @@ export function MapHeader() {
         </Button>
       </div>
 
-      <h1 className="mt-1 line text-[30px] leading-[38px] max-sm:text-[24px] max-sm:leading-[30px] max-sm:whitespace-normal! font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
+      <h1 data-tour="headline" className="mt-1 line text-[30px] leading-[38px] max-sm:text-[24px] max-sm:leading-[30px] max-sm:whitespace-normal! font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
         {sel.error ? (
           'Forest loss'
         ) : sel.isLoading ? (

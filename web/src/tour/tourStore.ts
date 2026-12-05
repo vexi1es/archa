@@ -9,6 +9,8 @@ export interface TourStep {
   ms: number;
   fly_ms?: number;
   action?: 'play_years' | 'compare_sweep';
+  /** spotlight rings: a lime ring round the element with data-tour="<target>" from at_ms, for ms (default to the end) */
+  spot?: { target: string; at_ms: number; ms?: number }[];
 }
 
 export interface Tour {
@@ -35,6 +37,19 @@ interface TourState {
 
 const clampMs = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : d);
 
+/** `spot` entries, or the video storyboard's ring overlays ({type: "ring", target: "[data-tour=x]", at_ms}). */
+function spotsOf(s: TourStep & { overlay?: unknown }): TourStep['spot'] {
+  const raw: unknown[] = Array.isArray(s.spot) ? s.spot : Array.isArray(s.overlay) ? s.overlay.filter((o) => (o as { type?: string })?.type === 'ring') : [];
+  const out: NonNullable<TourStep['spot']> = [];
+  for (const r of raw) {
+    const o = r as { target?: unknown; at_ms?: unknown; ms?: unknown };
+    const name = typeof o.target === 'string' ? (/data-tour=["']?([\w-]+)/.exec(o.target)?.[1] ?? o.target) : null;
+    if (!name || !/^[\w-]+$/.test(name)) continue;
+    out.push({ target: name, at_ms: typeof o.at_ms === 'number' ? o.at_ms : 0, ms: typeof o.ms === 'number' ? o.ms : undefined });
+  }
+  return out.length ? out : undefined;
+}
+
 function clean(t: unknown): Tour {
   const raw = (t ?? {}) as Partial<Tour>;
   const steps = (Array.isArray(raw.steps) ? raw.steps : [])
@@ -48,6 +63,7 @@ function clean(t: unknown): Tour {
         ms,
         fly_ms: Math.min(typeof s.fly_ms === 'number' && s.fly_ms >= 0 ? s.fly_ms : 2200, Math.max(0, ms - 500)),
         action: s.action === 'play_years' || s.action === 'compare_sweep' ? s.action : undefined,
+        spot: spotsOf(s),
       };
     });
   return { version: Number(raw.version) || 1, title: raw.title, steps };

@@ -27,7 +27,10 @@ export function Section({
   children,
   className,
   aside,
+  tour,
 }: {
+  /** data-tour name: the tour's spotlight and the video's overlay rings find the section by it */
+  tour?: string;
   title: ReactNode;
   children: ReactNode;
   className?: string;
@@ -36,7 +39,7 @@ export function Section({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={cn('pt-7 first:pt-5', className)}>
+    <section data-tour={tour} aria-labelledby={id} className={cn('pt-7 first:pt-5', className)}>
       <div className="mb-3 flex h-4 min-w-0 items-center gap-3">
         <h3
           id={id}

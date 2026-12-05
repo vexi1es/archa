@@ -105,7 +105,7 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
   const total = sel.features.length;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-tour="sites-list" className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pt-3 pb-2.5">
         <div className="flex items-baseline gap-2">
           <h2 id="sites-title" className="text-[19px] leading-7 font-extrabold tracking-[-0.01em] text-ink">

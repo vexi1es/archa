@@ -25,7 +25,7 @@ import { DUR, EASE_OUT, flyMs, prefersReducedMotion } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { resolveArea } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
-import { consumeLinkArea, linkOwnsCamera, SITE_PITCH } from '@/lib/permalink';
+import { consumeLinkArea, linkOwnsCamera, siteBearing, SITE_PITCH } from '@/lib/permalink';
 import { useView } from '@/map/viewStore';
 import { useTerrain } from '@/map/terrain';
 import { MissingTiles } from '@/map/MissingTiles';
@@ -388,8 +388,11 @@ export function MapView({ active }: { active: boolean }) {
   const byIdRef = useRef(byId);
   byIdRef.current = byId;
   useEffect(() => {
-    useMapStore.setState({ patchGeometry: (id: string) => byIdRef.current.get(id)?.geometry });
-    return () => useMapStore.setState({ patchGeometry: null });
+    useMapStore.setState({
+      patchGeometry: (id: string) => byIdRef.current.get(id)?.geometry,
+      patchProps: (id: string) => byIdRef.current.get(id)?.properties,
+    });
+    return () => useMapStore.setState({ patchGeometry: null, patchProps: null });
   }, []);
 
   // ---- create the map once
@@ -624,7 +627,15 @@ export function MapView({ active }: { active: boolean }) {
       // in 3D: a slow, smooth flight that ends pitched over the site
       const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 110, maxZoom: 15.3 });
       if (cam?.center) {
-        map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: SITE_PITCH, bearing: -20, duration: flyMs(2600), curve: 1.4, essential: true });
+        map.flyTo({
+          center: cam.center,
+          zoom: Math.min(cam.zoom ?? 15, 15),
+          pitch: SITE_PITCH,
+          bearing: siteBearing(f.properties.northness),
+          duration: flyMs(2600),
+          curve: 1.4,
+          essential: true,
+        });
         return;
       }
     }
@@ -670,7 +681,7 @@ export function MapView({ active }: { active: boolean }) {
   const noPatches = !selection.isLoading && !selection.error && ready && selection.features.length === 0;
 
   return (
-    <div ref={rootRef} className="archa-map absolute inset-0 overflow-hidden bg-sage">
+    <div ref={rootRef} data-tour="map" className="archa-map absolute inset-0 overflow-hidden bg-sage">
       {/* h-full/w-full, not absolute inset-0: maplibre-gl.css (unlayered) sets `.maplibregl-map { position: relative }`
           on this element and wins over Tailwind's layered utilities. */}
       <div ref={containerRef} className="h-full w-full" />

@@ -115,7 +115,7 @@ function LayerTabs({ meta }: { meta: Meta }) {
   };
 
   return (
-    <div className="pointer-events-auto min-w-0 overflow-x-auto rounded-full [scrollbar-width:none]">
+    <div data-tour="layers" className="pointer-events-auto min-w-0 overflow-x-auto rounded-full [scrollbar-width:none]">
       <Segmented
         shape="pill"
         label="Map layer"
@@ -155,7 +155,7 @@ function PictureYear({ meta }: { meta: Meta }) {
   };
 
   return (
-    <div className="pointer-events-auto shrink-0">
+    <div data-tour="base-year" className="pointer-events-auto shrink-0">
       <Segmented
         shape="pill"
         label="Satellite picture, summer of"
@@ -224,6 +224,7 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
         <TooltipTrigger asChild>
           <button
             type="button"
+            data-tour="draw"
             onClick={() => (drawing ? finishDrawing(null) : startDrawing(false))}
             disabled={!map}
             aria-pressed={drawing}
@@ -273,6 +274,7 @@ function ViewToggles({ meta }: { meta: Meta }) {
             <button
               type="button"
               onClick={it.toggle}
+              data-tour={it.key === '3d' ? '3d-toggle' : it.key === 'cmp' ? 'compare-toggle' : 'points-toggle'}
               aria-pressed={it.on}
               aria-label={it.label}
               className={cn(
@@ -335,7 +337,7 @@ function MapLegend({ meta }: { meta: Meta }) {
   const colors = yearPalette(years, meta);
 
   return (
-    <section aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3', GLASS)}>
+    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3', GLASS)}>
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
         <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13px] font-semibold text-ink">

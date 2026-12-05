@@ -47,7 +47,15 @@ export interface Link {
   compare: number | null | undefined; // undefined = not in the link
 }
 
-export const SITE_PITCH = 60;
+export const SITE_PITCH = 58;
+
+/**
+ * Camera bearing for a site in 3D: look at the slope's face, not over its back (a slope seen from behind
+ * shrinks to a sliver). northness > 0 means the slope faces north, so the camera stands north and looks south.
+ */
+export function siteBearing(northness: number | null | undefined): number {
+  return typeof northness === 'number' && northness < 0 ? -15 : 165;
+}
 
 function splitHash(hash: string): { page: string; params: URLSearchParams } {
   const h = hash.replace(/^#\/?/, '');
@@ -174,7 +182,8 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
   if (!map) return;
   const d3 = link.d3 ?? view.terrain3d;
   const pitch = link.cam?.pitch ?? (d3 ? SITE_PITCH : 0);
-  const bearing = link.cam?.bearing ?? (d3 && link.patch ? -20 : 0);
+  const bearing =
+    link.cam?.bearing ?? (d3 && link.patch ? siteBearing(useMapStore.getState().patchProps?.(link.patch)?.northness) : 0);
   let target: { center: [number, number]; zoom: number } | null = null;
   if (link.cam) target = { center: [link.cam.lon, link.cam.lat], zoom: link.cam.zoom };
   else {
