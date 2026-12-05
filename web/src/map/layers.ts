@@ -90,12 +90,12 @@ export function layerLegend(l: LayerInfo): { items: LegendItem[]; kind: LayerInf
 
 /** Short names for the map tabs; the full title stays in the tab's tooltip and the legend. */
 export function shortLayerLabel(id: string): string | null {
-  if (id.startsWith('forest_')) return 'Forest mask';
-  if (id.startsWith('dndvi')) return 'NDVI change';
-  if (id === 'loss_v3') return 'Loss map';
-  if (id === 'loss_improved') return 'v2 candidates';
-  if (id.startsWith('loss_')) return 'NDVI baseline';
-  if (id.startsWith('hansen')) return 'Hansen loss';
+  if (id.startsWith('forest_')) return 'Forest';
+  if (id.startsWith('dndvi')) return 'NDVI Δ';
+  if (id === 'loss_v3') return 'Loss';
+  if (id === 'loss_improved') return 'v2';
+  if (id.startsWith('loss_')) return 'Baseline';
+  if (id.startsWith('hansen')) return 'Hansen';
   return null;
 }
 

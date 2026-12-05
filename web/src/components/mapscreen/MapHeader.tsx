@@ -12,8 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CAUSE_ORDER } from '@/lib/colors';
-import { FOOTBALL_FIELD_HA, forestFor, isCustomArea } from '@/lib/forest';
-import { formatHa, formatInt, formatPercent } from '@/lib/format';
+import { forestFor, isCustomArea } from '@/lib/forest';
+import { formatInt, formatPercent } from '@/lib/format';
 import { emptyReason } from '@/lib/reasons';
 import { areaLabel, featureNames } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
@@ -94,7 +94,7 @@ export function MapHeader() {
         ) : (
           <>
             <span className="text-forest tabular-nums">
-              <CountUp value={sel.summary.areaHa} format={formatHa} /> ha
+              <CountUp value={sel.summary.areaHa} format={haOne} /> ha
             </span>{' '}
             of probable tree-cover loss,{' '}
             <span className="tabular-nums">
@@ -105,7 +105,7 @@ export function MapHeader() {
         )}
       </h1>
 
-      <div className="mt-0.5 flex h-6 min-w-0 items-center gap-2 text-[14px] text-ink-2">
+      <div className="mt-0.5 flex h-6 min-w-0 items-center gap-2 text-[15px] text-ink-2 max-sm:h-auto max-sm:text-[13.5px] max-sm:[&_.line]:whitespace-normal">
         {sel.error ? (
           <span className="line text-ink-3">Loss figures didn't load.</span>
         ) : sel.isLoading ? (
@@ -114,43 +114,31 @@ export function MapHeader() {
           <span className="line text-ink-3">{emptyReason({ areaMissing: sel.areaMissing, area, period, causes })}</span>
         ) : (
           <>
-            <span className="shrink-0">
-              Summers <span className="num font-semibold text-ink">{period.from - 1}</span> to{' '}
-              <span className="num font-semibold text-ink">{period.to}</span>
+            {/* one sentence; the rest is in the ⓘ */}
+            <span className="line min-w-0">
+              Summers <span className="font-semibold text-ink tabular-nums">{period.from - 1}</span> →{' '}
+              <span className="font-semibold text-ink tabular-nums">{period.to}</span>.{' '}
+              <span className="font-semibold text-ink">Each site needs a field check.</span>
             </span>
-            <span className="contents max-sm:hidden">
-              <Dot />
-            </span>
-            <span className="line min-w-0 shrink max-sm:hidden">
-              bare for two summers, causes presumed, <span className="font-semibold text-ink">each site needs a field check</span>
-            </span>
-            <span className="hidden shrink-0 items-center gap-2 2xl:flex">
-              <Dot />≈ <span className="num font-semibold text-ink">{formatInt(sel.summary.areaHa / FOOTBALL_FIELD_HA)}</span>{' '}
-              football fields
-            </span>
-          </>
-        )}
-        {!sel.error && !sel.isLoading ? (
-          <span className="contents max-sm:hidden">
-            <Dot />
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  className="flex shrink-0 items-center gap-1.5 rounded-md text-ink-3 outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label="How the loss is counted"
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-ink-3 outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  where the picture is clear
                   <Info className="size-3.5" aria-hidden />
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="bottom" className="max-w-[300px]">
+              <TooltipContent side="bottom" className="max-w-[320px]">
+                A site counts when the ground stayed bare for two summers. Causes are presumed from satellite evidence.
                 Loss is counted only where both summers had at least three clear views to compare
                 {share !== null ? `: ${formatPercent(share, 1)} of ${where}` : ''}
                 {share !== null && !area ? ' (simple mean of the two districts)' : ''}.
               </TooltipContent>
             </Tooltip>
-          </span>
-        ) : null}
+          </>
+        )}
         {sel.error ? (
           <Button variant="outline" size="sm" onClick={sel.refetch} className="ml-1 rounded-full">
             Retry
@@ -166,10 +154,6 @@ export function MapHeader() {
   );
 }
 
-function Dot() {
-  return (
-    <span className="shrink-0 text-ink-3/50" aria-hidden>
-      ·
-    </span>
-  );
-}
+/** People read "93.2 ha"; two decimals stay in tables and exports. */
+const haOne = (x: number) => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+

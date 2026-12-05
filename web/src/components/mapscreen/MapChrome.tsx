@@ -7,7 +7,7 @@
 //   bottom right legend (loss patches on/off, colour by year or cause, the overlay's legend), cursor coordinates.
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Columns2, Expand, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
+import { ChevronDown, Columns2, Expand, Layers, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Meta } from '@/api/types';
@@ -116,16 +116,35 @@ function LayerTabs({ meta }: { meta: Meta }) {
   };
 
   return (
-    <div data-tour="layers" className="pointer-events-auto min-w-0 overflow-x-auto rounded-full [scrollbar-width:none]">
-      <Segmented
-        shape="pill"
-        label="Map layer"
-        layoutId="map-layer-tab"
-        value={activeKey}
-        onChange={pick}
-        options={options}
-        className={GLASS}
-      />
+    <div data-tour="layers" className="pointer-events-auto min-w-0 rounded-full">
+      <div className="max-sm:hidden">
+        <Segmented
+          shape="pill"
+          label="Map layer"
+          layoutId="map-layer-tab"
+          value={activeKey}
+          onChange={pick}
+          options={options}
+          className={GLASS}
+        />
+      </div>
+      {/* phones: one compact picker, every layer reachable */}
+      <label className={cn(GLASS, 'relative flex h-11 items-center gap-2 rounded-full pr-3 pl-4 text-[13.5px] font-semibold text-ink sm:hidden')}>
+        <Layers className="size-4 shrink-0 text-ink-3" aria-hidden />
+        <span className="sr-only">Map layer</span>
+        <select
+          value={activeKey}
+          onChange={(e) => pick(e.target.value)}
+          className="min-w-0 appearance-none bg-transparent pr-5 outline-none"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 size-4 text-ink-3" aria-hidden />
+      </label>
     </div>
   );
 }
@@ -343,7 +362,7 @@ function MapLegend({ meta }: { meta: Meta }) {
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
         <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13px] font-semibold text-ink">
-          Loss patches
+          Loss sites
         </label>
         <Segmented<ColorBy>
           shape="pill"
