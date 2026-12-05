@@ -66,7 +66,8 @@ def test_human_labels_not_measured_are_preliminary_with_n(inputs):
     assert "preliminary precision by area 0.40, 95 % interval 0.25–0.58" in block
     assert "12 of 30 blind human points inside the map are real loss" in block
     assert out["v3_precision_human"]["value"] == 0.4  # the area estimate, the value its interval belongs to
-    assert "Recall of the product map: not measured yet (12 reference-loss points so far)" in block
+    assert "Recall and F1 of the product map from people: not measured, because the plan counts them" in block
+    assert out["human_v3_recall"]["value"] is None and out["human_v3_f1"]["value"] is None
     assert "1.00" not in block
     assert "≥50-point manual validation requirement is met across" in block
 
@@ -109,6 +110,40 @@ def test_ai_second_opinion_from_the_evidence_file(inputs):
 def test_ai_second_opinion_absent_without_the_file(inputs):
     out, block = headline.build({**inputs, "ai_evidence": None})
     assert "AI second opinion" not in block and "ai_second_opinion" not in out
+
+
+def test_hansen_agreement_by_area(inputs):
+    if not inputs["hansen"] or "overlap_ha" not in inputs["hansen"][0]:
+        pytest.skip("results/hansen_comparison.csv of the Earth Engine comparison not present")
+    out, block = headline.build(inputs)
+    ag = out["hansen_agreement"]["value"]
+    b = ag["both"]
+    assert b["precision_like"] == round(b["overlap_ha"] / b["ours_ha"], 4)
+    assert b["recall_like"] == round(b["overlap_ha"] / b["hansen_ha"], 4)
+    assert b["f1_like"] == round(2 * b["overlap_ha"] / (b["ours_ha"] + b["hansen_ha"]), 4)
+    assert (b["overlap_ha"], b["ours_ha"], b["hansen_ha"]) == (10.8, 93.21, 24.43)
+    line = next(x for x in block.split("\n") if x.startswith("- Agreement with Hansen GFC 2019–2024"))
+    for words in ("Hansen is not ground truth", "one of v3's tree priors", "precision-like 11.6 %", "recall-like 44.2 %",
+                  "F1-like 18.4 %", "Zaamin 0 of 5.68 ha"):
+        assert words in line, words
+
+
+def test_no_recall_number_without_the_plan_and_no_v2_screening(inputs):
+    out, block = headline.build(inputs)
+    assert "v2_screening" not in out
+    v = without_people(copy.deepcopy(inputs["validation"]))
+    v["label_source"] = {"person": 60, "ai": 0}
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    v3["precision"].update({"labels": {"person": 40}, "k": 21, "n": 40, "value": 0.56, "lo": 0.41, "hi": 0.7, "status": "measured"})
+    v3["recall"].update({"value": 0.83, "lo": 0.5, "hi": 0.95, "k": 5, "n": 6, "status": "n_too_small"})
+    v3["f1"].update({"value": 0.67, "lo": 0.4, "hi": 0.8, "status": "n_too_small"})
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None, "validation_points": []})
+    assert out["human_v3_recall"]["value"] is None and "0.83" not in block and "0.67" not in block
+    assert "not measured, because the plan counts them as measured only with at least 10 loss points" in block
+    for m in ("recall", "f1"):
+        v3[m]["status"] = "measured"
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None, "validation_points": []})
+    assert out["human_v3_recall"]["value"]["value"] == 0.83 and "Recall of the product map: 0.83" in block
 
 
 def test_readme_block_is_replaced_in_place():

@@ -57,7 +57,9 @@ Assigned but not yet in the repository (from `results/validation.json` limitatio
 |  | Recall | – | – | – | withheld: counts AI-read labels (see the AI reviewer section) |
 |  | F1 | – | – | – | withheld: counts AI-read labels (see the AI reviewer section) |
 
-k of n: for precision, decided points inside the map that are real loss; for recall, reference-loss points found by the map. Values are area-weighted (Stehman), so they can differ from k / n. Recall and F1 count as measured only with at least 10 reference-loss points found outside the map (amendment 1).
+k of n: for precision, decided points inside the map that are real loss; for recall, reference-loss points found by the map. Values are area-weighted (Stehman), so they can differ from k / n.
+
+Recall and F1 of the product map from people: not measured, because the plan counts them as measured only with at least 10 loss points found outside the map (`docs/scoring_plan.md`, amendment 1), which the blind batch (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen in section 3 and the two missed wildfires (README, "What it catches and what it misses").
 
 **≥ 50 manual points.** Points with a label by a person in `labels/`: 0 sample points and 20 calibration points. Below 50 so far: the requirement is met only when the team's sheets and the blind batch are committed. <!-- UPDATE: regenerate with python tools/accuracy_report.py after the labels are committed -->
 
@@ -130,6 +132,14 @@ Area comparison on the 10 m grid of the Archa assets, Hansen GFC v1.13 loss 2019
 | Both | ≥ 30 % | 23.62 | baseline | 34315.87 | 15.49 | 65.6 % | 0.05 % |
 
 In one line: Hansen 2019–2024 at tree cover ≥ 10 % maps 24.43 ha in both districts; 10.80 ha (44.2 %) of it lies inside v3, all of it with Hansen year 2019; Zaamin overlap 0.00 ha.
+
+Agreement in the task's terms, by area, with Hansen as the reference (precision-like = overlap / ours; recall-like = overlap / Hansen; F1-like = 2 overlap / (ours + Hansen)). Hansen is not ground truth: it is 30 m Landsat stand-replacing loss, and its tree cover 2000 is one of v3's tree priors, so this is agreement between two maps, not accuracy:
+
+| District | Overlap (ha) | Ours (ha) | Hansen (ha) | Precision-like | Recall-like | F1-like |
+|---|---|---|---|---|---|---|
+| Both | 10.80 | 93.21 | 24.43 | 11.6 % | 44.2 % | 18.4 % |
+| Bostanlyk | 10.80 | 88.32 | 18.75 | 12.2 % | 57.6 % | 20.2 % |
+| Zaamin | 0.00 | 4.89 | 5.68 | 0.0 % | 0.0 % | 0.0 % |
 
 Findings and caveats, as written with the comparison (`docs/hansen_comparison.md`):
 
@@ -225,7 +235,7 @@ Agreement of the AI labeller with people on the same points (calibration points 
 ## 6. What is not measured
 
 - Precision of the product map v3 from people's labels (blind batch scheduled 6 Dec 07:00–08:30).
-- Recall and F1 of v3 as measured values: they need at least 10 reference-loss points found outside the map.
+- Recall and F1 of v3 from people: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map (docs/scoring_plan.md, amendment 1), which the blind batch (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen (section 3), the two missed wildfires.
 - Forest / non-forest mask accuracy: the team's sheets for the 153 map-independent points are not committed yet.
 - Month of loss: not estimated (July–August composites only).
 - Accuracy of the cause classes beyond the agreement line in 2.3; `natural_degradation` and the cause confidence are rule outputs.

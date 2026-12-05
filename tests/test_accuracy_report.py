@@ -71,7 +71,12 @@ def test_human_labels_are_shown_with_k_of_n_interval_and_status(inputs):
     text = report.build({**inputs, "validation": v, "product_points": None, "person_labels": None})
     head = validation_part(text)
     assert "| v3, the product map | Precision | 0.56 | 21 of 40 | 0.41–0.70 | measured |" in head
-    assert "|  | Recall | 0.80 | 12 of 15 | 0.50–0.95 | n too small |" in head
+    # recall is "n too small" in the scorer: the plan (amendment 1) does not allow it to be printed as a number
+    assert "|  | Recall | – | – | – | not measured (amendment 1" in head and "| 0.80 | 12 of 15" not in head
+    v3["recall"].update({"status": "measured"})
+    v3["f1"].update({"value": 0.66, "lo": 0.5, "hi": 0.8, "status": "measured"})
+    head = validation_part(report.build({**inputs, "validation": v, "product_points": None, "person_labels": None}))
+    assert "|  | Recall | 0.80 | 12 of 15 | 0.50–0.95 | measured |" in head
     assert "Precision of the product map v3 from people's labels" not in text  # no longer listed as not measured
 
 
