@@ -1,0 +1,554 @@
+{
+  "schema": "archa-alerts/1/check",
+  "checked_on": "2026-12-05",
+  "since": null,
+  "valid_min": 0.5,
+  "season_months": [
+    6,
+    7,
+    8,
+    9
+  ],
+  "acquisitions": [
+    {
+      "date": "2026-11-06",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        27.4,
+        56.4,
+        31.7,
+        52.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.162,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-09",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        99.8,
+        95.6
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.352,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-11",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        83.1,
+        95.0,
+        95.7,
+        93.9
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-14",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.352,
+      "valid_share": 0.749,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-16",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        21.6,
+        0,
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.436,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-19",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        76.1,
+        50.8
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.35,
+      "valid_share": 0.05,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-21",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        73.1,
+        83.5,
+        57.9,
+        54.9
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.033,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-23",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        4.5,
+        38.1,
+        26.2,
+        9.1
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.438,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-24",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        81.1,
+        81.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.351,
+      "valid_share": 0.02,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-26",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        80.7,
+        98.1,
+        27.4,
+        57.9
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-29",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        100,
+        99.7
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.347,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-12-01",
+      "tiles": [
+        "42TWL",
+        "42TWM",
+        "42TXL",
+        "42TXM"
+      ],
+      "cloudy_pct": [
+        100.0,
+        100.0,
+        98.4,
+        98.5
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-12-04",
+      "tiles": [
+        "42TWL",
+        "42TWM"
+      ],
+      "cloudy_pct": [
+        100,
+        100.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.351,
+      "valid_share": 0.0,
+      "district": "Bostanlyk",
+      "key": "bostanlyk",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-06",
+      "tiles": [
+        "42SVJ",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        38.6,
+        29.5
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.37,
+      "valid_share": 0.756,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-09",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        95.7,
+        99.2,
+        99.5
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.0,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-11",
+      "tiles": [
+        "42SVJ",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        70.6,
+        99.1
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.36,
+      "valid_share": 0.0,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-14",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        0,
+        0.0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.802,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-16",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.833,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-19",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        80.3,
+        65.6,
+        53.1
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.551,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-21",
+      "tiles": [
+        "42SVJ",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        80.7,
+        96.6
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.37,
+      "valid_share": 0.002,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-23",
+      "tiles": [
+        "42SVJ",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        0,
+        28.4
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.4,
+      "valid_share": 0.656,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-24",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        32.0,
+        36.4,
+        47.2
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.112,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-26",
+      "tiles": [
+        "42SVJ",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        0.7,
+        86.6
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.379,
+      "valid_share": 0.355,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-11-29",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        79.3,
+        92.9,
+        96.2
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.0,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-12-01",
+      "tiles": [
+        "42SVJ",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        81.5,
+        99.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 0.371,
+      "valid_share": 0.0,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    },
+    {
+      "date": "2026-12-04",
+      "tiles": [
+        "42SVJ",
+        "42TUK",
+        "42TVK"
+      ],
+      "cloudy_pct": [
+        99.6,
+        99.6,
+        100.0
+      ],
+      "cloud_score_plus": true,
+      "coverage": 1,
+      "valid_share": 0.0,
+      "district": "Zaamin",
+      "key": "zaamin",
+      "assessable": false,
+      "status": "no_assessment",
+      "reason": "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    }
+  ]
+}
