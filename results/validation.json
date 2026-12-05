@@ -1012,7 +1012,7 @@
  "n_loss_uncertain": 14,
  "n_types_points": 0,
  "labels_csv": "labels/labels_*.csv",
- "map_values_sha256": "98ee83607044c5f8",
+ "map_values_sha256": "23c001a4da3e5dbd",
  "limitations": [
   "No person label yet for 83 points assigned to asad (P-052…P-218)",
   "No person label yet for 84 points assigned to azamat (P-103…P-251)",

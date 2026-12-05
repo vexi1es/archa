@@ -174,12 +174,12 @@ Python 3.10 or newer (tested on 3.10.6, Windows 11). All versions are pinned in 
 **A. Results, tests and accuracy numbers, no accounts (PowerShell, from the repository root):**
 
 ```powershell
-python -m venv .venv; .venv\Scripts\Activate.ps1; python -m pip install -r requirements.txt
+python -m venv .venv; Set-ExecutionPolicy -Scope Process Bypass; .venv\Scripts\Activate.ps1; python -m pip install -r requirements.txt
 python -m pytest tests -q
 cd pipeline; python -m archa.cli score; cd ..; python tools/headline.py
 ```
 
-On macOS or Linux use `source .venv/bin/activate`. `archa score` rewrites `results/validation.json` from the committed labels and map values; `tools/headline.py` rewrites `results/headline.json` and the numbers block of this README. To rebuild the vector exports and GeoTIFFs: `python tools/export_products.py` then `python tools/make_geotiff.py results/loss_patches.geojson results`.
+On macOS or Linux use `source .venv/bin/activate`. Expect 33 passed tests; `archa score` must leave `results/validation.json` unchanged (`git diff results`). `archa score` rewrites `results/validation.json` from the committed labels and map values; `tools/headline.py` rewrites `results/headline.json` and the numbers block of this README. To rebuild the vector exports and GeoTIFFs: `python tools/export_products.py` then `python tools/make_geotiff.py results/loss_patches.geojson results`.
 
 **B. Web app:** `cd pipeline; python -m archa.cli serve`, then open http://127.0.0.1:8000.
 
