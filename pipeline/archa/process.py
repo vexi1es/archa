@@ -32,12 +32,12 @@ def download(asset_id):
     """All features of an Earth Engine table asset, page by page (GeoJSON, EPSG:4326)."""
     feats, token = [], None
     while True:
-        params = {"asset": asset_id, "pageSize": 1000}
+        params = {"assetId": asset_id, "pageSize": 1000}  # earthengine-api >= 1.x takes assetId
         if token:
             params["pageToken"] = token
         page = ee.data.listFeatures(params)
         feats += page.get("features", [])
-        token = page.get("nextPageToken")
+        token = page.get("nextPageToken") or page.get("next_page_token")
         if not token:
             return feats
 
@@ -164,6 +164,10 @@ def flags_patch(p, dating, ndvi, evidence):
         flags.append("possible_grass_drought")
     if (p.get("dw18_crops") or 0) + (p.get("dw18_built") or 0) >= 0.5:
         flags.append("agri_settlement_context")
+    if t == config.END_YEAR:
+        # the drop shows only in the last summer: it cannot be confirmed yet, and summer 2025 followed
+        # the greenest summer of the series (2024), so a dry season can look like loss (run log 5 Dec 18:45)
+        flags.append("last_summer_only")
     return flags
 
 

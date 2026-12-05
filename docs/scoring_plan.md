@@ -42,6 +42,12 @@ Stratified bootstrap: resample points within each stratum with replacement, keep
 - At scoring time S1 is split into S1 ∩ S6 and S1 \ S6, with N_h from the same masks. The original S1 points falling in S6 and the S6 points are both simple random samples of S1 ∩ S6, so they are pooled there.
 - The S6 points are labelled by an AI labeller (Claude), blind: it gets a shuffled list of S6 points mixed with about 20 points already labelled by the team, no strata, no map, and only Esri World Imagery Wayback chips with their capture dates. Agreement with the team on the mixed-in points (raw agreement and Cohen's kappa) is reported next to every number that uses S6, and the README says which labels came from the AI.
 
+## Stratum S7 for v3 (added 5 Dec 19:00, before any v3 point was drawn)
+
+- S7 = pixels of v3 (`improved.mask_v3`). Points P-282 onward in `labels/validation_loss_v3_strata.csv`, with N_h in 10 m pixels.
+- They are labelled like S6 (blind AI labeller, two labels and an adjudicator), and the team checks as many as time allows. The precision of v3 is reported with the share of S7 points labelled by people.
+- The S6 result (v2) stays in the report as the reason for v3.
+
 ## Tests before the real labels
 
 - Every pixel mapped as loss gives recall 1; an empty map gives recall 0.

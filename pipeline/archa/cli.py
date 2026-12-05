@@ -81,15 +81,21 @@ def cmd_sample_improved(args):
     import csv
     from . import sampling
 
-    with open(config.LABELS / "validation_loss_strata.csv", encoding="utf-8") as f:
-        existing = [{"lon": float(r["lon"]), "lat": float(r["lat"])} for r in csv.DictReader(f)]
+    existing = []
+    for fname in ("validation_loss_strata.csv", "validation_loss_extra_strata.csv"):
+        if (config.LABELS / fname).exists():
+            with open(config.LABELS / fname, encoding="utf-8") as f:
+                existing += [{"lon": float(r["lon"]), "lat": float(r["lat"])} for r in csv.DictReader(f)]
+    stratum = 7 if args.version == "v3" else 6
     points, counts = [], {}
     for name, n in (("bostanlyk", args.bostanlyk), ("zaamin", args.zaamin)):
-        picked, counts[name.capitalize()] = sampling.draw_improved(name, sampling.frame(name.capitalize()), n, existing, seed=args.seed)
+        picked, counts[name.capitalize()] = sampling.draw_improved(name, sampling.frame(name.capitalize()), n, existing, seed=args.seed,
+                                                                   version=args.version, stratum=stratum)
         points += picked
-        print(name, "S6 points:", len(picked), "S6 pixels:", counts[name.capitalize()])
-    sampling.write_outputs(points, counts, config.LABELS / "validation_loss_extra.kml", config.LABELS / "validation_loss_extra_strata.csv",
-                           start_id=args.start_id, seed=args.seed, title="Archa validation points (3)")
+        print(name, f"S{stratum} points:", len(picked), "pixels:", counts[name.capitalize()])
+    stem = "validation_loss_v3" if args.version == "v3" else "validation_loss_extra"
+    sampling.write_outputs(points, counts, config.LABELS / f"{stem}.kml", config.LABELS / f"{stem}_strata.csv",
+                           start_id=args.start_id, seed=args.seed, title=f"Archa validation points (S{stratum})")
 
 
 def cmd_patches(args):
@@ -161,6 +167,7 @@ def main():
     si.add_argument("--bostanlyk", type=int, default=20)
     si.add_argument("--zaamin", type=int, default=10)
     si.add_argument("--seed", type=int, default=11)
+    si.add_argument("--version", choices=["v2", "v3"], default="v2")
     si.set_defaults(func=cmd_sample_improved)
     pa = sub.add_parser("patches", help="yearly series: --stage raster (20 m image asset), then --stage table (per-patch means)")
     pa.add_argument("--stage", choices=["raster", "table"], required=True)

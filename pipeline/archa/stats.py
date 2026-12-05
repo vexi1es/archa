@@ -72,6 +72,7 @@ def loss_tables(fc, units_rows):
             by_unit.append({"unit": name, "unit_type": kind, "year": y,
                             "loss_ha": round(sum(f["properties"]["area"] for f in inside if f["properties"]["year"] == y), 2)})
     loss_ha = round(sum(f["properties"]["area"] for f in feats), 2)
+    last_only = round(sum(f["properties"]["area"] for f in feats if "last_summer_only" in (f["properties"].get("flags") or [])), 2)
     districts = [u for u in units_rows if u["unit_type"] == "district"]
     f18 = sum(u["forest_2018_ha"] for u in districts) or None
     f25 = sum(u["forest_2025_ha"] for u in districts) or None
@@ -80,7 +81,9 @@ def loss_tables(fc, units_rows):
     summary = {"forest_2018_ha": f18, "forest_2025_ha": f25, "loss_ha": loss_ha, "loss_baseline_ha": base,
                "loss_version": "improved v2: loss on woody land, not cropland (docs/runs.md)",
                "loss_pct_forest_2018": round(100 * loss_ha / f18, 3) if f18 else None,
-               "patches": len(feats), "analysed_share": round(share, 4) if share is not None else None}
+               "patches": len(feats), "analysed_share": round(share, 4) if share is not None else None,
+               "loss_ha_last_summer_only": last_only,
+               "patches_confirmed": sum(1 for f in feats if f["properties"].get("persistence") == "confirmed")}
     return {"summary": summary, "units": units_rows, "by_year": by_year, "by_cause": by_cause, "by_unit": by_unit}
 
 
