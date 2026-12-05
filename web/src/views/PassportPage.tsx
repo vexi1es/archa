@@ -120,8 +120,8 @@ function Sheet({
       <header className="flex items-start justify-between gap-4 border-b-2 border-ink pb-4">
         <div className="min-w-0">
           <p className="text-[13px] leading-5 font-bold text-forest">Archa site passport</p>
-          <h1 className="num mt-1 text-[30px] leading-none font-semibold tracking-[-0.03em] text-ink sm:text-[36px]">{p.id}</h1>
-          <p className="mt-2 text-[16px] leading-6 font-extrabold text-ink">{p.cause_label || p.presumed_cause}</p>
+          <h1 className="num mt-1 text-[26px] leading-none font-semibold tracking-[-0.03em] whitespace-nowrap text-ink sm:text-[36px]">{p.id}</h1>
+          <p className="mt-2 text-[16px] leading-6 font-extrabold text-balance text-ink">{p.cause_label || p.presumed_cause}</p>
         </div>
         <div className="shrink-0 text-right text-[12px] leading-5 text-ink-3">
           <p>Printed {today}</p>
@@ -133,7 +133,7 @@ function Sheet({
         Presumed from satellite evidence. Requires a field check.
       </p>
 
-      <dl className="grid grid-cols-2 gap-x-6 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-x-6 min-[480px]:grid-cols-2 sm:grid-cols-3">
         <Fact label="Coordinates (centre)">
           <span className="num">{formatLatLon(lon, lat)}</span>
         </Fact>
