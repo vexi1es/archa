@@ -264,3 +264,85 @@ def test_scorer_writes_utf8_without_escapes(tmp_path):
     assert "Stage A (NDVI ≥ 0.45)".encode("utf-8") in data
     assert b"\\u2265" not in data and b"\r\n" not in data
     json.loads(data.decode("utf-8"))
+    # QA 3 F-10: the points file is LF too, so `git status` stays clean after `archa score` on Windows
+    pts = out.with_name("validation_points.csv").read_bytes()
+    assert b"\r\n" not in pts and pts.count(b"\n") > 10
+
+
+# ---------- QA 3 of 6 Dec (morning chain on a clean clone)
+
+def test_missing_first_sheet_is_an_error():
+    """F-1: a lost first-pass sheet, or a second reading without the same person's first sheet, stops step 1."""
+    parts = {"A": {"R-001"}, "B": {"R-002"}, "C": {"R-003"}}
+    sheets = [{"role": "first", "name": "asad", "part": "A"}, {"role": "first", "name": "azamat", "part": "B"},
+              {"role": "second", "name": "imran"}, {"role": "second", "name": "asad"}]
+    errs = morning.coverage_errors(sheets, parts)
+    assert any(e.startswith("part C has no first-pass sheet") for e in errs)
+    assert any(e.startswith("second imran: a second reading but no first-pass sheet") for e in errs)
+    assert not any("second asad" in e for e in errs)
+    full = sheets[:2] + [{"role": "first", "name": "imran", "part": "C"}] + sheets[2:]
+    assert morning.coverage_errors(full, parts) == []
+
+
+def test_name_from_the_labeler_column(tmp_path):
+    """F-6: asad_otvety.csv with labeler asad is asad's sheet; every disagreement is a warning."""
+    morning.NAME_NOTES.clear()
+    assert morning.name_of(sheet(tmp_path / "asad_otvety.csv", [("R-001", "yes")], labeler="asad")) == "asad"
+    assert morning.name_of(sheet(tmp_path / "batch3_A_asad.csv", [("R-001", "yes")], labeler="Asad R.")) == "asad"
+    assert morning.name_of(sheet(tmp_path / "batch3_B_azamat.csv", [("R-001", "yes")])) == "azamat"
+    assert morning.name_of(sheet(tmp_path / "x_bobur.csv", [("R-001", "yes")], labeler="bobomurod")) == "bobomurod"
+    assert morning.name_of(tmp_path / "anything.csv", "imran") == "imran"  # a given name wins
+    assert len(morning.NAME_NOTES) == 3 and "counted as 'asad'" in morning.NAME_NOTES[0]
+
+
+def test_first_pass_stop_text_for_a_folder(tmp_path, capsys):
+    """F-7: with --dir the STOP after the first pass says: same folder, same command (no --second)."""
+    kit = fake_kit(tmp_path)
+    d = tmp_path / "sheets"
+    d.mkdir()
+    sheet(d / "batch3_A_asad.csv", [("R-001", "yes"), ("R-002", "no"), ("R-004", "no")], labeler="asad")
+    sheet(d / "batch3_B_azamat.csv", [("R-002", "yes"), ("R-003", "yes"), ("R-004", "no")], labeler="azamat")
+    rc = morning.main(["--dir", str(d), "--kit", str(kit), "--no-tests", "--no-deck"])
+    out = capsys.readouterr().out
+    assert rc == 1 and f"put them in the same folder ({d})" in out and "--second name=path" not in out
+
+
+def test_tally_writes_people_agreement(tmp_path):
+    """F-3: the pairs of the second readings go to people_agreement.csv; headline carries raw agreement and kappa."""
+    kit = fake_kit(tmp_path)
+    a = sheet(tmp_path / "a.csv", [("R-001", "yes"), ("R-002", "yes"), ("R-004", "no")])
+    b = sheet(tmp_path / "b.csv", [("R-001", "yes"), ("R-002", "no"), ("R-003", "yes")])
+    tally.main([str(ROOT), str(kit), f"asad={a}", f"azamat={b}"])
+    raw = (kit / "unblinded" / "people_agreement.csv").read_bytes()
+    assert b"\r\n" not in raw
+    rows = list(csv.DictReader(open(kit / "unblinded" / "people_agreement.csv", encoding="utf-8")))
+    assert [(r["point_id"], r["first"], r["second"], r["agree"]) for r in rows] == [("P-282", "yes", "yes", "1"), ("P-312", "yes", "no", "0")]
+    ag = headline.people_agreement(rows)
+    assert (ag["n"], ag["raw"], ag["kappa"]) == (2, 0.5, 0.0)
+    assert headline.people_agreement_text(ag).startswith("Two people on the same 2 points")
+
+
+def test_headline_carries_people_agreement(inputs):
+    rows = [{"first": "yes", "second": "yes"}, {"first": "no", "second": "no"}, {"first": "yes", "second": "no"}]
+    out, block = headline.build({**inputs, "people_agreement": rows})
+    assert out["people_agreement"]["value"]["n"] == 3 and "Two people on the same 3 points" in block
+
+
+def test_readme_spans_follow_the_labels():
+    """F-2: the requirements matrix phrases outside the numbers block change with the labels, both ways."""
+    text = ("a <!-- auto:core5-precision -->precision from people pending<!-- /auto:core5-precision --> b "
+            "<!-- auto:s7-human-points -->human points pending<!-- /auto:s7-human-points -->")
+    pending = headline.readme_spans({"labels_person_points": {"value": 0}})
+    assert headline.replace_auto(text, pending) == text
+    human = headline.replace_auto(text, headline.readme_spans(
+        {"labels_person_points": {"value": 82}, "human_v3_precision": {"value": {"k": 20, "n": 41, "status": "measured"}}}))
+    assert "precision from people: 20 of 41 decided blind points inside the map (numbers block)" in human
+    assert "82 sample points labelled blind by people" in human and "pending" not in human
+    assert headline.replace_auto(human, pending) == text
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "<!-- auto:core5-precision -->" in readme and "<!-- auto:s7-human-points -->" in readme
+
+
+def test_no_state_bound_label_text_in_the_hansen_page():
+    """F-2: docs/hansen_comparison.md (copied into the report) is true before and after people's labels."""
+    assert "no person label yet" not in (ROOT / "docs" / "hansen_comparison.md").read_text(encoding="utf-8")

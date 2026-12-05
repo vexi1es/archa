@@ -108,11 +108,10 @@ def main():
     else:
         zaamin_txt = f"share {ha(z_v3['overlap_px'])} ha with Hansen's {ha(z_v3['hansen_px'])} ha"
     one_year = len(ov_years) == 1
-    src = val.get("label_source", {})
-    precision_txt = ("`results/validation.json` has no person label yet "
-                     f"(`label_source`: person {person}, AI {src.get('ai', 0)}), and the project claims no precision for v3 until the human labels are in"
-                     if person == 0 else
-                     f"see `results/validation.json` for the precision measured on {person} person labels")
+    # true before and after people's labels arrive: the page is not regenerated in the morning, and
+    # tools/accuracy_report.py copies this bullet into docs/ACCURACY_REPORT.md
+    precision_txt = ("only people's blind labels can say that (`docs/ACCURACY_REPORT.md`, section 2; `label_source` in "
+                     "`results/validation.json`), and the project claims no precision for v3 from anything else")
     findings = f"""## Findings
 
 - **Hansen sees little loss in these districts.** For 2019–2024 at tree cover ≥ 10 % it maps {ha(b_v3['hansen_px'])} ha in Bostanlyk

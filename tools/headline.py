@@ -98,6 +98,7 @@ def load(root=ROOT):
         "product_points": read_csv(res / "product_points.csv"),
         "person_labels": read_csv(res / "all_person_labels.csv"),
         "validation_points": read_csv(res / "validation_points.csv"),
+        "people_agreement": read_csv(res / "people_agreement.csv"),
         "ai_evidence": read_csv(res / "patch_ai_evidence.csv"),
         "dw_crosscheck": json.loads((res / "dw_crosscheck.json").read_text(encoding="utf-8"))
         if (res / "dw_crosscheck.json").exists() else None,
@@ -140,6 +141,48 @@ RECALL_RULE = ("Recall and F1 of the product map from people: not measured, beca
 
 def ls_ai(v):
     return bool(v.get("label_source", {}).get("ai"))
+
+
+def people_agreement(rows):
+    """Agreement of two people on the same points (results/people_agreement.csv, written by the tally: the second
+    readings). Raw agreement and Cohen's kappa over yes / no / unclear, as the tally prints them; None without pairs."""
+    pairs = [(r.get("first"), r.get("second")) for r in rows or [] if r.get("first") and r.get("second")]
+    if not pairs:
+        return None
+    n = len(pairs)
+    po = sum(a == b for a, b in pairs) / n
+    ca, cb = Counter(a for a, _ in pairs), Counter(b for _, b in pairs)
+    pe = sum(ca[c] * cb[c] for c in set(ca) | set(cb)) / n / n
+    kappa = None if pe >= 1 else round((po - pe) / (1 - pe), 2)
+    return {"n": n, "raw": round(po, 2), "kappa": kappa, "pairs": {f"{a}/{b}": c for (a, b), c in sorted(Counter(pairs).items())}}
+
+
+def people_agreement_text(ag):
+    kappa = "undefined (one answer only)" if ag["kappa"] is None else f"{ag['kappa']:.2f}"
+    return (f"Two people on the same {ag['n']} points (the blind second readings: every 'yes' of the first pass and about as "
+            f"many 'no', each read by another person; chosen points, not a random sample): raw agreement {ag['raw']:.2f}, "
+            f"Cohen's kappa {kappa}")
+
+
+AUTO = re.compile(r"(<!-- auto:([\w-]+) -->)(.*?)(<!-- /auto:\2 -->)", re.S)
+
+
+def readme_spans(out):
+    """Short README phrases outside the numbers block that change with the labels (the requirements matrix)."""
+    hp = (out.get("human_v3_precision") or {}).get("value")
+    lp = (out.get("labels_person_points") or {}).get("value") or 0
+    if hp:
+        word = "" if hp.get("status") == "measured" else ", preliminary"
+        core5 = f"precision from people: {hp['k']} of {hp['n']} decided blind points inside the map{word} (numbers block)"
+    else:
+        core5 = "precision from people pending"
+    s7 = f"{lp} sample points labelled blind by people" if lp else "human points pending"
+    return {"core5-precision": core5, "s7-human-points": s7}
+
+
+def replace_auto(text, spans):
+    """Rewrites every <!-- auto:name -->…<!-- /auto:name --> span whose name is in spans; other text is untouched."""
+    return AUTO.sub(lambda m: m.group(1) + spans[m.group(2)] + m.group(4) if m.group(2) in spans else m.group(0), text)
 
 
 def requirement_state(person_points, precision_measured, recall_f1_measured):
@@ -581,6 +624,10 @@ def build(inp):
     if controls:
         lines.append(f"- Controls (points inside v2 but outside v3, labelled by people, blind): {ctl['miss']} missed loss, "
                      f"{ctl['correct negative']} correct no-loss, {ctl['unclear']} unclear, of {len(controls)} points.")
+    pag = people_agreement(inp.get("people_agreement"))
+    if pag:
+        put("people_agreement", pag, people_agreement_text(pag), "results/people_agreement.csv (written by tools/tally_blind_batch.py)")
+        lines.append(f"- {people_agreement_text(pag)} (`results/people_agreement.csv`).")
     tiers = [out[k] for k in ("ai_tier_person", "ai_tier_low_person") if out.get(k, {}).get("value")]
     if tiers:
         lines.append("- AI evidence tier (pre-registered secondary analysis, amendment 17; not a validation of the AI): "
@@ -649,7 +696,8 @@ def main(root=ROOT):
     out, block = build(load(root))
     (root / "results" / "headline.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     readme = root / "README.md"
-    readme.write_text(replace_block(readme.read_text(encoding="utf-8"), block), encoding="utf-8", newline="\n")
+    text = replace_auto(replace_block(readme.read_text(encoding="utf-8"), block), readme_spans(out))
+    readme.write_text(text, encoding="utf-8", newline="\n")
     print(f"results/headline.json: {len(out)} keys; README.md numbers block rewritten "
           f"(validation state: {out['validation_state']['value']})")
 
