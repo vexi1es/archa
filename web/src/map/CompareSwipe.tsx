@@ -106,7 +106,7 @@ export function CompareSwipe() {
   }, [m2, terrain]);
 
   const drag = (e: RPointerEvent<HTMLDivElement>) => {
-    const box = holder.current?.parentElement?.getBoundingClientRect();
+    const box = holder.current?.parentElement?.parentElement?.getBoundingClientRect();
     if (!box) return;
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
@@ -135,7 +135,10 @@ export function CompareSwipe() {
           exit={{ opacity: 0 }}
           transition={{ duration: DUR.panel, ease: EASE_OUT }}
         >
-          <div ref={holder} className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }} />
+          {/* the map container must not carry the positioning: maplibre-gl.css makes it position: relative */}
+          <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}>
+            <div ref={holder} className="h-full w-full" />
+          </div>
           <div className="absolute inset-y-0 w-0" style={{ left: `${pct}%` }}>
             <div className="absolute inset-y-0 -left-px w-0.5 bg-ivory shadow-[0_0_0_1px_rgb(11_13_12/0.35)]" />
             <div

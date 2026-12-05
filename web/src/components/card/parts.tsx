@@ -140,10 +140,12 @@ export function Persistence({ value }: { value: PatchProps['persistence'] }) {
           )}
         >
           <Icon className="size-3.5" aria-hidden />
-          {confirmed ? 'Persistent' : 'Unconfirmed'}
+          {confirmed ? 'Persistent' : 'Not confirmed yet'}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{confirmed ? 'Persistence: confirmed' : 'Persistence: unconfirmed'}</TooltipContent>
+      <TooltipContent side="bottom">
+        {confirmed ? 'Bare in the summer after the loss as well' : 'Seen only in summer 2025, not confirmed yet'}
+      </TooltipContent>
     </Tooltip>
   );
 }

@@ -184,7 +184,7 @@ function snapshotStyle(imagery: RasterSourceSpecification, g: AreaGeometry): Sty
         type: 'raster',
         source: 'imagery',
         // no raster-brightness/contrast/saturation: one colour stretch for both years
-        paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+        paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0 },
       },
       {
         id: 'patch-fill',

@@ -14,6 +14,48 @@ import { areaLabel, type Period } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
+import { useEffect } from 'react';
+import { Pause, Play } from 'lucide-react';
+import { useView } from '@/map/viewStore';
+
+const PLAY_STEP_MS = 1100;
+
+/** Plays the years: the period grows one summer at a time, the map, list and counters follow. */
+function PlayYears({ years }: { years: number[] }) {
+  const playing = useView((s) => s.playing);
+  const setPlaying = useView((s) => s.setPlaying);
+  useEffect(() => {
+    if (!playing || !years.length) return;
+    const from = years[0];
+    let k = 0;
+    useUi.getState().setPeriod({ from, to: from });
+    const t = window.setInterval(() => {
+      k += 1;
+      if (k >= years.length) {
+        window.clearInterval(t);
+        setPlaying(false);
+        return;
+      }
+      useUi.getState().setPeriod({ from, to: years[k] });
+    }, PLAY_STEP_MS);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- years are fixed for a run
+  }, [playing]);
+  return (
+    <button
+      type="button"
+      onClick={() => setPlaying(!playing)}
+      aria-label={playing ? 'Stop playing the years' : 'Play the years one by one'}
+      title={playing ? 'Stop' : 'Play the years one by one'}
+      className={cn(
+        '-my-1 grid size-7 shrink-0 place-items-center rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 [&_svg]:size-3.5',
+        playing ? 'bg-ink text-ivory' : 'bg-signal text-ink hover:bg-[#bde65c]',
+      )}
+    >
+      {playing ? <Pause className="fill-current" aria-hidden /> : <Play className="ml-px fill-current" aria-hidden />}
+    </button>
+  );
+}
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 /** Short value label above a bar: "12.3", "0.42", "1,204". */
@@ -174,6 +216,7 @@ function LossByYear() {
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex h-5 min-w-0 items-center gap-3">
+        <PlayYears years={data.map((d) => d.year)} />
         <p className="caps line min-w-0 flex-1 text-forest" aria-live="polite">
           {shown ? (
             <>

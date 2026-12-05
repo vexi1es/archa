@@ -7,6 +7,7 @@ import { linkOwnsCamera, SITE_PITCH } from '@/lib/permalink';
 import { flyMs } from '@/lib/motion';
 import { tileUrl } from '@/map/layers';
 import { useView } from '@/map/viewStore';
+import { useUi } from '@/store/ui';
 
 export const TERRAIN_EXAGGERATION = 1.3;
 const BEFORE = 'protected-fill'; // hillshade and the high-res picture go under the outlines and sites
@@ -23,7 +24,8 @@ export function addTerrainSources(map: MlMap, meta: Meta): void {
     attribution: t.attribution,
   };
   map.addSource('dem', src);
-  map.addSource('dem-shade', { ...src, attribution: undefined }); // MapLibre advises a separate source for hillshade
+  const { attribution: _, ...shade } = src;
+  map.addSource('dem-shade', shade); // MapLibre advises a separate source for hillshade
 }
 
 export function addHillshade(map: MlMap): void {
@@ -97,6 +99,11 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
       map.touchZoomRotate.disableRotation();
     }
     if (linkOwnsCamera()) return; // a link or the tour sets the camera itself
+    const selected = useUi.getState().selectedId;
+    if (on && selected) {
+      useUi.getState().focusPatch(selected); // MapView flies to the open site, pitched
+      return;
+    }
     if (on && map.getPitch() < 10) map.easeTo({ pitch: SITE_PITCH - 5, bearing: -15, duration: flyMs(1400), essential: true });
     if (!on && (map.getPitch() > 0 || map.getBearing() !== 0)) map.easeTo({ pitch: 0, bearing: 0, duration: flyMs(900), essential: true });
   }, [map, ready, on]);

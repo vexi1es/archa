@@ -40,6 +40,7 @@ export default defineConfig(async ({ command, mode }) => {
         : {
             '/api': { target: api, changeOrigin: true },
             '/tiles': { target: api, changeOrigin: true },
+            '/terrain': { target: api, changeOrigin: true },
           },
     },
     build: {

@@ -12,7 +12,7 @@ import { ApiError, usePatchDetail, usePatches } from '@/api/client';
 import type { PatchFeature, PatchProps } from '@/api/types';
 import { CardActions } from '@/components/card/CardActions';
 import { Persistence, Section } from '@/components/card/parts';
-import { CauseSection, HansenSection, PlaceSection, PrioritySection, WithDetail } from '@/components/card/sections';
+import { AiEvidenceSection, CauseSection, GroundSection, HansenSection, PrioritySection, WithDetail } from '@/components/card/sections';
 import { OneLine } from '@/components/OneLine';
 import { SeriesChart } from '@/components/SeriesChart';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
@@ -22,6 +22,8 @@ import { formatArea, formatYearWindow } from '@/lib/format';
 import { polygonCentroid, type AreaGeometry } from '@/lib/geo';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { SnapshotPair } from '@/map/SnapshotPair';
+import { useView } from '@/map/viewStore';
+import { Columns2 } from 'lucide-react';
 
 const CAPTION_LEAD = 'Presumed from satellite evidence.';
 const CAPTION_CHECK = 'Requires field check.';
@@ -124,9 +126,11 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
 
           {status === 'ready' && feature && p ? (
             <>
-              <PrioritySection p={p} />
               <CauseSection p={p} flags={flags} detail={detail} />
-              <Section title="Before and after">
+              <AiEvidenceSection p={p} />
+              <GroundSection p={p} centre={centre} />
+              <PrioritySection p={p} />
+              <Section title="Before and after" aside={<SwipeButton />}>
                 {isArea(feature.geometry) ? (
                   <SnapshotPair geometry={feature.geometry} patchId={id} />
                 ) : (
@@ -146,7 +150,6 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
                   </WithDetail>
                 </div>
               </Section>
-              <PlaceSection p={p} centre={centre} />
               <HansenSection p={p} />
               <CardActions feature={feature} centre={centre} />
             </>
@@ -239,5 +242,25 @@ function CardHeader({
         ) : null}
       </div>
     </header>
+  );
+}
+
+/** Opens the big before/after swipe on the main map. */
+function SwipeButton() {
+  const on = useView((s) => s.compare !== null);
+  const setCompare = useView((s) => s.setCompare);
+  return (
+    <button
+      type="button"
+      onClick={() => setCompare(on ? null : 0.5)}
+      aria-pressed={on}
+      className={
+        'flex h-6 items-center gap-1 rounded-full px-2 text-[12px] font-semibold transition-colors ' +
+        (on ? 'bg-signal text-ink' : 'text-forest hover:bg-sage')
+      }
+    >
+      <Columns2 className="size-3.5" aria-hidden />
+      {on ? 'Swipe on' : 'Swipe on the map'}
+    </button>
   );
 }

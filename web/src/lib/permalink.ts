@@ -249,8 +249,14 @@ export function usePermalink(meta: Meta | undefined): void {
     const hash = window.location.hash;
     if (!/\?/.test(hash)) return; // a bare #/map keeps the default framing
     const link = parseLink(hash, meta);
-    // after the area's own framing, which runs in the same tick
-    setTimeout(() => applyLink(link, meta, 0), 0);
+    // after the area's own framing; a site link waits (up to ~6 s) for the sites to arrive, to frame the site
+    let tries = 0;
+    const go = () => {
+      const geom = useMapStore.getState().patchGeometry;
+      if (link.patch && !link.cam && !geom?.(link.patch) && tries++ < 40) return void setTimeout(go, 150);
+      applyLink(link, meta, 0);
+    };
+    setTimeout(go, 0);
   }, [meta, ready]);
 
   useEffect(() => {

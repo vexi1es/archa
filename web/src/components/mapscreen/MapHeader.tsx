@@ -80,7 +80,7 @@ export function MapHeader() {
         </Button>
       </div>
 
-      <h1 className="mt-1 line text-[30px] leading-[38px] max-sm:text-[26px] max-sm:leading-8 max-sm:whitespace-normal font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
+      <h1 className="mt-1 line text-[30px] leading-[38px] max-sm:text-[24px] max-sm:leading-[30px] max-sm:whitespace-normal! font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
         {sel.error ? (
           'Forest loss'
         ) : sel.isLoading ? (
