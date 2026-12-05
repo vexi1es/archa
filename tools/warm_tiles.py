@@ -129,6 +129,12 @@ def plan(cap, n_sites):
             continue
         zs = range(max(8, math.floor(zoom) - 2), min(16, math.ceil(zoom) + 1) + 1)
         add_view(lon, lat, zs, sorted(layers) + (["terrain"] if deep else []))
+        if deep:  # a pitched camera sees far towards the horizon at lower zooms
+            for z in range(max(8, math.floor(zoom) - 4), math.floor(zoom) + 1):
+                for layer in sorted(layers) + ["terrain"]:
+                    if layer == "terrain" and z > app.TERRAIN_MAXZOOM:
+                        continue
+                    add(layer, view_tiles(lon, lat, z, 3000, 3000))
     groups.append(("tour views", len(jobs)))
     # 2 district overviews, z8–12, every layer
     for b in dboxes.values():
