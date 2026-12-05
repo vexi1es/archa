@@ -174,13 +174,41 @@ errors = 0
 err_lock = threading.Lock()
 
 
+fail_log = []
+
+
 def fetch(job):
+    """One tile; never raises except Stop (any other trouble is a failed tile, retried on the next run)."""
+    try:
+        return _fetch(job)
+    except Stop:
+        raise
+    except Exception as e:  # an Earth Engine map-id error, a disk error...
+        return _failed(job, f"{type(e).__name__}: {str(e)[:200]}")
+
+
+def _failed(job, msg):
+    global errors
+    with err_lock:
+        errors += 1
+        if len(fail_log) < 2000:
+            fail_log.append(f"{job}: {msg}")
+        if errors >= 25:
+            raise Stop(f"25 failures in a row, last {job}: {msg}")
+    return "fail", 0
+
+
+def _fetch(job):
     global errors
     layer, z, x, y = job
     p = cached_path(layer, z, x, y)
     if p.exists():
         return "skip", 0
-    url = app.TERRAIN_URL.format(z=z, x=x, y=y) if layer == "terrain" else app._tile_url(layer).format(z=z, x=x, y=y)
+    if layer == "terrain":
+        url = app.TERRAIN_URL.format(z=z, x=x, y=y)
+    else:
+        app._ee_down_until = 0.0  # the server's back-off is for page views; here every tile is retried
+        url = app._tile_url(layer).format(z=z, x=x, y=y)
     for attempt in range(3):
         try:
             r = requests.get(url, timeout=30)
@@ -199,13 +227,10 @@ def fetch(job):
             if layer != "terrain" and r.status_code in (400, 401, 403, 404):
                 with app._lock:
                     app._map_urls.pop(layer, None)  # expired map id: ask for a fresh one
+                    app._ee_down_until = 0.0
                 url = app._tile_url(layer).format(z=z, x=x, y=y)
         time.sleep(2 * (attempt + 1))
-    with err_lock:
-        errors += 1
-        if errors >= 25:
-            raise Stop(f"25 failures in a row, last {job}: {msg}")
-    return "fail", 0
+    return _failed(job, msg)
 
 
 def main():
@@ -250,9 +275,13 @@ def main():
                     say(f"{i}/{len(todo)} ok {done['ok']} fail {done['fail']} | {nbytes / 1e6:.1f} MB | {rate:.1f}/s"
                         f" | ~{(len(todo) - i) / max(rate, 1e-6) / 60:.0f} min left")
     except Stop as e:
+        for line in fail_log[-20:]:
+            say("  failed", line)
         say("STOPPED:", e)
         ex.shutdown(wait=False, cancel_futures=True)
         sys.exit(2)
+    for line in fail_log[:20]:
+        say("  failed", line)
     total = sum(1 for _ in app.TILE_CACHE.rglob("*.png"))
     size = sum(p.stat().st_size for p in app.TILE_CACHE.rglob("*.png"))
     say(f"DONE ok {done['ok']} fail {done['fail']} | cache now {total} tiles, {size / 1e6:.1f} MB")

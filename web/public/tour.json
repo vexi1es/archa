@@ -49,7 +49,7 @@
     {
       "id": "causes",
       "url": "#/map?years=2019-2025&layer=none&pic=2025&color=cause&3d=0",
-      "caption": "By presumed cause: clearing for construction is {group.construction.ha} of the {all_ha}. Fires are mostly missed",
+      "caption": "By presumed cause: clearing for construction is {group.construction.ha} of {all_ha}; only {group.fire.sites} sites read as fire, a known blind spot",
       "ms": 14000,
       "fly_ms": 2200
     },
