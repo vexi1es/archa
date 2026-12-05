@@ -70,7 +70,71 @@ def draw(name, per_stratum, seed=42, min_dist_m=100):
     return picked, counts
 
 
-def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, seed=42):
+LOSS_STRATA = {1: "S1 our loss", 2: "S2 Hansen loss we missed", 3: "S3 near-miss", 4: "S4 stable woody", 5: "S5 non-woody in frame"}
+
+
+def loss_strata_image(name, t_loss, t_near, t_frame_ndvi):
+    """Loss-sample strata from the frozen baseline (SPEC §10.3); each pixel takes the first stratum that fits.
+
+    Frame = potential woody land: NDVI 2018 above the permissive threshold, or Hansen tree cover 2000 >= 10 %,
+    or WorldCover 2020/2021 trees or shrubs. No-data pixels are outside the frame.
+    """
+    p0 = ee.Image(f"{config.ASSET_ROOT}/p0_{name}")
+    ndvi18 = p0.select("ndvi_2018").divide(10000)
+    dndvi = p0.select("dndvi").divide(10000)
+    forest18 = p0.select("forest_2018")
+    loss = p0.select("loss")
+    hansen = ee.Image("UMD/hansen/global_forest_change_2025_v1_13")
+    tc2000 = hansen.select("treecover2000").unmask(0)
+    hansen_loss = hansen.select("lossyear").unmask(0).gte(19).And(tc2000.gte(10))
+    wc20 = ee.ImageCollection("ESA/WorldCover/v100").first().select("Map")
+    wc21 = data.worldcover_2021()
+    woody_wc = wc20.eq(10).Or(wc20.eq(20)).Or(wc21.eq(10)).Or(wc21.eq(20))
+    frame = ndvi18.gte(t_frame_ndvi).Or(tc2000.gte(10)).Or(woody_wc).And(dndvi.mask())
+    near = dndvi.gt(t_loss).And(dndvi.lte(t_near))
+    s = (
+        ee.Image(5)
+        .where(forest18.eq(1), 4)
+        .where(near, 3)
+        .where(hansen_loss, 2)
+        .where(loss.eq(1), 1)
+        .updateMask(frame)
+        .rename("stratum")
+        .toInt()
+    )
+    return s
+
+
+def draw_loss(name, region, per_stratum, thresholds, seed=7, min_dist_m=100):
+    """Random points per loss stratum (dict stratum -> n), at least min_dist_m apart, plus pixel counts at 10 m."""
+    img = loss_strata_image(name, *thresholds)
+    values = sorted(per_stratum)
+    fc = img.stratifiedSample(
+        numPoints=0,
+        classBand="stratum",
+        region=region,
+        scale=config.SCALE,
+        seed=seed,
+        classValues=values,
+        classPoints=[per_stratum[v] * 3 for v in values],
+        geometries=True,
+        tileScale=16,
+    ).getInfo()
+    hist = img.reduceRegion(ee.Reducer.frequencyHistogram(), region, config.SCALE, maxPixels=1e12, tileScale=16).get("stratum")
+    counts = {int(k): int(v) for k, v in ee.Dictionary(hist).getInfo().items()}
+    picked, by_stratum = [], {v: 0 for v in values}
+    for f in fc["features"]:
+        s = int(f["properties"]["stratum"])
+        lon, lat = f["geometry"]["coordinates"]
+        if by_stratum[s] >= per_stratum[s]:
+            continue
+        if all(_distance_m((lon, lat), (p["lon"], p["lat"])) >= min_dist_m for p in picked):
+            picked.append({"district": name.capitalize(), "stratum": s, "lon": round(lon, 6), "lat": round(lat, 6)})
+            by_stratum[s] += 1
+    return picked, counts
+
+
+def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, seed=42, prefix="P", title="Archa validation points"):
     """KML for labellers (point ids only, no strata) and a CSV with strata and weights for us.
 
     Zaamin comes first; inside each district the order is random, so a cut
@@ -78,24 +142,25 @@ def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, se
     """
     rng = random.Random(seed)
     ordered = []
-    for name in ("Zaamin", "Bostanlyk"):
+    names = ["Zaamin", "Bostanlyk"] + sorted({p["district"] for p in points} - {"Zaamin", "Bostanlyk"})
+    for name in names:
         part = [p for p in points if p["district"] == name]
         rng.shuffle(part)
         ordered += part
     for i, p in enumerate(ordered, start_id):
-        p["point_id"] = f"P-{i:03d}"
-        p["N_h_30m"] = counts_by_district[p["district"]].get(p["stratum"], 0)
+        p["point_id"] = f"{prefix}-{i:03d}"
+        p["N_h"] = counts_by_district[p["district"]].get(p["stratum"], 0)
     placemarks = "\n".join(
         f'    <Placemark><name>{p["point_id"]}</name><Point><coordinates>{p["lon"]},{p["lat"]},0</coordinates></Point></Placemark>'
         for p in ordered
     )
     kml_path.write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n'
-        f"    <name>Archa validation points</name>\n{placemarks}\n  </Document>\n</kml>\n",
+        f"    <name>{title}</name>\n{placemarks}\n  </Document>\n</kml>\n",
         encoding="utf-8",
     )
     with open(csv_path, "w", encoding="utf-8", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["point_id", "district", "stratum", "lon", "lat", "N_h_30m"])
+        w = csv.DictWriter(f, fieldnames=["point_id", "district", "stratum", "lon", "lat", "N_h"])
         w.writeheader()
         w.writerows(ordered)
     return ordered

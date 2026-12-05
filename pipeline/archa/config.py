@@ -23,6 +23,9 @@ COS_I_MIN = 0.25  # terrain self-shadow: cos i below this is masked
 NDSI_SNOW = 0.4  # snow: NDSI > 0.4 and B8 > 0.11 and B3 > 0.10 (Hall et al. 2002)
 WATER_OCCURRENCE = 50  # JRC occurrence > 50 % is water
 
+LEVEL = "L1C"  # decided 5 Dec 17:40 (docs/runs.md): summer-2018 L2A covers only ~7 % of either district
+L1C_TO_L2A = (-0.02261362953053927, 1.229274031418401)  # NDVI_L2A = a + b * NDVI_L1C, fitted 5 Dec 17:36
+
 FOREST_NDVI = 0.45  # stage A forest threshold on the L2A scale
 FOREST_NDVI_SENSITIVITY = (0.35, 0.45, 0.55)
 LOSS_DNDVI = -0.15  # baseline loss threshold on the L2A scale

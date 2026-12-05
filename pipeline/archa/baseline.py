@@ -77,11 +77,8 @@ def build(region, level, fit=None):
 
 
 def ensure_folder():
-    try:
+    if ee.data.getInfo(config.ASSET_ROOT) is None:
         ee.data.createAsset({"type": "FOLDER"}, config.ASSET_ROOT)
-    except ee.EEException as e:
-        if "exists" not in str(e).lower():
-            raise
 
 
 def export(name, region, level, fit=None):

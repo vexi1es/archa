@@ -46,6 +46,60 @@ def cmd_baseline(args):
         print(name, json.dumps(meta), tasks)
 
 
+def l1c(value_l2a, delta=False):
+    """Convert an L2A-scale NDVI value (or an NDVI difference) to the L1C scale."""
+    a, b = config.L1C_TO_L2A
+    return value_l2a / b if delta else (value_l2a - a) / b
+
+
+def cmd_sample_loss(args):
+    from . import aoi, sampling
+
+    th = (l1c(config.LOSS_DNDVI, True), l1c(-0.08, True), l1c(0.35))  # loss, near-miss upper bound, frame NDVI
+    print("thresholds on L1C (loss, near, frame):", [round(t, 4) for t in th])
+    plans = {
+        "bostanlyk": ({1: 21, 2: 10, 3: 14, 4: 18, 5: 7}, sampling.frame("Bostanlyk")),
+        "zaamin": ({1: 9, 2: 5, 3: 6, 4: 7, 5: 3}, sampling.frame("Zaamin")),
+    }
+    points, counts = [], {}
+    for name, (per, region) in plans.items():
+        picked, counts[name.capitalize()] = sampling.draw_loss(name, region, per, th, seed=args.seed)
+        points += picked
+        print(name, "points:", len(picked), "pixel counts:", counts[name.capitalize()])
+    sampling.write_outputs(points, counts, config.LABELS / "validation_loss.kml", config.LABELS / "validation_loss_strata.csv",
+                           start_id=args.start_id, seed=args.seed, title="Archa validation points (2)")
+    tune, tcounts = sampling.draw_loss("tuning", aoi.tuning_zone(), {1: 25, 3: 15}, th, seed=args.seed + 1)
+    for p in tune:
+        p["district"] = "Tuning"
+    sampling.write_outputs(tune, {"Tuning": tcounts}, config.LABELS / "tuning_loss.kml", config.LABELS / "tuning_loss_strata.csv",
+                           prefix="T", title="Archa tuning points")
+    print("tuning points:", len(tune))
+
+
+def cmd_patches(args):
+    from . import aoi, patches
+
+    for name in args.areas:
+        region = aoi.tuning_zone() if name == "tuning" else aoi.district(name.capitalize())
+        print(name, "task:", patches.export_series(name, region, config.LEVEL))
+
+
+def cmd_process(args):
+    from . import process
+
+    items = []
+    for name, code in (("bostanlyk", "BOS"), ("zaamin", "ZAA"), ("tuning", "TUN")):
+        if name not in args.areas:
+            continue
+        feats = process.download(f"{config.ASSET_ROOT}/patches_{name}")
+        built = process.build(feats, code)
+        print(name, len(feats), "patches in,", len(built), "dated")
+        items += built
+    process.priority([o["properties"] for o in items])
+    fc = process.write(config.ROOT / "results", items)
+    print("written", len(fc["features"]), "patches to results/")
+
+
 def main():
     p = argparse.ArgumentParser(prog="archa")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -54,6 +108,16 @@ def main():
     b.add_argument("--level", choices=["L1C", "L2A"], required=True)
     b.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
     b.set_defaults(func=cmd_baseline)
+    sl = sub.add_parser("sample-loss", help="loss validation KML from the frozen baseline, and the tuning set")
+    sl.add_argument("--start-id", type=int, default=154)
+    sl.add_argument("--seed", type=int, default=7)
+    sl.set_defaults(func=cmd_sample_loss)
+    pa = sub.add_parser("patches", help="vectorise loss patches and sample their yearly series (EE table asset)")
+    pa.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
+    pa.set_defaults(func=cmd_patches)
+    pr = sub.add_parser("process", help="download patch tables and compute year, cause, flags, priority")
+    pr.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
+    pr.set_defaults(func=cmd_process)
     s = sub.add_parser("sample-types", help="map-independent validation KML")
     s.add_argument("--zaamin", type=int, default=6, help="points per stratum in Zaamin")
     s.add_argument("--bostanlyk", type=int, default=11, help="points per stratum in Bostanlyk")
