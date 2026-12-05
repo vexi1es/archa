@@ -83,6 +83,9 @@ export interface Stats {
     loss_pct_forest_2018: number
     patches: number
     analysed_share: number
+    loss_baseline_ha?: number | null
+    loss_v2_candidates_ha?: number | null
+    loss_version?: string
   } | null
   units: { unit: string; unit_type: 'district' | 'protected_area'; forest_2018_ha: number; forest_2025_ha: number; analysed_share: number }[]
   by_year: { year: number; loss_ha: number; patches: number }[]

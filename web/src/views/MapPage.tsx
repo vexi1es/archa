@@ -81,7 +81,7 @@ function Summary({ meta, stats, selected }: { meta: Meta; stats: Stats | undefin
           <div className="l ellipsis">Loss patches</div>
         </div>
         <div className="kpi">
-          <div className="v num">{forest18 != null ? fmtArea(forest18) : '—'}</div>
+          <div className={`v num${forest18 != null && fmtArea(forest18).length > 9 ? ' long' : ''}`}>{forest18 != null ? fmtArea(forest18) : '—'}</div>
           <div className="l ellipsis">Forest 2018</div>
         </div>
         <div className="kpi">
@@ -102,6 +102,24 @@ function Summary({ meta, stats, selected }: { meta: Meta; stats: Stats | undefin
         ))}
       </div>
       <div className="caption">Losses still visible in 2025, by the summer they first appeared.</div>
+      {area.type === 'all' && stats?.summary?.loss_baseline_ha != null && (
+        <div className="funnel" aria-label="From NDVI change to confirmed loss">
+          <div className="frow">
+            <span className="ellipsis">NDVI drop only (baseline)</span>
+            <span className="num">{fmtArea(stats.summary.loss_baseline_ha)}</span>
+          </div>
+          {stats.summary.loss_v2_candidates_ha != null && (
+            <div className="frow">
+              <span className="ellipsis">On woody land, one summer</span>
+              <span className="num">{fmtArea(stats.summary.loss_v2_candidates_ha)}</span>
+            </div>
+          )}
+          <div className="frow accent">
+            <span className="ellipsis">Forest lost, held two summers</span>
+            <span className="num">{fmtArea(stats.summary.loss_ha)}</span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -165,8 +183,9 @@ function Filters({ meta }: { meta: Meta }) {
 const LAYER_TOGGLES: [string, string][] = [
   ['forest_2018', 'Forest 2018'],
   ['forest_2025', 'Forest 2025'],
-  ['loss_improved', 'Loss on woody land 2018→2025'],
-  ['loss_2018_2025', 'NDVI-only loss (baseline)'],
+  ['loss_v3', 'Forest loss, held two summers'],
+  ['loss_improved', 'Candidates on woody land (v2)'],
+  ['loss_2018_2025', 'NDVI-only change (baseline)'],
   ['dndvi_2018_2025', 'NDVI change 2018→2025'],
   ['hansen_loss', 'Hansen loss 2019–2025'],
 ]

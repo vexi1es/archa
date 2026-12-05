@@ -86,7 +86,8 @@ TILE_LAYERS = {
     "forest_2018": ("p0", ["forest_2018"], {"min": 0, "max": 1, "palette": ["00000000", "1D4738"]}, "Forest 2018"),
     "forest_2025": ("p0", ["forest_2025"], {"min": 0, "max": 1, "palette": ["00000000", "1D4738"]}, "Forest 2025"),
     "dndvi_2018_2025": ("p0", ["dndvi"], {"min": -3000, "max": 3000, "palette": ["B2182B", "F7F7F7", "1A9850"]}, "NDVI change 2018→2025"),
-    "loss_improved": ("improved", ["improved"], {"min": 0, "max": 1, "palette": ["00000000", "C8F36A"]}, "Loss 2018→2025 on woody land (product)"),
+    "loss_v3": ("loss_v3", ["improved"], {"min": 0, "max": 1, "palette": ["00000000", "C8F36A"]}, "Forest loss 2018→2025, held two summers (product)"),
+    "loss_improved": ("improved", ["improved"], {"min": 0, "max": 1, "palette": ["00000000", "E8A33D"]}, "Candidates on woody land (v2, mostly false alarms)"),
     "loss_2018_2025": ("p0", ["loss"], {"min": 0, "max": 1, "palette": ["00000000", "87938B"]}, "Loss 2018→2025, NDVI only (baseline)"),
     "hansen_loss": ("hansen", None, {"min": 0, "max": 1, "palette": ["00000000", "E8590C"]}, "Hansen loss 2019–2025"),
 }
@@ -105,7 +106,7 @@ def _ee_image(layer):
     names = [n for n in ("tuning", "bostanlyk", "zaamin") if ee.data.getInfo(f"{config.ASSET_ROOT}/{kind}_{n}")]
     parts = [ee.Image(f"{config.ASSET_ROOT}/{kind}_{n}").select(bands) for n in names]  # districts on top of the tuning zone
     img = ee.ImageCollection(parts).mosaic()
-    if kind == "improved" or (kind == "p0" and layer.startswith(("forest", "loss"))):
+    if kind in ("improved", "loss_v3") or (kind == "p0" and layer.startswith(("forest", "loss"))):
         img = img.selfMask()
     return img, vis
 

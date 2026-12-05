@@ -33,10 +33,11 @@ def forest_areas():
         valid.rename("valid"),
         ee.Image(1).rename("all"),
     ]
-    imp = [n for n in names if ee.data.getInfo(f"{config.ASSET_ROOT}/improved_{n}")]
-    if imp:
-        layers.append(ee.ImageCollection([ee.Image(f"{config.ASSET_ROOT}/improved_{n}") for n in imp]).mosaic()
-                      .eq(1).unmask(0).rename("loss_imp"))
+    for kind, band in (("improved", "loss_imp"), ("loss_v3", "loss_v3")):
+        have = [n for n in names if ee.data.getInfo(f"{config.ASSET_ROOT}/{kind}_{n}")]
+        if have:
+            layers.append(ee.ImageCollection([ee.Image(f"{config.ASSET_ROOT}/{kind}_{n}") for n in have]).mosaic()
+                          .eq(1).unmask(0).rename(band))
     img = ee.Image.cat(layers)
     rows = []
     for kind, name, geom in unit_geometries():
@@ -47,7 +48,8 @@ def forest_areas():
             "forest_2018_ha": round(s["f18"] * HA_PER_PIXEL, 1),
             "forest_2025_ha": round(s["f25"] * HA_PER_PIXEL, 1),
             "loss_baseline_ha": round(s["loss_base"] * HA_PER_PIXEL, 1),
-            "loss_improved_raster_ha": round(s["loss_imp"] * HA_PER_PIXEL, 1) if "loss_imp" in s else None,
+            "loss_v2_candidates_ha": round(s["loss_imp"] * HA_PER_PIXEL, 1) if "loss_imp" in s else None,
+            "loss_v3_raster_ha": round(s["loss_v3"] * HA_PER_PIXEL, 1) if "loss_v3" in s else None,
             "analysed_share": round(s["valid"] / total, 4),
         })
     return rows
@@ -78,8 +80,10 @@ def loss_tables(fc, units_rows):
     f25 = sum(u["forest_2025_ha"] for u in districts) or None
     share = sum(u["analysed_share"] for u in districts) / len(districts) if districts else None
     base = sum(u.get("loss_baseline_ha") or 0 for u in districts) or None
+    cand = sum(u.get("loss_v2_candidates_ha") or 0 for u in districts) or None
     summary = {"forest_2018_ha": f18, "forest_2025_ha": f25, "loss_ha": loss_ha, "loss_baseline_ha": base,
-               "loss_version": "improved v2: loss on woody land, not cropland (docs/runs.md)",
+               "loss_v2_candidates_ha": cand,
+               "loss_version": "v3: forest in 2018, not forest in 2024 and 2025, on tree land, outside cropland and settlements (docs/runs.md)",
                "loss_pct_forest_2018": round(100 * loss_ha / f18, 3) if f18 else None,
                "patches": len(feats), "analysed_share": round(share, 4) if share is not None else None,
                "loss_ha_last_summer_only": last_only,

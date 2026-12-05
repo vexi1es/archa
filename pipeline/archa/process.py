@@ -80,9 +80,9 @@ def date_patch(ndvi):
     else:
         sigma = SIGMA_FLOOR
     year_conf = min(1.0, abs(drop) / sigma / 5)
-    later = [ndvi[y] for y in YEARS if y > t and ndvi[y] is not None]
-    below = sum(1 for v in later if v < pre_mean - DELTA)
-    persistence = "confirmed" if (t <= 2023 and below >= 2) else "unconfirmed"
+    held = [ndvi[y] for y in YEARS if y >= t and ndvi[y] is not None]
+    below = sum(1 for v in held if v < pre_mean - DELTA)
+    persistence = "confirmed" if below >= 2 else "unconfirmed"  # the drop held in at least two summers (t* included)
     return {"year": t, "prev": best["prev"], "drop": drop, "pre_mean": pre_mean,
             "year_conf": round(year_conf, 2), "persistence": persistence}
 
@@ -214,8 +214,40 @@ def protected_lookup():
     return [(config.PROTECTED[k], shape(f["geometry"])) for k, f in feats.items() if k in config.PROTECTED]
 
 
+_ROADS = None
+
+
+def road_distance():
+    """Distance in metres from a geometry (EPSG:4326) to the nearest OpenStreetMap road (data/osm/roads.geojson,
+    made by tools/osm_roads.py); None when the road file is missing."""
+    global _ROADS
+    if _ROADS is None:
+        path = config.ROOT / "data" / "osm" / "roads.geojson"
+        if not path.exists():
+            _ROADS = False
+        else:
+            from pyproj import Transformer
+            from shapely.ops import transform
+            from shapely.strtree import STRtree
+
+            to_utm = Transformer.from_crs("EPSG:4326", config.CRS, always_xy=True).transform
+            lines = [transform(to_utm, shape(f["geometry"])) for f in json.loads(path.read_text(encoding="utf-8"))["features"]]
+            _ROADS = (STRtree(lines), lines, lambda g: transform(to_utm, g))
+    if not _ROADS:
+        return lambda geom: None
+    tree, lines, proj = _ROADS
+
+    def dist(geom):
+        g = proj(geom)
+        i = tree.nearest(g)
+        return round(float(g.distance(lines[i])), 1)
+
+    return dist
+
+
 def build(features, district_code):
     prot = protected_lookup()
+    road_dist = road_distance()
     out, series_rows = [], []
     for f in features:
         p = f["properties"]
@@ -223,8 +255,10 @@ def build(features, district_code):
         dating = date_patch(ndvi)
         if dating is None:
             continue
-        cause, conf, detail, checklist, ev = cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright)
         geom = shape(f["geometry"])
+        if p.get("dist_road_m") is None:
+            p["dist_road_m"] = road_dist(geom)
+        cause, conf, detail, checklist, ev = cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright)
         c = geom.representative_point()
         inside = [name for name, g in prot if g.contains(c)]
         rec = {

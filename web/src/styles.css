@@ -170,3 +170,10 @@ table.t th { color: var(--muted); font-weight: 600; font-size: 12px; }
   .side { border-right: 0; }
   .side.right { min-height: 60vh; position: relative; }
 }
+
+.funnel { margin-top: 12px; border-top: 1px solid var(--line, #23302A); padding-top: 8px; display: grid; gap: 4px; }
+.funnel .frow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); min-width: 0; }
+.funnel .frow .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.funnel .frow.accent { color: #C8F36A; font-weight: 700; font-size: 13px; }
+.kpi .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .v.long { font-size: 16px; }

@@ -44,7 +44,7 @@ export const useStore = create<State>((set) => ({
   causes: ['logging', 'fire', 'natural_degradation'],
   area: { type: 'all' },
   colorBy: 'year',
-  layers: { forest_2018: false, forest_2025: false, dndvi_2018_2025: false, loss_improved: false, loss_2018_2025: false, hansen_loss: false },
+  layers: { forest_2018: false, forest_2025: false, dndvi_2018_2025: false, loss_v3: false, loss_improved: false, loss_2018_2025: false, hansen_loss: false },
   background: 'truecolor_2025',
   selectedId: null,
   drawing: false,

@@ -27,7 +27,8 @@ export const YEAR_COLORS: Record<number, string> = {
 export function fmtArea(ha: number | null | undefined): string {
   if (ha == null) return '—'
   if (ha < 0.1) return `${Math.round(ha * 10000).toLocaleString('en-US')} m²`
-  return `${ha.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`
+  const digits = ha >= 1000 ? 0 : ha >= 100 ? 1 : 2  // large totals stay on one line
+  return `${ha.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })} ha`
 }
 
 export function fmtNum(v: number | null | undefined, digits = 2): string {
