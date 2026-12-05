@@ -76,12 +76,39 @@ def cmd_sample_loss(args):
     print("tuning points:", len(tune))
 
 
+def cmd_sample_improved(args):
+    """S6: extra loss points inside the improved version (v2), so its precision can be estimated."""
+    import csv
+    from . import sampling
+
+    with open(config.LABELS / "validation_loss_strata.csv", encoding="utf-8") as f:
+        existing = [{"lon": float(r["lon"]), "lat": float(r["lat"])} for r in csv.DictReader(f)]
+    points, counts = [], {}
+    for name, n in (("bostanlyk", args.bostanlyk), ("zaamin", args.zaamin)):
+        picked, counts[name.capitalize()] = sampling.draw_improved(name, sampling.frame(name.capitalize()), n, existing, seed=args.seed)
+        points += picked
+        print(name, "S6 points:", len(picked), "S6 pixels:", counts[name.capitalize()])
+    sampling.write_outputs(points, counts, config.LABELS / "validation_loss_extra.kml", config.LABELS / "validation_loss_extra_strata.csv",
+                           start_id=args.start_id, seed=args.seed, title="Archa validation points (3)")
+
+
 def cmd_patches(args):
+    """Step 1 (raster): yearly composites at 20 m stored once per district. Step 2 (table): means per patch.
+
+    The tuning zone lies in Bostanlyk, so its table reads the Bostanlyk raster.
+    """
     from . import aoi, patches
 
     for name in args.areas:
         region = aoi.tuning_zone() if name == "tuning" else aoi.district(name.capitalize())
-        print(name, "task:", patches.export_series(name, region, config.LEVEL))
+        if args.stage == "raster":
+            if name == "tuning":
+                print("tuning: no raster of its own, it uses series_bostanlyk")
+                continue
+            print(name, "raster task:", patches.export_series_raster(name, region, config.LEVEL))
+        else:
+            source = "bostanlyk" if name == "tuning" else name
+            print(name, "table task:", patches.export_series(name, region, source))
 
 
 def cmd_process(args):
@@ -129,7 +156,14 @@ def main():
     sl.add_argument("--start-id", type=int, default=154)
     sl.add_argument("--seed", type=int, default=7)
     sl.set_defaults(func=cmd_sample_loss)
-    pa = sub.add_parser("patches", help="vectorise loss patches and sample their yearly series (EE table asset)")
+    si = sub.add_parser("sample-improved", help="extra loss points inside the improved version (stratum 6)")
+    si.add_argument("--start-id", type=int, default=252)
+    si.add_argument("--bostanlyk", type=int, default=20)
+    si.add_argument("--zaamin", type=int, default=10)
+    si.add_argument("--seed", type=int, default=11)
+    si.set_defaults(func=cmd_sample_improved)
+    pa = sub.add_parser("patches", help="yearly series: --stage raster (20 m image asset), then --stage table (per-patch means)")
+    pa.add_argument("--stage", choices=["raster", "table"], required=True)
     pa.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
     pa.set_defaults(func=cmd_patches)
     pr = sub.add_parser("process", help="download patch tables and compute year, cause, flags, priority")

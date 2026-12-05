@@ -36,6 +36,12 @@ Stratified bootstrap: resample points within each stratum with replacement, keep
 - Year: share of loss points with a visible year where our window (summer t*−1 to summer t*) contains or overlaps the labelled year; cause agreement where the cause is visible; "indicative" with raw counts when n < 10.
 - Cohen's kappa on the double-labelled points.
 
+## Supplementary stratum S6 (added 5 Dec 18:22, before any label was read)
+
+- S6 = pixels of the improved version v2 (`pipeline/archa/improved.py`), a part of S1. `labels/validation_loss_extra_strata.csv` holds its points (P-252…P-281) and its size N_h in 10 m pixels.
+- At scoring time S1 is split into S1 ∩ S6 and S1 \ S6, with N_h from the same masks. The original S1 points falling in S6 and the S6 points are both simple random samples of S1 ∩ S6, so they are pooled there.
+- The S6 points are labelled by an AI labeller (Claude), blind: it gets a shuffled list of S6 points mixed with about 20 points already labelled by the team, no strata, no map, and only Esri World Imagery Wayback chips with their capture dates. Agreement with the team on the mixed-in points (raw agreement and Cohen's kappa) is reported next to every number that uses S6, and the README says which labels came from the AI.
+
 ## Tests before the real labels
 
 - Every pixel mapped as loss gives recall 1; an empty map gives recall 0.

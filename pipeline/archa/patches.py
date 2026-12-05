@@ -1,24 +1,50 @@
 """Loss patches and their yearly series (SPEC §9.4 "Dating, per patch", §9.5, §12.2).
 
-Patches are vectorised from the frozen baseline loss mask inside Earth Engine.
-For every patch we then sample the eight July–August composites (2018–2025)
-and the context layers, so dating and causes can be computed locally.
+Two steps, so the free Earth Engine quota (150 EECU-hours a month) is enough:
+
+1. `export_series_raster`: the eight July–August composites (2018–2025) and the
+   context layers are computed once, on a regular tile grid, at 20 m, and stored
+   as one int16 image asset `series_<district>`.
+2. `export_series`: loss patches are vectorised from the frozen baseline loss mask,
+   and the mean of every band of the stored image is taken per patch.
+
+An earlier version computed everything on the fly inside reduceRegions; on the
+tuning zone it cost 24 EECU-hours, about 30 times the baseline, because the
+composites were recomputed for every patch.
 """
 import ee
 
 from . import config
 from .gee import composites, data
 
+SERIES_SCALE = 20  # metres; patch means are still taken on the 10 m patch outlines
+SERIES_BANDS = ["B2", "B3", "B4", "B8", "B11", "B12"]  # B3 and B11 are also needed by the snow mask
+YEARS = range(config.BASE_YEAR, config.END_YEAR + 1)
+
 
 def p0_asset(name):
     return ee.Image(f"{config.ASSET_ROOT}/p0_{name}")
 
 
-def vectorize(name, region):
-    """One polygon per 8-connected group of loss pixels, with its area in hectares (UTM 42N)."""
-    loss = p0_asset(name).select("loss")
+def loss_mask(name, kind, source=None):
+    """The loss map that is vectorised: the baseline, or the improved version v2 (improved.py)."""
+    if kind == "baseline":
+        return p0_asset(name).select("loss")
+    from . import improved
+
+    dw = stored_series(source or name).select(["dw18_trees", "dw18_crops"], ["trees", "crops"])
+    return improved.mask(name, dw)
+
+
+def vectorize(name, region, kind="improved", source=None):
+    """One polygon per 8-connected group of loss pixels, with its area in hectares (UTM 42N).
+
+    The P0 asset is already clipped to the district, so the box of the region is
+    enough here (clipping vectors to the district outline failed in Earth Engine).
+    """
+    loss = loss_mask(name, kind, source).toInt()
     fc = loss.selfMask().reduceToVectors(
-        geometry=region,
+        geometry=region.bounds(1),
         crs=config.CRS,
         scale=config.SCALE,
         geometryType="polygon",
@@ -39,34 +65,34 @@ def vectorize(name, region):
     return fc.map(with_area)
 
 
-def yearly_stack(region, level, years=range(config.BASE_YEAR, config.END_YEAR + 1)):
-    """One image with ndvi, nbr, ndbi, bsi, brightness and nobs bands for every summer (suffix _YYYY)."""
-    bands = []
-    for y in years:
-        c = composites.summer(region, y, level)
+def yearly_bands(region, level):
+    """(name, image, factor) for ndvi, nbr, ndbi, bsi, brightness and nobs of every summer."""
+    out = []
+    for y in YEARS:
+        c = composites.summer(region, y, level, SERIES_BANDS)
         bsi = c.expression(
             "((b11 + b4) - (b8 + b2)) / ((b11 + b4) + (b8 + b2))",
             {"b11": c.select("B11"), "b4": c.select("B4"), "b8": c.select("B8"), "b2": c.select("B2")},
         )
-        ndbi = c.normalizedDifference(["B11", "B8"])
-        brightness = c.select(["B2", "B3", "B4", "B8", "B11", "B12"]).reduce(ee.Reducer.mean())
-        bands += [
-            c.select("ndvi").rename(f"ndvi_{y}"),
-            c.select("nbr").rename(f"nbr_{y}"),
-            ndbi.rename(f"ndbi_{y}"),
-            bsi.rename(f"bsi_{y}"),
-            brightness.rename(f"bright_{y}"),
-            c.select("n_obs").rename(f"nobs_{y}"),
+        out += [
+            (f"ndvi_{y}", c.select("ndvi"), 10000),
+            (f"nbr_{y}", c.select("nbr"), 10000),
+            (f"ndbi_{y}", c.normalizedDifference(["B11", "B8"]), 10000),
+            (f"bsi_{y}", bsi, 10000),
+            (f"bright_{y}", c.select(["B2", "B3", "B4", "B8", "B11", "B12"]).reduce(ee.Reducer.mean()), 10000),
+            (f"nobs_{y}", c.select("n_obs"), 1),
         ]
-    return ee.Image.cat(bands)
+    return out
 
 
-def context_stack():
-    """Terrain, water distance and land-cover context for flags, causes and priority."""
+def context_bands():
+    """(name, image, factor) for terrain, water distance, land cover, Hansen and FIRMS."""
     elev, slope, aspect = data.terrain()
-    northness = aspect.multiply(3.141592653589793 / 180).cos().rename("northness")
+    northness = aspect.multiply(3.141592653589793 / 180).cos()
     water = data.water(config.WATER_OCCURRENCE)
-    dist_water = water.selfMask().fastDistanceTransform(256).sqrt().multiply(30).rename("dist_water_m")
+    # distance in 30 m pixels, computed on a 30 m grid so the factor 30 is right
+    dist_water = water.selfMask().reproject(config.CRS, None, 30).fastDistanceTransform(256).sqrt().multiply(30)
+
     def dw_summer(year):
         return (
             ee.ImageCollection("GOOGLE/DYNAMICWORLD/V1")
@@ -75,43 +101,70 @@ def context_stack():
             .mean()
         )
 
-    dw = dw_summer(config.BASE_YEAR)
-    dw25 = dw_summer(config.END_YEAR)
+    dw, dw25 = dw_summer(config.BASE_YEAR), dw_summer(config.END_YEAR)
     hansen = ee.Image("UMD/hansen/global_forest_change_2025_v1_13")
     hansen_loss = hansen.select("lossyear").unmask(0)
     hansen_recent = hansen_loss.gte(19).And(hansen.select("treecover2000").unmask(0).gte(10))
-    return ee.Image.cat(
-        [
-            elev.rename("elev_m"),
-            slope.rename("slope_deg"),
-            northness,
-            dist_water,
-            dw.select("crops").rename("dw18_crops"),
-            dw.select("built").rename("dw18_built"),
-            dw.select("grass").rename("dw18_grass"),
-            dw.select("trees").rename("dw18_trees"),
-            dw25.select("built").rename("dw25_built"),
-            hansen_recent.rename("hansen_overlap"),
-            hansen_loss.updateMask(hansen_recent).rename("hansen_year"),
-        ]
-    )
-
-
-def firms_by_window():
-    """MODIS FIRMS fire days within ~1 km, per evidence window: 1 Jul of y-1 .. 31 Aug of y (bands fire_YYYY)."""
-    bands = []
+    out = [
+        ("elev_m", elev, 1),
+        ("slope_deg", slope, 100),
+        ("northness", northness, 10000),
+        ("dist_water_m", dist_water.min(32000), 1),
+        ("dw18_crops", dw.select("crops"), 10000),
+        ("dw18_built", dw.select("built"), 10000),
+        ("dw18_grass", dw.select("grass"), 10000),
+        ("dw18_trees", dw.select("trees"), 10000),
+        ("dw25_built", dw25.select("built"), 10000),
+        ("hansen_overlap", hansen_recent, 10000),
+        ("hansen_year", hansen_loss.updateMask(hansen_recent), 1),
+    ]
+    # MODIS FIRMS fire days within ~1 km, per evidence window 1 Jul of y-1 .. 31 Aug of y.
+    # The 1 km neighbourhood is taken on a 1 km grid; at 10-20 m it would be very expensive.
     for y in range(config.BASE_YEAR + 1, config.END_YEAR + 1):
         fires = ee.ImageCollection("FIRMS").filterDate(f"{y - 1}-07-01", f"{y}-09-01").select("T21")
-        days = fires.map(lambda im: im.gt(0)).sum().unmask(0)
-        bands.append(days.focalMax(1000, "circle", "meters").rename(f"fire_{y}"))
-    return ee.Image.cat(bands)
+        days = fires.map(lambda im: im.gt(0)).sum().unmask(0).reproject(config.CRS, None, 1000)
+        out.append((f"fire_{y}", days.focalMax(1, "circle", "pixels"), 1))
+    return out
 
 
-def export_series(name, region, level):
-    """Mean of every band per patch, written to an Earth Engine table asset."""
-    fc = vectorize(name, region)
-    stack = yearly_stack(region, level).addBands(context_stack()).addBands(firms_by_window())
-    table = stack.reduceRegions(collection=fc, reducer=ee.Reducer.mean(), scale=config.SCALE, crs=config.CRS, tileScale=8)
+def series_layout(region, level):
+    return yearly_bands(region, level) + context_bands()
+
+
+def export_series_raster(name, region, level):
+    """Step 1: store the yearly composites and context as one int16 image (values times their factor)."""
+    layout = series_layout(region, level)
+    img = ee.Image.cat([im.multiply(f).round().toInt16().rename(n) for n, im, f in layout]).clip(region)
+    task = ee.batch.Export.image.toAsset(
+        image=img.set({"factors": ",".join(f"{n}:{f}" for n, _, f in layout), "scale_m": SERIES_SCALE, "level": level}),
+        description=f"archa_series_{name}",
+        assetId=f"{config.ASSET_ROOT}/series_{name}",
+        region=region,
+        scale=SERIES_SCALE,
+        crs=config.CRS,
+        maxPixels=1e13,
+        pyramidingPolicy={".default": "sample"},
+    )
+    ee.data.setWorkloadTag(f"archa-series-{name}")
+    task.start()
+    return task.id
+
+
+def stored_series(source):
+    """The stored series image of a district, back in its natural units (float)."""
+    img = ee.Image(f"{config.ASSET_ROOT}/series_{source}")
+    pairs = [p.split(":") for p in ee.String(img.get("factors")).getInfo().split(",")]
+    names = [n for n, _ in pairs]
+    factors = [float(f) for _, f in pairs]
+    return img.select(names).toFloat().divide(ee.Image.constant(factors).rename(names))
+
+
+def export_series(name, region, source=None, kind="improved"):
+    """Step 2: mean of every stored band per patch, written to the table asset patches_<name>."""
+    fc = vectorize(name, region, kind, source).map(lambda f: f.set("loss_version", kind))
+    table = stored_series(source or name).reduceRegions(
+        collection=fc, reducer=ee.Reducer.mean(), scale=config.SCALE, crs=config.CRS, tileScale=4
+    )
     task = ee.batch.Export.table.toAsset(
         collection=table, description=f"archa_patches_{name}", assetId=f"{config.ASSET_ROOT}/patches_{name}"
     )
