@@ -10,7 +10,7 @@ import { splitReasons } from '@/components/card/text';
 import { OneLine } from '@/components/OneLine';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
-import { CAUSES, CAUSE_GROUPS, CONSTRUCTION } from '@/lib/colors';
+import { CAUSE_GROUPS, groupOf } from '@/lib/colors';
 import { formatArea, formatInt } from '@/lib/format';
 import { DUR, EASE_EXIT, EASE_IN_OUT, EASE_OUT, exitDur, prefersReducedMotion, stagger } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
@@ -132,10 +132,10 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
     <div data-tour="sites-list" className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pt-3 pb-2.5">
         <div className="flex items-baseline gap-2">
-          <h2 id="sites-title" className="text-[19px] leading-7 font-extrabold tracking-[-0.01em] text-ink">
+          <h2 id="sites-title" className="text-[20px] leading-7 font-extrabold tracking-[-0.01em] text-ink">
             Sites to check
           </h2>
-          {!sel.isLoading && !sel.error ? <span className="num text-[13px] text-ink-3">{formatInt(total)}</span> : null}
+          {!sel.isLoading && !sel.error ? <span className="num text-[13.5px] text-ink-3">{formatInt(total)}</span> : null}
         </div>
         <OneLine
           text="Sorted by area, largest first. Priority is a label, not a ranking."
@@ -196,7 +196,7 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
               ))}
             </AnimatePresence>
             {total > MAX_ROWS ? (
-              <li role="presentation" className="px-3 py-3 text-[12.5px] text-ink-3">
+              <li role="presentation" className="px-3 py-3 text-[12px] text-ink-3">
                 Top <span className="num">{formatInt(MAX_ROWS)}</span> of <span className="num">{formatInt(total)}</span> shown.
                 Narrow the period or the area to see the rest.
               </li>
@@ -235,9 +235,8 @@ const SiteRow = memo(function SiteRow({
 }) {
   const root = useContext(ListRoot);
   const p = f.properties;
-  const cause = CAUSES[p.presumed_cause];
-  const construction = p.cause_detail === 'construction';
-  const causeLabel = p.cause_label ?? (construction ? CONSTRUCTION.label : (cause?.label ?? p.presumed_cause));
+  const group = CAUSE_GROUPS[groupOf(p)];
+  const causeLabel = p.cause_label ?? group.label;
   const place = p.protected_area ?? p.district ?? '';
 
   return (
@@ -281,27 +280,16 @@ const SiteRow = memo(function SiteRow({
           </span>
           <PriorityBadge level={p.priority_level} score={p.priority_score} reasons={p.priority_reasons} />
         </div>
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
+        <div className="mt-1 flex min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
           <motion.span layoutId={hovered || active ? `site-area-${p.id}` : undefined} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
             {formatArea(p.area)}
           </motion.span>
-          <span aria-hidden>·</span>
           <span className="num shrink-0 text-ink-2">{p.year}</span>
-          <span aria-hidden>·</span>
-          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: p.cause_group ? CAUSE_GROUPS[p.cause_group]?.color : cause?.color }} aria-hidden />
-          <OneLine text={causeLabel} className="max-w-[48%] shrink text-ink-2" />
-          {place ? (
-            // The dot travels with the place and they show or hide as one, so a cut row never ends on a lone "·".
-            // With under 3.5rem left, the pair wraps onto a clipped second line (the zero-width first item keeps
-            // line one), and the cause keeps its room.
-            <span className="flex h-[1lh] min-w-0 flex-1 flex-wrap overflow-hidden">
-              <span className="h-full w-0" aria-hidden />
-              <span className="flex min-w-0 grow basis-14 items-baseline gap-1">
-                <span aria-hidden>·</span>
-                <OneLine text={place} className="min-w-0 flex-1" />
-              </span>
-            </span>
-          ) : null}
+          {/* the short group word with its colour dot; the full cause and the place are in the card */}
+          <span className="flex min-w-0 items-center gap-1.5 text-ink-2" title={causeLabel}>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} aria-hidden />
+            <span className="line min-w-0">{group.short}</span>
+          </span>
         </div>
       </div>
     </motion.li>

@@ -29,7 +29,7 @@ const CUSTOM = 'custom';
 
 /** Draw / Map view: quiet paper buttons; the one in use takes a Signal Lime tint, like the drawn area's lime line. */
 const TOOL =
-  'h-9 min-w-0 rounded-xl border-ink/15 bg-paper text-[13px] font-semibold text-ink duration-(--duration-hover) hover:border-ink/30 hover:bg-sage active:scale-[0.98]';
+  'h-9 min-w-0 rounded-xl border-ink/15 bg-paper text-[13.5px] font-semibold text-ink duration-(--duration-hover) hover:border-ink/30 hover:bg-sage active:scale-[0.98]';
 const TOOL_ON = 'border-lime-ink/30 bg-signal/45 text-lime-ink hover:bg-signal/60';
 
 /** Select value of an area: "all", "district:Bostanlyk", "protected_area:…", or "custom" (drawn / view). */
@@ -155,7 +155,7 @@ export function AreaPicker({ compact = false }: { compact?: boolean }) {
       </div>
 
       {custom ? (
-        <div className="flex h-8 min-w-0 items-center gap-2 rounded-xl bg-paper/70 pr-1 pl-3 text-[12.5px] text-ink-2">
+        <div className="flex h-8 min-w-0 items-center gap-2 rounded-xl bg-paper/70 pr-1 pl-3 text-[12px] text-ink-2">
           <span className="line min-w-0 flex-1">
             {areaLabel(custom)}:{' '}
             <span className="num font-medium text-ink">

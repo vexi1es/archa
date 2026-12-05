@@ -21,7 +21,7 @@ import { Sketch, type SketchName } from '@/components/sketch';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Skeleton } from '@/components/ui/skeleton';
 import { CAUSES, causeLabel } from '@/lib/colors';
-import { coordsForCopy, formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent } from '@/lib/format';
+import { coordsForCopy, formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent, formatWater, WATER_NOTE } from '@/lib/format';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
@@ -96,7 +96,7 @@ export const PrioritySection = memo(function PrioritySection({ p }: { p: PatchPr
             <motion.li
               key={i}
               {...rise(i)}
-              className="flex h-7 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13px] leading-5"
+              className="flex h-7 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13.5px] leading-5"
             >
               <CutText text={r.label} className="min-w-0 flex-1 text-ink-2" />
               {r.points ? <span className="num shrink-0 font-medium text-ink">{r.points}</span> : null}
@@ -144,18 +144,13 @@ export const CauseSection = memo(function CauseSection({
         <Sketch name={sketch} size={56} />
         <div className="min-w-0 flex-1">
           {/* the cause as we state it; the task's own class stays visible, small */}
-          <p className="text-[16px] leading-[22px] font-extrabold text-balance text-ink">{causeLabel(p)}</p>
-          <OneLine
-            as="p"
-            text={`Task class: ${String(p.presumed_cause ?? 'unknown').replace(/_/g, ' ')}`}
-            className="mt-0.5 text-[12.5px] leading-5 text-ink-3"
-          />
-          {conf ? <p className="line text-[12.5px] leading-5 text-ink-3">{conf}</p> : null}
+          <p className="text-[15px] leading-[22px] font-extrabold text-balance text-ink">{causeLabel(p)}</p>
+          {conf ? <p className="line text-[12px] leading-5 text-ink-3">{conf}</p> : null}
         </div>
       </div>
 
       <div className="mt-5 mb-2 flex h-5 min-w-0 items-center gap-3">
-        <h4 className="line min-w-0 flex-1 text-[12.5px] font-bold text-ink-2">Conditions checked</h4>
+        <h4 className="line min-w-0 flex-1 text-[12px] font-bold text-ink-2">Conditions checked</h4>
         {checks?.length ? (
           <span className="shrink-0 text-[12px] text-ink-3">
             <span className="num">{met}</span> of <span className="num">{checks.length}</span> met
@@ -194,7 +189,7 @@ function ChecklistSkeleton({ rows }: { rows: number }) {
 
 function Checklist({ items }: { items: ChecklistItem[] }) {
   if (!items.length) {
-    return <EmptyState title="No checks recorded" reason="The run sent an empty checklist for this patch." />;
+    return <EmptyState title="No checks recorded" reason="The run sent an empty checklist for this site." />;
   }
   return (
     <ul className="flex flex-col rounded-xl bg-sage/70 px-3 py-0.5">
@@ -202,7 +197,7 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
         <motion.li
           key={i}
           {...rise(i)}
-          className="flex h-8 min-w-0 items-center gap-2.5 border-t border-ink/[0.07] text-[13px] first:border-t-0"
+          className="flex h-8 min-w-0 items-center gap-2.5 border-t border-ink/[0.07] text-[13.5px] first:border-t-0"
         >
           <span
             aria-hidden
@@ -221,7 +216,7 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
               className={cn('min-w-0 flex-1', c.passed ? 'text-ink' : 'text-ink-3')}
             />
           </span>
-          <span className={cn('num shrink-0 text-[12.5px]', c.passed ? 'text-ink' : 'text-ink-3')}>
+          <span className={cn('num shrink-0 text-[12px]', c.passed ? 'text-ink' : 'text-ink-3')}>
             {typographicMinus(String(c.value ?? '—'))}
           </span>
         </motion.li>
@@ -243,7 +238,7 @@ export function PlaceSection({ p, centre }: { p: PatchProps; centre: [number, nu
     { label: 'Elevation', value: <span className="num">{withUnit(formatInt(p.elev_m), ' m')}</span> },
     { label: 'Slope', value: <span className="num">{withUnit(formatFixed(p.slope_deg, 1), '°')}</span> },
     { label: 'Nearest road', value: <span className="num">{formatMeters(p.dist_road_m)}</span> },
-    { label: 'Nearest water', value: <span className="num">{formatMeters(p.dist_water_m)}</span> },
+    { label: 'Nearest water', value: <span className="num" title={WATER_NOTE}>{formatWater(p.dist_water_m)}</span> },
   ];
   return (
     <Section title="Place">
@@ -275,7 +270,7 @@ export function HansenSection({ p }: { p: PatchProps }) {
           ]}
         />
       ) : (
-        <p className="flex h-8 items-center text-[13px] leading-5 text-ink-2">No Hansen loss here</p>
+        <p className="flex h-8 items-center text-[13.5px] leading-5 text-ink-2">No Hansen loss here</p>
       )}
     </Section>
   );
@@ -287,7 +282,7 @@ const num3 = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 
 export const AI_TOOLTIP =
   "A second, independent model (Google DeepMind's AlphaEarth Foundations), which never saw our NDVI rule. 'Strong' means the change is above what 99 % of stable forest in the same district shows. The tier was fixed before people checked the map.";
 export const ZAAMIN_NOTE =
-  "In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin patch reaches 'strong'. That does not mean those patches are wrong.";
+  "In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin site reaches 'strong'. That does not mean those sites are wrong.";
 
 export function AiEvidenceSection({ p }: { p: PatchProps }) {
   const change = num3(p.ai_change);
@@ -313,10 +308,10 @@ export function AiEvidenceSection({ p }: { p: PatchProps }) {
     >
       <div className="rounded-xl bg-sage/70 px-3 py-2.5">
         {p.ai_tier ? (
-          <motion.p {...rise(0)} className="text-[13px] leading-5 text-ink">
+          <motion.p {...rise(0)} className="text-[13.5px] leading-5 text-ink">
             <span
               className={cn(
-                'mr-2 inline-flex h-5 items-center rounded-full px-2 align-[1px] text-[11.5px] font-bold',
+                'mr-2 inline-flex h-5 items-center rounded-full px-2 align-[1px] text-[12px] font-bold',
                 strong ? 'bg-signal text-ink' : 'border border-ink/25 text-ink-2',
               )}
             >
@@ -327,7 +322,7 @@ export function AiEvidenceSection({ p }: { p: PatchProps }) {
           </motion.p>
         ) : null}
         {drop !== null ? (
-          <motion.p {...rise(1)} className="mt-1.5 text-[13px] leading-5 text-ink-2">
+          <motion.p {...rise(1)} className="mt-1.5 text-[13.5px] leading-5 text-ink-2">
             Dynamic World tree probability: <span className="num font-semibold text-ink">{typographicMinus((-drop).toFixed(2))}</span> (summer
             2018→2025)
           </motion.p>
@@ -361,13 +356,15 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
     { label: 'Slope', value: <span className="num">{withUnit(formatFixed(p.slope_deg, 1), '°')}</span> },
     { label: 'Elevation', value: <span className="num">{withUnit(formatInt(p.elev_m), ' m')}</span> },
     { label: 'Nearest road', value: <span className="num">{formatMeters(p.dist_road_m)}</span> },
-    { label: 'Nearest water', value: <span className="num">{formatMeters(p.dist_water_m)}</span> },
+    { label: 'Nearest water', value: <span className="num" title={WATER_NOTE}>{formatWater(p.dist_water_m)}</span> },
     { label: 'Protected area', value: <OneLine text={p.protected_area || 'Outside protected areas'} /> },
     { label: 'District', value: <OneLine text={p.district || '—'} /> },
     {
       label: 'Centre',
       value: centre ? <OneLine text={formatLatLon(centre[0], centre[1])} className="num" /> : '—',
     },
+    // the task's own class, kept for reference; the UI speaks in cause groups
+    { label: 'Task class (presumed_cause)', value: <OneLine text={String(p.presumed_cause ?? 'unknown')} className="num" /> },
   ];
   const copy = async () => {
     if (!centre) return;
@@ -376,13 +373,13 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
     else toast.error("Couldn't copy the coordinates", { description: text });
   };
   const link =
-    'flex h-9 min-w-0 items-center gap-2 rounded-xl border border-ink/15 bg-paper px-3 text-[13px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/25 hover:bg-sage [&_svg]:size-4 [&_svg]:shrink-0';
+    'flex h-9 min-w-0 items-center gap-2 rounded-xl border border-ink/15 bg-paper px-3 text-[13.5px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/25 hover:bg-sage [&_svg]:size-4 [&_svg]:shrink-0';
   return (
     <Section title="On the ground" tour="ground">
       {chips.length ? (
         <ul aria-label="Risks for the visit" className="mb-2.5 flex flex-wrap gap-1.5">
           {chips.map((c, i) => (
-            <motion.li key={c} {...rise(i)} className="flex h-7 items-center gap-1.5 rounded-full bg-[#f6dccb] px-2.5 text-[12.5px] font-semibold text-[#7a2e0b]">
+            <motion.li key={c} {...rise(i)} className="flex h-7 items-center gap-1.5 rounded-full bg-[#f6dccb] px-2.5 text-[12px] font-semibold text-[#7a2e0b]">
               <TriangleAlert className="size-3.5" aria-hidden />
               {c}
             </motion.li>
@@ -395,7 +392,7 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
           <a href={waybackUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer" className={cn(link, 'col-span-2')}>
             <History aria-hidden />
             <span className="line min-w-0 flex-1">High-resolution history</span>
-            <span className="shrink-0 text-[11.5px] font-medium text-ink-3">Esri Wayback</span>
+            <span className="shrink-0 text-[12px] font-medium text-ink-3">Esri Wayback</span>
           </a>
           <a href={navigateUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer" className={link}>
             <Navigation aria-hidden />

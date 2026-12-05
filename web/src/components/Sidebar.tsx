@@ -8,7 +8,7 @@ import { useMeta } from '@/api/client';
 import { MockBadge } from '@/components/MockBadge';
 import { SCENE } from '@/components/sketch';
 import { PILL } from '@/lib/motion';
-import { ROUTES, useRoute, type Route } from '@/lib/route';
+import { ROUTES, usePassportId, useRoute, type Route } from '@/lib/route';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<Route, LucideIcon> = { map: MapIcon, validation: BadgeCheck, data: Download, about: Info };
@@ -21,10 +21,12 @@ const HINT: Record<Route, string> = {
 
 // Focus: a lime ring with a Deep Forest gap, so it also reads around the lime pill of the current screen.
 const ITEM =
-  'relative flex h-11 min-w-0 items-center gap-3 rounded-full px-3.5 text-[14.5px] font-semibold transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-forest max-lg:h-9 max-lg:px-3 max-lg:text-sm';
+  'relative flex h-11 min-w-0 items-center gap-3 rounded-full px-3.5 text-[14.5px] font-semibold transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-forest max-lg:h-9 max-lg:px-3 max-lg:text-sm max-sm:h-11 max-sm:min-w-11 max-sm:justify-center';
 
 export function Sidebar() {
   const route = useRoute();
+  // the passport is a page of its own: no screen is marked as current
+  const passport = usePassportId();
 
   return (
     <aside
@@ -41,7 +43,7 @@ export function Sidebar() {
 
       <nav aria-label="Screens" className="mt-9 flex flex-col gap-1 px-3 max-lg:mt-0 max-lg:flex-row max-lg:px-0">
         {ROUTES.map((r) => {
-          const active = route === r.id;
+          const active = route === r.id && !passport;
           const Icon = ICONS[r.id];
           return (
             <a

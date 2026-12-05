@@ -15,7 +15,7 @@ import { useUi } from '@/store/ui';
 
 /** A press settles at 98 %: quick, no bounce, no hover lift. */
 const MOTION = 'duration-(--duration-hover) ease-out active:scale-[0.98]';
-const QUIET = cn(MOTION, 'h-9 min-w-0 rounded-xl border-ink/15 bg-paper px-3 text-[13px] font-semibold text-ink hover:border-ink/25 hover:bg-sage');
+const QUIET = cn(MOTION, 'h-9 min-w-0 rounded-xl border-ink/15 bg-paper px-3 text-[13.5px] font-semibold text-ink hover:border-ink/25 hover:bg-sage');
 
 /** The export request for one patch: its outline, its year, its presumed cause. */
 function patchExportRequest(f: PatchFeature): ExportRequest {
@@ -50,7 +50,7 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
         onClick={() => void exportPatch()}
         disabled={exportZip.isPending}
         aria-busy={exportZip.isPending || undefined}
-        className={cn(MOTION, 'h-10 w-full gap-2 rounded-xl text-[14px] font-bold')}
+        className={cn(MOTION, 'h-10 w-full gap-2 rounded-xl text-[13.5px] font-bold')}
       >
         {exportZip.isPending ? (
           <Loader2 className="size-[18px] animate-spin" aria-hidden />
@@ -58,7 +58,7 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
           <Download className="size-[18px]" strokeWidth={2.25} aria-hidden />
         )}
         {/* "this patch": the header's Export opens the dialog for the whole selection; this one downloads at once */}
-        {exportZip.isPending ? 'Exporting…' : 'Export this patch'}
+        {exportZip.isPending ? 'Exporting…' : 'Export this site'}
       </Button>
       <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2">
         <Button variant="outline" onClick={() => useUi.getState().focusPatch(id)} className={QUIET}>
@@ -89,7 +89,7 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
             asChild
             variant="ghost"
             size="sm"
-            className="-ml-2 h-8 min-w-0 rounded-lg px-2 text-[13px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
+            className="-ml-2 h-8 min-w-0 rounded-lg px-2 text-[13.5px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
           >
             <a href={earthUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer">
               <ExternalLink aria-hidden />
@@ -97,7 +97,7 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </Button>
-          <span className="ml-auto shrink-0 rounded-full bg-sage px-2 text-[11.5px] leading-5 font-semibold text-ink-3">
+          <span className="ml-auto shrink-0 rounded-full bg-sage px-2 text-[12px] leading-5 font-semibold text-ink-3">
             View only
           </span>
         </div>

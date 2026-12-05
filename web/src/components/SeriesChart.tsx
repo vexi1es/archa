@@ -107,12 +107,12 @@ export function SeriesChart({
 
   if (!series?.length) {
     return (
-      <EmptyState sketch="spectral" title="No yearly series" reason="The run sent no NDVI or NBR values for this patch." />
+      <EmptyState sketch="spectral" title="No yearly series" reason="The run sent no NDVI or NBR values for this site." />
     );
   }
   if (!hasValues) {
     return (
-      <EmptyState sketch="snow" title="No yearly values" reason="Every summer had too few clear scenes at this patch." />
+      <EmptyState sketch="snow" title="No yearly values" reason="Every summer had too few clear scenes at this site." />
     );
   }
   return (

@@ -15,7 +15,7 @@ export function PlainWords({ p }: { p: PatchProps }) {
   const whyId = useId();
   return (
     <Section title="In plain words">
-      <p className="text-[14px] leading-[1.55] text-pretty text-ink">{text.summary}</p>
+      <p className="text-[13.5px] leading-[1.55] text-pretty text-ink">{text.summary}</p>
       {text.why ? (
         <>
           <AnimatePresence initial={false}>
@@ -28,7 +28,7 @@ export function PlainWords({ p }: { p: PatchProps }) {
                 animate={{ height: 'auto', opacity: 1, transition: { duration: reduce ? 0 : DUR.panel, ease: EASE_OUT } }}
                 exit={{ height: 0, opacity: 0, transition: { duration: reduce ? 0 : exitDur(DUR.panel), ease: EASE_EXIT } }}
               >
-                <p className="pt-2 text-[13px] leading-[1.55] text-pretty text-ink-2">{text.why}</p>
+                <p className="pt-2 text-[13.5px] leading-[1.55] text-pretty text-ink-2">{text.why}</p>
               </motion.div>
             ) : null}
           </AnimatePresence>
@@ -37,7 +37,7 @@ export function PlainWords({ p }: { p: PatchProps }) {
             aria-expanded={open}
             aria-controls={open ? whyId : undefined}
             onClick={() => setOpen((v) => !v)}
-            className="mt-1.5 -ml-1 rounded-md px-1 py-0.5 text-[12.5px] font-semibold text-forest underline-offset-[3px] transition-colors duration-(--duration-hover) outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-1.5 -ml-1 rounded-md px-1 py-0.5 text-[12px] font-semibold text-forest underline-offset-[3px] transition-colors duration-(--duration-hover) outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             {open ? 'Hide the evidence' : 'Why we think so'}
           </button>

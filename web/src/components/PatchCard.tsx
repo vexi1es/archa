@@ -359,7 +359,7 @@ const CardHeader = memo(function CardHeader({
           onClick={onClose}
           data-card-back=""
           aria-label="Back to the sites (Esc)"
-          className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-sage hover:text-ink"
+          className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-[13.5px] font-semibold text-ink-2 hover:bg-sage hover:text-ink"
         >
           <ArrowLeft aria-hidden />
           Sites
@@ -396,13 +396,13 @@ const CardHeader = memo(function CardHeader({
         <motion.h2
           layoutId={shared ? `site-id-${id}` : undefined}
           transition={{ duration: 0.3, ease: EASE_OUT }}
-          className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[14px] leading-5 font-semibold tracking-[0.02em] text-ivory"
+          className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[13.5px] leading-5 font-semibold tracking-[0.02em] text-ivory"
         >
           {id}
         </motion.h2>
         {p ? <Persistence value={p.persistence} /> : null}
       </div>
-      <div ref={metaRef} className="mt-2 flex h-5 min-w-0 items-center gap-2 text-[13px] leading-5">
+      <div ref={metaRef} className="mt-2 flex h-5 min-w-0 items-center gap-2 text-[13.5px] leading-5">
         {p ? (
           <>
             <motion.span

@@ -46,7 +46,7 @@ export function AreaMenu() {
           type="button"
           disabled={!meta.data}
           className={cn(
-            'flex h-9 max-w-[280px] min-w-0 items-center gap-2 rounded-full border bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-[background-color,border-color] duration-(--duration-hover) outline-none hover:border-ink/25 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-expanded:border-ink/30 aria-expanded:bg-sage',
+            'flex h-9 max-w-[280px] min-w-0 items-center gap-2 rounded-full border max-sm:h-11 max-sm:min-w-[136px] bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-[background-color,border-color] duration-(--duration-hover) outline-none hover:border-ink/25 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-expanded:border-ink/30 aria-expanded:bg-sage',
             custom && 'border-forest/40 bg-signal/25',
           )}
           aria-label={`Area: ${label}`}
@@ -164,7 +164,7 @@ function Item({
       {Icon ? <Icon className="size-4 shrink-0 text-ink-3" aria-hidden /> : null}
       <span className="min-w-0 flex-1">
         <span className="line block">{children}</span>
-        {hint ? <span className="line block text-[11.5px] font-normal text-ink-3">{hint}</span> : null}
+        {hint ? <span className="line block text-[12px] font-normal text-ink-3">{hint}</span> : null}
       </span>
       {active ? (
         <span className="grid size-5 shrink-0 place-items-center rounded-full bg-signal text-ink" aria-hidden>

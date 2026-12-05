@@ -3,7 +3,7 @@
 // They all write to the one UI store, so the map, the Loss sites list, the headline and the export agree.
 import { Slider } from 'radix-ui';
 import { Check } from 'lucide-react';
-import { CAUSES, CAUSE_ORDER } from '@/lib/colors';
+import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, GROUP_CLASS } from '@/lib/colors';
 import { formatPeriod, formatSummers } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
@@ -24,9 +24,9 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
           Loss years
         </h3>
         {/* the brief's form on one line: "Loss years 2021–2025 (summers 2020→2025)" */}
-        <span className="num line text-[13px] font-semibold text-ink" aria-live="polite">
+        <span className="num line text-[13.5px] font-semibold text-ink" aria-live="polite">
           {formatPeriod(period)}{' '}
-          <span className="text-[11.5px] font-normal text-ink-3">(summers {formatSummers(period)})</span>
+          <span className="text-[12px] font-normal text-ink-3">(summers {formatSummers(period)})</span>
         </span>
       </div>
       <Slider.Root
@@ -82,14 +82,16 @@ export function CauseFilter({ idPrefix = 'filters' }: { idPrefix?: string }) {
         Presumed cause
       </h3>
       <div role="group" aria-labelledby={labelId} className="mt-1.5 -mx-2 flex flex-col">
-        {CAUSE_ORDER.map((c) => {
-          const s = CAUSES[c];
+        {CAUSE_GROUP_ORDER.map((g) => {
+          const s = CAUSE_GROUPS[g];
+          const c = GROUP_CLASS[g];
           const on = causes.includes(c);
           return (
             <button
-              key={c}
+              key={g}
               type="button"
               aria-pressed={on}
+              title={g === 'construction' || g === 'other_human_clearing' ? 'Both clearing groups show or hide together' : undefined}
               onClick={() => toggleCause(c)}
               className="flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-2 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage focus-visible:ring-2 focus-visible:ring-ring"
             >

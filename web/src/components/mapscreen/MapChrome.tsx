@@ -7,14 +7,14 @@
 //   bottom right legend (loss patches on/off, colour by year or cause, the overlay's legend), cursor coordinates.
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Columns2, Expand, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
+import { ChevronDown, Columns2, Expand, Layers, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Meta } from '@/api/types';
 import { Segmented } from '@/components/Segmented';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, yearPalette } from '@/lib/colors';
+import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, CONSTRUCTION, yearPalette } from '@/lib/colors';
 import { formatLat, formatLon } from '@/lib/format';
 import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -104,7 +104,7 @@ function LayerTabs({ meta }: { meta: Meta }) {
   const activeKey = active ? (groups.find((g) => g.layers.includes(active))?.key ?? NONE) : NONE;
 
   const options = [
-    { value: NONE, label: 'Satellite', title: 'Only the satellite picture and the loss patches' },
+    { value: NONE, label: 'Satellite', title: 'Only the satellite picture and the loss sites' },
     ...groups.map((g) => ({ value: g.key, label: g.label, title: g.layers.map((l) => l.title).join(' · ') })),
   ];
   const pick = (key: string) => {
@@ -116,16 +116,35 @@ function LayerTabs({ meta }: { meta: Meta }) {
   };
 
   return (
-    <div data-tour="layers" className="pointer-events-auto min-w-0 overflow-x-auto rounded-full [scrollbar-width:none]">
-      <Segmented
-        shape="pill"
-        label="Map layer"
-        layoutId="map-layer-tab"
-        value={activeKey}
-        onChange={pick}
-        options={options}
-        className={GLASS}
-      />
+    <div data-tour="layers" className="pointer-events-auto min-w-0 rounded-full">
+      <div className="max-sm:hidden">
+        <Segmented
+          shape="pill"
+          label="Map layer"
+          layoutId="map-layer-tab"
+          value={activeKey}
+          onChange={pick}
+          options={options}
+          className={GLASS}
+        />
+      </div>
+      {/* phones: one compact picker, every layer reachable */}
+      <label className={cn(GLASS, 'relative flex h-11 items-center gap-2 rounded-full pr-3 pl-4 text-[13.5px] font-semibold text-ink sm:hidden')}>
+        <Layers className="size-4 shrink-0 text-ink-3" aria-hidden />
+        <span className="sr-only">Map layer</span>
+        <select
+          value={activeKey}
+          onChange={(e) => pick(e.target.value)}
+          className="min-w-0 appearance-none bg-transparent pr-5 outline-none"
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-3 size-4 text-ink-3" aria-hidden />
+      </label>
     </div>
   );
 }
@@ -339,15 +358,15 @@ function MapLegend({ meta }: { meta: Meta }) {
   const colors = yearPalette(years, meta);
 
   return (
-    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3', GLASS)}>
+    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3 max-sm:w-auto max-sm:p-1.5', GLASS)}>
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
-        <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13px] font-semibold text-ink">
-          Loss patches
+        <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13.5px] font-semibold text-ink">
+          Loss sites
         </label>
         <Segmented<ColorBy>
           shape="pill"
-          label="Colour loss patches by"
+          label="Colour loss sites by"
           layoutId="legend-colorby"
           value={colorBy}
           onChange={setColorBy}
@@ -367,7 +386,8 @@ function MapLegend({ meta }: { meta: Meta }) {
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
-            className="overflow-hidden"
+            // phones: the legend is one 36 px row (the year bars under the map carry the same colours)
+            className="overflow-hidden max-sm:hidden"
           >
             <div className="pt-2.5">
               {colorBy === 'year' ? (
@@ -376,8 +396,12 @@ function MapLegend({ meta }: { meta: Meta }) {
                 <ul className="flex flex-wrap gap-x-3 gap-y-1">
                   {CAUSE_GROUP_ORDER.map((c) => (
                     <li key={c} className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-ink-2">
-                      <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSE_GROUPS[c].color }} aria-hidden />
-                      {CAUSE_GROUPS[c].label}
+                      {c === 'construction' ? (
+                        <CONSTRUCTION.icon className="size-3 shrink-0" style={{ color: CAUSE_GROUPS[c].color }} aria-hidden />
+                      ) : (
+                        <span className="size-2.5 rounded-full ring-1 ring-ink/15" style={{ backgroundColor: CAUSE_GROUPS[c].color }} aria-hidden />
+                      )}
+                      <span title={CAUSE_GROUPS[c].label}>{CAUSE_GROUPS[c].short}</span>
                     </li>
                   ))}
                 </ul>
@@ -397,7 +421,7 @@ function MapLegend({ meta }: { meta: Meta }) {
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
             className="mt-3 border-t pt-2.5"
           >
-            <p className="line mb-1.5 text-[12.5px] font-semibold text-ink" title={overlay.title}>
+            <p className="line mb-1.5 text-[12px] font-semibold text-ink" title={overlay.title}>
               {overlay.title}
             </p>
             <LayerLegend layer={overlay} />
@@ -414,7 +438,7 @@ function OverlayOpacity({ id }: { id: string }) {
   const value = useUi((s) => s.opacity[id]) ?? overlayOpacity(id);
   const setOpacity = useUi((s) => s.setOpacity);
   return (
-    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
+    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3 max-sm:h-11">
       <span className="shrink-0">Opacity</span>
       <input
         type="range"
@@ -423,7 +447,7 @@ function OverlayOpacity({ id }: { id: string }) {
         step={5}
         value={Math.round(value * 100)}
         onChange={(e) => setOpacity(id, Number(e.target.value) / 100)}
-        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest"
+        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest max-sm:h-11"
         aria-label="Overlay opacity"
       />
       <span className="num w-9 shrink-0 text-right text-ink-2">{Math.round(value * 100)}%</span>
@@ -436,8 +460,9 @@ function Caption({ meta }: { meta: Meta }) {
   const caption = meta.sensor?.caption?.trim();
   if (!caption) return null;
   return (
-    <div className={cn('absolute bottom-3 left-3 max-w-[calc(100%-300px)] rounded-full px-3 py-1', GLASS, 'max-md:max-w-[calc(100%-1.5rem)]')}>
-      <p className="line text-[11.5px] font-medium text-ink-2" title={caption}>
+    <div className={cn('absolute bottom-3 left-3 max-w-[calc(100%-300px)] rounded-full px-3 py-1', GLASS, 'max-md:max-w-[calc(100%-4.5rem)] max-md:rounded-xl')}>
+      {/* phones: the caption wraps instead of being cut */}
+      <p className="line text-[11px] font-medium text-ink-2 max-md:whitespace-normal" title={caption}>
         {caption}
       </p>
     </div>
@@ -510,7 +535,7 @@ function PointsLegend() {
   );
   return (
     <div className="mt-3 border-t pt-2.5">
-      <p className="line mb-1.5 text-[12.5px] font-semibold text-ink">Validation points: loss on the ground?</p>
+      <p className="line mb-1.5 text-[12px] font-semibold text-ink">Validation points: loss on the ground?</p>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2">
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'person')}yes</li>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.no, 'person')}no</li>

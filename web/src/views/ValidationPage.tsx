@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { CommandBlock } from '@/components/validation/CommandBlock';
 import {
   CountTiles,
+  Count,
   Figure,
   Inline,
   ok,
@@ -96,16 +97,16 @@ export default function ValidationPage() {
 
 function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Headline | undefined }) {
   const s = p?.schedule ?? null;
-  const title = s ? `People check the map blind on ${s.day}` : 'People check the map blind';
+  const title = 'People are checking the map blind';
   return (
     <PageShell
       title={title}
       lead={
         s ? (
           <p>
-            From <Num>{s.start}</Num> to <Num>{s.end}</Num> the team labels <Num>{s.in_map}</Num> random points inside the
-            map and <Num>{s.controls}</Num> controls outside it, without seeing the map. Until those labels are in, Archa
-            claims no accuracy of its own.
+            People are checking <Num>{s.in_map + s.controls}</Num> points blind: <Num>{s.in_map}</Num> random points inside
+            the map and <Num>{s.controls}</Num> controls outside it. The result replaces this block when the count is done;
+            until then Archa claims no accuracy of its own.
           </p>
         ) : (
           <p>No label by people inside the map yet. Until there is one, Archa claims no accuracy of its own.</p>
@@ -118,16 +119,23 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
         <Reveal>
           <div className="grid gap-8 lg:@4xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] lg:@4xl:gap-12">
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-ink">
+              {/* holds the place of the big "k of n points" number until people's labels are in */}
+              <p data-tour="validation-number" className="text-[15px] font-bold text-ink">
                 <Num>{s.in_map}</Num> points inside the map
               </p>
-              <PinRow className="mt-3" pins={Array(s.in_map).fill('open')} label={`${s.in_map} points, not labelled yet`} />
+              <PinRow
+                className="mt-3"
+                tour="validation-pins"
+                breathe
+                pins={Array(s.in_map).fill('open')}
+                label={`${s.in_map} points, not labelled yet`}
+              />
             </div>
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-ink">
                 <Num>{s.controls}</Num> controls
               </p>
-              <PinRow className="mt-3" size={20} muted pins={Array(s.controls).fill('open')} label={`${s.controls} control points`} />
+              <PinRow className="mt-3" columns={7} muted pins={Array(s.controls).fill('open')} label={`${s.controls} control points`} />
             </div>
           </div>
           <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
@@ -233,7 +241,7 @@ function SoFar({ v, h }: { v: ValidationFull; h: Headline | undefined }) {
         className="grid-cols-3 sm:grid-cols-3 lg:@4xl:grid-cols-3"
         items={[
           { label: 'In the map', value: num('labels_person_points') ?? v.label_source?.person ?? 0 },
-          { label: 'Forest or not', value: types },
+          { label: 'Forest', value: types },
           { label: 'Calibration', value: num('labels_person_calibration_points') },
         ]}
       />
@@ -265,7 +273,7 @@ function TierPlan({ v, p }: { v: ValidationFull; p: People | undefined }) {
             {k === 'high' ? 'Strong change in satellite embeddings' : 'Weak change'}
           </p>
           <p className={cn('mt-2 text-[40px] leading-none font-semibold tracking-[-0.04em]', k === 'high' ? 'text-ivory' : 'text-forest')}>
-            <span className="num">{ha(t[k]?.pixels)}</span> <span className="text-[20px] tracking-normal">ha of the map</span>
+            <span className="font-extrabold tracking-[-0.03em] tabular-nums">{ha(t[k]?.pixels)}</span> <span className="text-[20px] tracking-normal">ha of the map</span>
           </p>
           <p className={cn('mt-3 text-[14.5px] leading-6', k === 'high' ? 'text-ivory/80' : 'text-ink-2')}>
             {k === 'high'
@@ -343,7 +351,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
   // the unit of the validation is the random point (a 10 m pixel), as pre-registered; sites only as a side note
   const k = prec && ok(prec.k) && ok(prec.n) ? prec.k : five ? five.yes : null;
   const n = prec && ok(prec.k) && ok(prec.n) ? prec.n : five ? five.yes + five.no : null;
-  const title = k !== null && n ? `${k} of ${n} points confirmed by people` : 'Checked by people, blind';
+  const title = 'Checked by people, blind';
   void h;
   return (
     <PageShell
@@ -378,9 +386,28 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
       finePrint={<SourceLine />}
     >
       <Reveal>
+        {k !== null && n ? (
+          // the page's one big number, in the pre-registered unit: points
+          <div data-tour="validation-number" className="mb-6 min-w-0">
+            <p className="text-[48px] leading-none font-extrabold tracking-[-0.035em] text-forest tabular-nums sm:text-[56px]">
+              <Count value={k} />
+              <span className="ml-[0.2em] text-[0.42em] font-bold tracking-[-0.01em] text-ink-2">
+                of <span className="tabular-nums">{n}</span> points confirmed
+              </span>
+            </p>
+            {prec && ok(prec.value) && ok(prec.lo) && ok(prec.hi) ? (
+              <p className="mt-2.5 text-[15px] leading-6 text-ink-2">
+                Precision by area <span className="font-bold text-ink tabular-nums">{dec(prec.value)}</span>, 95 % interval{' '}
+                <span className="tabular-nums">
+                  {dec(prec.lo)}–{dec(prec.hi)}
+                </span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {pins.length ? (
           <>
-            <PinRow pins={pins} label={`${pins.length} points inside the map`} />
+            <PinRow tour="validation-pins" pins={pins} label={`${pins.length} points inside the map`} />
             <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
               <PinKey state="yes">loss</PinKey>
               <PinKey state="no">no loss</PinKey>
@@ -390,9 +417,9 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
           </>
         ) : null}
         <div className="mt-10 grid gap-5 lg:@4xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:@4xl:items-stretch">
-          <Panel className="bg-signal">
+          <Panel>
             <Figure
-              size="lg"
+              size="md"
               label="Precision of the map, by area"
               metric={prec}
               note={
@@ -411,8 +438,8 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
                 { label: 'Yes, loss', value: five?.yes ?? v3?.counts.correct, tone: 'yes' },
                 { label: 'No loss', value: five?.no ?? v3?.counts.false_alarms, tone: 'no' },
                 { label: 'Unclear', value: five?.unclear ?? v3?.counts.uncertain, tone: 'unclear' },
-                { label: 'Yes, read once', value: five?.yes_once ?? null },
-                { label: 'Yes, read twice', value: five?.yes_twice ?? null },
+                { label: 'Read once', value: five?.yes_once ?? null },
+                { label: 'Read twice', value: five?.yes_twice ?? null },
               ]}
             />
             <p className="text-[13px] leading-5 text-ink-3">
@@ -640,9 +667,32 @@ function Reproduce({ v }: { v: ValidationFull }) {
   );
 }
 
-/** The run's limitations, without the per-labeller to-do lines (names of team members, not limits of the map). */
+/**
+ * The run's caveats, each said once in a sentence a forester can read. Lines that cannot be said plainly
+ * (sampling internals) stay in docs/ACCURACY_REPORT.md and are left out here.
+ */
 function limits(v: ValidationFull): string[] {
-  return (v.limitations ?? []).filter((t) => typeof t === 'string' && !/^No person label yet for/i.test(t)).map(fixText);
+  const out: string[] = [];
+  for (const raw of v.limitations ?? []) {
+    if (typeof raw !== 'string') continue;
+    const t = fixText(raw);
+    const n = /^(\d+)/.exec(t)?.[1];
+    if (/^No person label yet for/i.test(t)) continue;
+    if (/^Strata with no decided point/i.test(t))
+      out.push('Some parts of the study area have no labelled point yet, so the scores speak only for the parts that were checked.');
+    else if (/fragments that the final v2 map dropped/i.test(t))
+      out.push(`${n ?? 'A few'} sample points fell on spots the final map no longer contains; they are listed but not scored.`);
+    else if (/reference window of four or more years/i.test(t))
+      out.push(`${n ?? 'Some'} loss points could not be dated closely enough on the imagery to test the mapped year.`);
+    else if (/^Recall and F1 are area-weighted/i.test(t))
+      out.push('How much real loss the map misses is an estimate over the whole area; it counts only once enough missed loss has been found outside the map.');
+    else if (/^Stratum sizes/i.test(t)) continue;
+    else if (/come from the blind AI labeller/i.test(t)) {
+      const m = /^(\d+) of (\d+)/.exec(t);
+      out.push(m ? `${m[1]} of ${m[2]} labels in these scores come from the AI reviewer, not from people.` : 'Some labels in these scores come from the AI reviewer, not from people.');
+    } else if (!/[_{}]|S\d|EPSG|\.\./.test(t)) out.push(t);
+  }
+  return out;
 }
 
 function SourceLine() {
@@ -656,5 +706,5 @@ function SourceLine() {
 }
 
 function Num({ children }: { children: ReactNode }) {
-  return <span className="num">{children}</span>;
+  return <span className="tabular-nums">{children}</span>;
 }

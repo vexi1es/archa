@@ -71,7 +71,7 @@ export function Facts({ rows, className }: { rows: Fact[]; className?: string })
         <motion.div
           key={r.label}
           {...rise(i)}
-          className="flex h-8 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13px] leading-5 first:border-t-0"
+          className="flex h-8 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13.5px] leading-5 first:border-t-0"
         >
           <dt className="line max-w-[50%] shrink-0 text-ink-3" title={r.label}>
             {r.label}
