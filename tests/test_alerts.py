@@ -36,9 +36,9 @@ def no_network(monkeypatch):
         monkeypatch.delenv(k, raising=False)
 
 
-def feature(geom, area=0.5, repeat=None, drop=-0.3, valid=0.95):
-    return {"type": "Feature", "geometry": geom,
-            "properties": {"area_ha": area, "mean_drop": drop, "valid_share": valid, "repeat_share": repeat}}
+def feature(geom, area=0.5, repeat=None, tree=1.0, drop=-0.3, valid=0.95):
+    return {"type": "Feature", "geometry": geom, "properties": {"area_ha": area, "mean_drop": drop, "valid_share": valid,
+                                                                "repeat_share": repeat, "tree_share": tree}}
 
 
 def stats(valid_px, domain_px=1000, covered_px=None, median=-0.01):
@@ -108,18 +108,20 @@ def test_previous_clear_acquisition_is_the_latest_full_clear_one():
 
 
 def funnel_record(**kw):
-    feats = [feature(FAR, 3.0, repeat=0.9),      # alert
-             feature(FAR, 0.8, repeat=0.6),      # alert
-             feature(FAR, 0.3, repeat=0.9),      # two dates, below the floor
-             feature(FAR, 5.0, repeat=0.1),      # single date only
-             feature(SQUARE, 1.2, repeat=0.7)]   # touches v3, confirmed, above the floor
+    feats = [feature(FAR, 3.0, repeat=0.9),             # alert
+             feature(FAR, 1.0, repeat=0.6, tree=0.8),   # alert: 0.8 ha on tree land
+             feature(FAR, 1.0, repeat=0.9, tree=0.4),   # two dates, mostly off tree land (meadow, field)
+             feature(FAR, 0.8, repeat=0.9, tree=0.5),   # tree land, but only 0.4 ha of it: below the floor
+             feature(FAR, 5.0, repeat=0.1),             # single date only
+             feature(SQUARE, 1.2, repeat=0.7)]          # touches v3, confirmed, above the floor
     seen = {}
 
-    def vec(key, date, ref, offset, prev):
-        seen["prev"] = prev
+    def vec(key, date, ref, offset, prev, **k):
+        seen["prev"], seen["kw"] = prev, k
         return len(feats), feats
 
-    rec = alerts.detect("bostanlyk", D(2025, 7, 19), stats_fn=stats(990, median=-0.02), vectors_fn=vec, v3=V3,
+    st = stats(990, median=-0.02)
+    rec = alerts.detect("bostanlyk", D(2025, 7, 19), stats_fn=lambda *a, **k: st(*a), vectors_fn=vec, v3=V3,
                         confirm_date=D(2025, 7, 14), **kw)
     return rec, seen
 
@@ -127,21 +129,45 @@ def funnel_record(**kw):
 def test_funnel_single_date_to_two_dates_to_size_floor():
     rec, seen = funnel_record()
     assert seen["prev"] == (D(2025, 7, 14), -0.02) and rec["confirm_date"] == "2025-07-14"
+    assert seen["kw"] == {} and rec["land"] == "product_tree_land"
     f = rec["funnel"]
-    assert (f["single_date"]["n"], f["two_dates"]["n"], f["size_floor"]["n"]) == (4, 3, 2)
-    assert f["size_floor"]["area_ha"] == 3.8 and f["known_v3"]["alerts"]["n"] == 1
-    assert [c["area_ha"] for c in rec["candidates"]] == [3.0, 0.8] and rec["n_new"] == 2 and rec["n_known_v3"] == 1
+    assert (f["single_date"]["n"], f["two_dates"]["n"], f["tree_land"]["n"], f["size_floor"]["n"]) == (5, 4, 3, 2)
+    assert f["size_floor"]["area_ha"] == 4.0 and f["known_v3"]["alerts"]["n"] == 1
+    assert [c["area_ha"] for c in rec["candidates"]] == [3.0, 1.0] and rec["n_new"] == 2 and rec["n_known_v3"] == 1
+    assert rec["candidates"][1]["tree_area_ha"] == 0.8
     assert all(c["status"] == "requires_review" and c["stage"] == "alert" for c in rec["candidates"])
     stages = sorted(c["stage"] for c in rec["_sites"])
-    assert stages == ["alert", "alert", "alert", "single_date", "two_dates"]
+    assert stages == ["alert", "alert", "alert", "single_date", "tree_land", "two_dates"]
+    msg = alerts.message(rec)
+    assert "4 candidates on two dates" in msg and "3 on tree-covered land, 2 of them above 0.5 ha" in msg
+    assert "1 changes on other land ignored" in msg
 
 
 def test_single_date_mode_and_configurable_floor():
     rec, seen = funnel_record(two_dates=False, min_ha=0.25)
     assert seen["prev"] is None and rec["confirm_date"] is None and rec["mode"] == "single_date"
     f = rec["funnel"]
-    assert f["two_dates"] is None and (f["single_date"]["n"], f["size_floor"]["n"]) == (4, 4)
+    assert f["two_dates"] is None and (f["single_date"]["n"], f["tree_land"]["n"], f["size_floor"]["n"]) == (5, 4, 4)
     assert alerts.DISCLAIMER in alerts.message(rec)
+    assert alerts.DISCLAIMER in alerts.message(rec)
+
+
+def test_loose_mode_skips_the_tree_land_step():
+    rec, seen = funnel_record(loose=True)
+    assert seen["kw"] == {"loose": True} and rec["land"] == "forest_ndvi"
+    f = rec["funnel"]
+    assert f["tree_land"] is None and (f["single_date"]["n"], f["two_dates"]["n"], f["size_floor"]["n"]) == (5, 4, 4)
+
+
+def test_nothing_on_tree_land_is_said_plainly():
+    feats = [feature(FAR, 2.0, repeat=0.9, tree=0.1), feature(FAR, 1.0, repeat=0.9, tree=0.0),
+             feature(FAR, 0.3, repeat=0.9, tree=1.0), feature(FAR, 4.0, repeat=0.0, tree=1.0)]
+    rec = alerts.detect("bostanlyk", D(2025, 7, 19), stats_fn=stats(990), vectors_fn=vectors(feats), v3=[],
+                        confirm_date=D(2025, 7, 14))
+    assert rec["status"] == "assessed" and rec["candidates"] == []
+    msg = alerts.message(rec)
+    assert "No new candidates on tree-covered land; 2 changes on other land ignored, 1 on tree land smaller than 0.5 ha" in msg
+    assert "1. " not in msg and "Before the tree-land step: 3 candidates on two dates" in msg
 
 
 def test_message_has_honest_totals_and_the_five_largest():
@@ -149,7 +175,8 @@ def test_message_has_honest_totals_and_the_five_largest():
     rec = alerts.detect("zaamin", D(2025, 7, 19), stats_fn=stats(990), vectors_fn=vectors(feats), v3=[],
                         confirm_date=D(2025, 7, 17))
     msg = alerts.message(rec)
-    assert "7 candidates on two dates (2025-07-17 and 2025-07-19; 8 on this date alone), 7 above 0.5 ha; none validated." in msg
+    assert ("7 candidates on two dates (2025-07-17 and 2025-07-19; 8 on this date alone); 7 on tree-covered land, "
+            "7 of them above 0.5 ha; 0 changes on other land ignored; none validated.") in msg
     assert "1. 6.50 ha" in msg and "5. 2.50 ha" in msg and "6. " not in msg and "9.00" not in msg
     assert alerts.DISCLAIMER_TWO in msg and "browser.dataspace.copernicus.eu" in msg
 
@@ -218,14 +245,16 @@ def test_latest_json_schema_and_geojson_with_every_stage(tmp_path):
     assert doc["schema"] == alerts.SCHEMA and doc["disclaimer"] == alerts.DISCLAIMER_TWO
     assert doc["method"]["season"] == "06-01..08-15" and doc["method"]["min_alert_ha"] == 0.5
     a = doc["acquisitions"][0]
-    assert {"district", "date", "status", "reason", "mode", "funnel", "min_alert_ha", "confirm_date", "valid_share",
+    assert {"district", "date", "status", "reason", "mode", "land", "funnel", "min_alert_ha", "confirm_date", "valid_share",
             "coverage", "reference_summer", "n_new", "n_known_v3", "candidates", "known_v3", "geojson"} <= a.keys()
     assert "_sites" not in a
     c = a["candidates"][0]
-    assert {"id", "area_ha", "lon", "lat", "mean_drop", "valid_share", "repeat_share", "confirmed", "stage", "status",
+    assert {"id", "area_ha", "lon", "lat", "mean_drop", "valid_share", "repeat_share", "confirmed", "tree_share",
+            "on_tree_land", "tree_area_ha", "stage", "status",
             "links"} <= c.keys() and "geometry" not in c
     gj = json.loads((tmp_path / "candidates_bostanlyk_2025-07-19.geojson").read_text(encoding="utf-8"))
-    assert len(gj["features"]) == 5 and {f["properties"]["stage"] for f in gj["features"]} == {"alert", "two_dates", "single_date"}
+    assert len(gj["features"]) == 6
+    assert {f["properties"]["stage"] for f in gj["features"]} == {"alert", "tree_land", "two_dates", "single_date"}
     assert (tmp_path / "replay_test.json").exists()
 
 
@@ -258,3 +287,22 @@ def test_cli_notify_with_env_file_but_without_send_stays_offline(tmp_path, monke
     out = capsys.readouterr().out
     assert FAKE_ENV["TELEGRAM_BOT_TOKEN"] not in out and FAKE_ENV["TELEGRAM_CHAT_ID"] not in out
     assert "none validated" in out
+
+
+def test_preview_notes_are_attached_and_labelled_not_validation(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("watch", Path(__file__).resolve().parents[1] / "tools" / "watch_new_scenes.py")
+    watch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(watch)
+    monkeypatch.setattr(alerts, "OUT_DIR", tmp_path)
+    monkeypatch.setattr(watch, "ROOT", tmp_path)
+    rec = assessed_record()
+    alerts.notify([rec], "replay", out_dir=tmp_path)
+    cid = rec["candidates"][0]["id"]
+    (tmp_path / "notes.json").write_text(json.dumps({"note": "x", "notes": {cid: "field"}}), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["watch", "preview", "--notes", "notes.json"])
+    watch.main()
+    doc = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
+    assert doc["ai_preview"]["note"] == alerts.AI_PREVIEW_NOTE and "not validation" in alerts.AI_PREVIEW_NOTE
+    assert doc["acquisitions"][0]["candidates"][0]["ai_preview"] == "field"

@@ -7,7 +7,8 @@
     python tools/watch_new_scenes.py replay  --date YYYY-MM-DD [--district bostanlyk] [--confirm-date YYYY-MM-DD] [--send]
 
 detect, run and replay: by default a site counts only if it is also detected on the previous clear acquisition
-(two-date confirmation) and is at least 0.5 ha; --single-date and --min-ha change that.
+(two-date confirmation), lies on product tree land (v3 tree definition) and is at least 0.5 ha there;
+--single-date, --loose and --min-ha change that.
 
 Run from the repository root. Earth Engine project: $EE_PROJECT (pipeline/archa/config.py).
 Telegram: sent ONLY with --send AND both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID set in the environment.
@@ -73,7 +74,8 @@ def detect_many(keys, date, args):
     confirm = alerts.parse_date(args.confirm_date) if getattr(args, "confirm_date", None) else None
     for key in keys:
         t0 = time.time()
-        rec = alerts.detect(key, date, two_dates=not args.single_date, confirm_date=confirm, min_ha=args.min_ha)
+        rec = alerts.detect(key, date, two_dates=not args.single_date, confirm_date=confirm, min_ha=args.min_ha,
+                            loose=args.loose)
         funnel = rec["funnel"] and " -> ".join(f"{k} {v['n']}" for k, v in rec["funnel"].items() if k != "known_v3" and v)
         print(f"{rec['district']} {rec['date']}: {rec['status']}, {funnel or ''}, alerts touching v3 {rec['n_known_v3']}, "
               f"clear {rec['valid_share']}, {time.time() - t0:.0f} s" + (f" ({rec['reason']})" if rec["reason"] else ""))
@@ -126,6 +128,53 @@ def cmd_notify(args):
     alerts.notify(recs, doc["mode"], send=args.send)
 
 
+def cmd_thumbs(args):
+    """Small true-colour PNGs (summer composite of the reference year and the alert date) around each alert of
+    results/alerts/latest.json, with the site outline in yellow. For an AI-read or human look, not validation."""
+    import ee
+    import requests
+
+    from archa.gee import composites, data
+
+    init_ee()
+    doc = json.loads((alerts.OUT_DIR / "latest.json").read_text(encoding="utf-8"))
+    out = ROOT / args.out
+    out.mkdir(parents=True, exist_ok=True)
+    for r in doc["acquisitions"]:
+        if r["status"] != "assessed" or not r["candidates"]:
+            continue
+        feats = json.loads((ROOT / r["geojson"]).read_text(encoding="utf-8"))["features"]
+        geo = {f["properties"]["id"]: f["geometry"] for f in feats}
+        day = ee.Date(r["date"])
+        for c in r["candidates"][:args.max]:
+            box = ee.Geometry.Point([c["lon"], c["lat"]]).buffer(args.half_size_m).bounds()
+            outline = ee.Image().byte().paint(ee.FeatureCollection([ee.Feature(ee.Geometry(geo[c["id"]]))]), 1, 2)
+            ring = outline.visualize(palette=["ffff00"])
+            ref = composites.summer(box, r["reference_summer"], config.LEVEL).select(["B4", "B3", "B2"])
+            now = (ee.ImageCollection(data.S2_L1C).filterBounds(box).filterDate(day, day.advance(1, "day"))
+                   .mosaic().select(["B4", "B3", "B2"]).divide(10000))
+            for tag, img in ((f"summer{r['reference_summer']}", ref), (r["date"], now)):
+                vis = img.visualize(min=0, max=0.3).blend(ring)
+                url = vis.getThumbURL({"region": box, "dimensions": args.pixels, "format": "png"})
+                path = out / f"{c['id']}_{tag}.png"
+                path.write_bytes(requests.get(url, timeout=60).content)
+                print("saved", path.relative_to(ROOT))
+
+
+def cmd_preview(args):
+    """Attach the AI-read thumbnail notes (a JSON {id: note}) to the candidates of latest.json and the replay copy."""
+    notes = json.loads((ROOT / args.notes).read_text(encoding="utf-8"))
+    for path in [alerts.OUT_DIR / "latest.json"] + [ROOT / p for p in args.also]:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["ai_preview"] = {"source": args.notes, "note": alerts.AI_PREVIEW_NOTE}
+        for r in doc["acquisitions"]:
+            for c in r.get("candidates", []):
+                if c["id"] in notes["notes"]:
+                    c["ai_preview"] = notes["notes"][c["id"]]
+        path.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
+        print("annotated", path)
+
+
 def main():
     p = argparse.ArgumentParser(prog="watch_new_scenes", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -153,9 +202,20 @@ def main():
     u.add_argument("--district", **districts)
     u.add_argument("--send", action="store_true", help="send to Telegram (needs both variables)")
     u.set_defaults(func=cmd_run)
+    t = sub.add_parser("thumbs", help="true-colour PNGs around the alerts of latest.json (for a look, not validation)")
+    t.add_argument("--out", default="results/alerts/thumbs")
+    t.add_argument("--max", type=int, default=8)
+    t.add_argument("--half-size-m", type=int, default=400)
+    t.add_argument("--pixels", type=int, default=256)
+    t.set_defaults(func=cmd_thumbs)
+    pv = sub.add_parser("preview", help="attach AI-read thumbnail notes to latest.json (labelled as not validation)")
+    pv.add_argument("--notes", required=True, help="JSON {note, notes: {id: text}} relative to the repository")
+    pv.add_argument("--also", nargs="*", default=[], help="other JSON files to annotate, e.g. results/alerts/replay_<date>.json")
+    pv.set_defaults(func=cmd_preview)
     for sp in (d, r, u):
         sp.add_argument("--single-date", action="store_true", help="no two-date confirmation (noisy)")
         sp.add_argument("--min-ha", type=float, default=alerts.MIN_ALERT_HA, help="size floor of an alert, ha")
+        sp.add_argument("--loose", action="store_true", help="forest by NDVI alone, no product tree-land step")
     for sp in (d, r):
         sp.add_argument("--confirm-date", help="confirm with this acquisition instead of the previous clear one")
     for sp in (r, n, u):

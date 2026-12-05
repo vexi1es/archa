@@ -27,13 +27,16 @@ changed; the module imports the pipeline's thresholds, masks and assets.
   2018–2025 from 2026 on. The first version compared with the last summer alone; on the 2025-08-28 replay that
   gave 2,384 sites, because summer 2024 was the greenest of the series (docs/runs.md, 18:45). The median gave
   1,917. `ARCHA_ALERTS_REFERENCE=last` switches back.
-- **Forest domain** = forest 2018 in P0 (`p0_<district>`, NDVI_L1C ≥ 0.3845 = 0.45 on L2A) AND forest in the
-  last summer before the scene (same threshold) AND trees in 2018 by the v3 prior (Hansen treecover2000 ≥ 30 % OR WorldCover
-  2020 trees OR Dynamic World 2018 P(trees) ≥ 0.5) AND not cropland AND not within 100 m of a 2018 settlement
-  (`improved.mask_v3` constants).
-- **Scene offset** = median of (scene NDVI − reference NDVI) over the clear forest domain. A single scene is
+- **Forest (candidate pixels)** = forest 2018 in P0 (`p0_<district>`, NDVI_L1C ≥ 0.3845 = 0.45 on L2A) AND
+  above the same threshold in the latest previous product summer (2024 for a 2025 acquisition).
+- **Product tree land** (`_tree_land`, the masks of the v3 rule, `improved.mask_v3`) = trees in 2018 by the strict
+  prior (Hansen treecover2000 ≥ 30 % OR WorldCover 2020 trees OR Dynamic World July–August 2018 P(trees) ≥ 0.5) AND
+  not cropland (WorldCover 2020 class 40 OR Dynamic World 2018 P(crops) ≥ 0.5) AND not within 100 m of a 2018
+  settlement AND not a pixel of an existing v3 site (`loss_v3_<district>` asset). The guard and the scene offset are
+  computed on forest AND tree land.
+- **Scene offset** = median of (scene NDVI − reference NDVI) over the clear forest on tree land. A single scene is
   hazier or browner as a whole than a two-month median; the offset is subtracted from every pixel first.
-- **Candidate pixel** = domain AND corrected drop ≤ −0.122 (= −0.15 on L2A, `config.LOSS_DNDVI`) AND corrected
+- **Candidate pixel** = forest AND corrected drop ≤ −0.122 (= −0.15 on L2A, `config.LOSS_DNDVI`) AND corrected
   drop / reference NDVI ≤ −25 % (`improved.REL_DROP`) AND scene NDVI below the forest threshold, on clear pixels
   only.
 - **Candidate site** = 8-connected group of ≥ 10 pixels at 10 m (0.1 ha, `config.MMU_PIXELS`).
@@ -43,14 +46,18 @@ changed; the module imports the pipeline's thresholds, masks and assets.
   rule with its own offset. `repeat_share` = share of a site's pixels that are candidates there too; a site counts
   only if `repeat_share` ≥ 0.5 (`confirmed`). Without such an acquisition the answer is "no assessment".
   `--single-date` switches confirmation off.
-- **Size floor**: an alert must be ≥ 0.5 ha (`--min-ha`, `MIN_ALERT_HA`). Sites keep the product's 0.1 ha MMU shape.
-- **Funnel**: every record counts the sites at each step (`funnel`: single date → two dates → size floor), and
+- **Tree-land step (default)**: a site counts only if ≥ 50 % of its pixels are product tree land
+  (`tree_share`, `on_tree_land`). `--loose` skips this step (forest by NDVI alone, the first version).
+- **Size floor**: the tree-land part of the site (`tree_area_ha` = area × `tree_share`) must be ≥ 0.5 ha
+  (`--min-ha`, `MIN_ALERT_HA`). Sites keep the product's 0.1 ha MMU shape.
+- **Funnel**: every record counts the sites at each step (`funnel`: single date → two dates → tree land → size
+  floor), and
   the GeoJSON keeps every site with its `stage`, so the app can show the narrowing.
 - **New or known**: a site that intersects a patch of the frozen v3 map (`results/loss_patches.geojson`) is listed
   under `known_v3` with the patch ids; only the others count as new.
 - **Season window: 1 June – 15 August.** Outside it the answer is "no assessment (season)". Evidence: on the
   late-August scene of 2025-08-28 (98 % clear) the single-date rule flagged **1,917 sites, 621 ha** in Bostanlyk,
-  and 1,780 of them repeated on 2025-08-18; on 2025-07-19 it flagged 334 sites, 72 ha. Late-summer browning and
+  and 1,780 of them repeated on 2025-08-18; on 2025-07-19 the same first-version rule flagged 334 sites, 72 ha. Late-summer browning and
   lower sun repeat from scene to scene, so confirmation alone does not remove them; the window does. (First version,
   commit 927e9c3, `results/alerts/replay_2025-08-28.json` there.)
 - **Guard**: outside the season window, or when the footprint holds < 20 % of the district's forest, or when
@@ -132,27 +139,46 @@ Interactive Earth Engine calls only, 5–6 Dec 2026 (UTC+5); outputs in `results
 
 | Run | Result |
 |---|---|
-| `replay --date 2025-07-19 --district bostanlyk zaamin` → `replay_2025-07-19.json`, `latest.json`, two GeoJSON | **Bostanlyk** (100 % clear, confirmed by 2025-07-14): **334 sites on the single date → 170 on two dates → 13 at ≥ 0.5 ha** (14.9 ha). Largest: 3.20, 2.26, 1.31, 1.18, 1.15 ha. **Zaamin** (92 % of the forest in the footprint, confirmed by 2025-07-17): 6 → 4 → 0 |
+| `replay --date 2025-07-19 --district bostanlyk zaamin` → `replay_2025-07-19.json`, `latest.json`, two GeoJSON, thumbnails in `replay_2025-07-19/` | **Bostanlyk** (100 % clear, confirmed by 2025-07-14): **2,983 sites on the single date → 1,429 on two dates → 127 on product tree land → 8 at ≥ 0.5 ha** (13.3 ha). **Zaamin** (92 % of the forest in the footprint, confirmed by 2025-07-17): 796 → 759 → 5 → 0, so the message reads "No new candidates on tree-covered land; 754 changes on other land ignored, 5 on tree land smaller than 0.5 ha" |
 | `check --district bostanlyk --since 2025-06-30 --today 2025-08-31 --no-save` → `check_summer2025_bostanlyk.json` | 28 acquisition days in July–August 2025: 18 assessable, 2 too cloudy (07-09, 07-27), 8 after 15 August (season) |
 | `check --since 2026-11-05 --today 2026-12-05` → `check_2026-12-05.json`, state file written | 13 acquisition days per district, all **no assessment (season)**, though some had 75–83 % clear pixels |
 
-Overlap with the product, Bostanlyk 2025-07-19:
-- **v3 (frozen map, offline)**: none of the 13 alerts touches a v3 patch. Of the 179 sites seen on both dates,
-  9 touch v3 patches dated 2019–2024 (all < 0.5 ha). The two v3 patches dated 2025
-  (`BOS-2025-0001`, 0.22 ha; `ZAA-2025-0001`, 0.26 ha) were not re-found. By construction, v3 patches dated
-  2019–2024 cannot be re-found: their pixels were no longer forest in summer 2024, so they are outside the domain.
-- **Baseline NDVI-loss mask 2018→2025** (P0 `loss` band; not in the repository, so read with one Earth Engine
-  `reduceRegions` over the polygons, 11 s): 12 of the 13 alerts lie ≥ 93 % inside it, the 13th (0.9 ha) does not;
-  166 of the 179 two-date sites lie mostly inside it. The alerts therefore agree with the product's own
-  summer-composite baseline, but v3 did not keep them. v3 also requires the drop in summer 2024, and 2025-only
-  drops are on its watch list. Whether they are real loss or the baseline's typical false alarms (meadows,
-  orchards) has not been checked in imagery.
+Overlap with the frozen v3 map (offline): none of the 8 alerts touches a v3 patch (v3 pixels are excluded from
+tree land, and sites that touch a v3 polygon are listed separately: 17 single-date sites, none an alert). The two v3
+patches dated 2025 (`BOS-2025-0001`, 0.22 ha; `ZAA-2025-0001`, 0.26 ha) were not re-found. By construction, v3
+patches dated 2019–2024 cannot be re-found, because their pixels were no longer forest in summer 2024.
+
+The first version (commit 2a71b2f, the reference was the same) cut candidate pixels from forest on tree land directly
+and gave 334 → 170 → 13. The new default counts the tree-land step separately and also excludes v3 pixels.
+
+### What the 8 alerts look like: AI-read preview, NOT validation
+
+`python tools/watch_new_scenes.py thumbs --out results/alerts/replay_2025-07-19` saves two 800 m true-colour
+thumbnails per alert: the summer 2024 composite (masked, white = water or cloud) and the 2025-07-19 scene, with the
+site outline in yellow. An AI model (Claude) looked at them. The notes are in `replay_2025-07-19/ai_preview.json`
+and are attached to the candidates as `ai_preview` (`preview` command), labelled as not validation.
+
+| Alert | ha | AI-read note |
+|---|---|---|
+| ALR-BOS-20250719-0023 | 5.12 | green plot by a road became four dark rectangular blocks (ponds, panels or structures): construction, probably not forest |
+| ALR-BOS-20250719-0092 | 1.64 | no visible change; shaded ravine, a little browner; weakest drop |
+| ALR-BOS-20250719-0104 | 1.52 | new buildings and terraced earthworks along a road; green strip thinner: plausible loss to development |
+| ALR-BOS-20250719-0106 | 1.49 | field, green in 2024, bare or harvested in 2025: cropland |
+| ALR-BOS-20250719-0134 | 1.23 | narrow strip along a wooded gully, faint lighter line: track or dry stream bed? unclear |
+| ALR-BOS-20250719-0143 | 1.14 | field next to 0106: cropland |
+| ALR-BOS-20250719-0261 | 0.61 | reservoir shoreline strip below a built-up area turned bare: water level or shore works |
+| ALR-BOS-20250719-0308 | 0.52 | garden or yard inside a lakeside village |
+
+Reading: none of the eight looks like a forest clearing at 10 m. Two are real human land changes (0023 and 0104,
+construction), one is unclear (0134), and five are fields, a garden, a shoreline or no visible change. These are
+cases where the product's 2018 tree prior is wrong at field scale. Tree-land filtering removes 91 % of the two-date
+changes, but the remaining alerts still need a human look.
 
 ## Limits
 
 - **Scene noise.** Each acquisition is compared with July–August medians. Haze, thin cloud missed by Cloud
-  Score+, sun angle and drought browning all lower NDVI. Two-date confirmation halves the mid-July list (334 → 170)
-  and the size floor leaves 13. Phenology repeats between scenes, which is why the season ends on 15 August
+  Score+, sun angle and drought browning all lower NDVI. On 2025-07-19 two-date confirmation halves the list (2,983 →
+  1,429), product tree land keeps 127 and the size floor 8. Of those 8, the AI-read preview finds no forest clearing. Phenology repeats between scenes, which is why the season ends on 15 August
   (621 ha on 2025-08-28 against 93 ha in the whole 2018–2025 v3 map). The scene offset removes only the part
   common to the whole district. Alerts are leads for a look at the imagery, not loss.
 - **Short season.** Assessment runs from 1 June to 15 August: about ten weeks a year, with no assessment from
@@ -189,16 +215,20 @@ Overlap with the product, Bostanlyk 2025-07-19:
       "domain_ha": 12345.6, "scene_offset": -0.03,
       "n_raw": 120, "truncated": false,        // polygons from Earth Engine; truncated at 3000
       "confirm_date": "2025-07-14", "confirm_scene_offset": -0.0038,   // null in single-date mode
+      "land": "product_tree_land",             // "product_tree_land" (default) | "forest_ndvi" (--loose)
       "funnel": {                              // new sites (not touching v3) after each step; n and area_ha
-        "single_date": {"n": 334, "area_ha": 72.18},
-        "two_dates":   {"n": 170, "area_ha": 42.1},    // null in single-date mode
-        "size_floor":  {"n": 13,  "area_ha": 14.86},    // = the alerts
-        "known_v3": {"single_date": {"n": 9, "area_ha": 1.9}, "alerts": {"n": 0, "area_ha": 0}}
+        "single_date": {"n": 2983, "area_ha": 1361.03},
+        "two_dates":   {"n": 1429, "area_ha": 809.11},   // null in single-date mode
+        "tree_land":   {"n": 127,  "area_ha": 35.77},    // null with --loose
+        "size_floor":  {"n": 8,    "area_ha": 13.27},    // = the alerts
+        "known_v3": {"single_date": {"n": 17, "area_ha": 15.36}, "alerts": {"n": 0, "area_ha": 0}}
       },
-      "n_new": 13, "new_area_ha": 14.86, "n_known_v3": 0,   // alerts only
+      "n_new": 8, "new_area_ha": 13.27, "n_known_v3": 0,   // alerts only
       "geojson": "results/alerts/candidates_bostanlyk_2025-07-19.geojson",   // every site, with its stage
       "candidates": [                          // the alerts, largest first
-        { "id": "ALR-BOS-20250719-0001", "area_ha": 3.2, "lon": 69.70, "lat": 41.54, "stage": "alert",
+        { "id": "ALR-BOS-20250719-0023", "area_ha": 5.12, "lon": 69.70, "lat": 41.54, "stage": "alert",
+          "tree_share": 0.625, "on_tree_land": true, "tree_area_ha": 3.2,
+          "ai_preview": "Real land change, probably not forest: ...",   // only after the preview command
           "mean_drop": -0.31,                  // mean offset-corrected NDVI change, L1C scale
           "valid_share": 0.97,                 // clear share of the forest within 100 m (cloud-edge check)
           "repeat_share": 1.0, "confirmed": true,  // share of pixels also dropped on confirm_date; >= 0.5
@@ -215,10 +245,15 @@ Overlap with the product, Bostanlyk 2025-07-19:
 
 A "no assessment" record has the same keys with empty lists and `funnel: null` (`coverage`, `domain_ha`,
 `scene_offset` may be missing). The GeoJSON next to it holds **every** site of the acquisition (EPSG:4326) with the
-same properties plus `stage` (`single_date` | `two_dates` | `alert`, the last step it passed), `kind`
+same properties plus `stage` (`single_date` | `two_dates` | `tree_land` | `alert`, the last step it passed), `kind`
 (`new` | `known_v3`), `district`, `date` and `scene_link`.
 
-The message (Telegram or printed) reads: district and date; "N candidates on two dates (…; X on this date alone),
-M above 0.5 ha; none validated."; the five largest alerts with area, coordinates and a Copernicus Browser link;
+Top level also carries `ai_preview` {`source`, `note`} once AI-read notes are attached; its `note` says it is not
+validation.
+
+The message (Telegram or printed) reads: district and date; "N candidates on two dates (…; X on this date alone);
+T on tree-covered land, M of them above 0.5 ha; K changes on other land ignored; none validated." (or "No new
+candidates on tree-covered land; K changes on other land ignored, S on tree land smaller than 0.5 ha.") and the five
+largest alerts with area, coordinates and a Copernicus Browser link;
 the count of alerts touching v3; "Candidates seen on two acquisitions, none validated."
 `results/alerts/replay_<date>.json` is a copy of `latest.json` from a replay; `check_*.json` are `check` lists.

@@ -31,6 +31,7 @@ CODES = {"bostanlyk": "BOS", "zaamin": "ZAA"}
 # Assessment window: 1 June .. 15 August. Before: snow and leaf-out; after: late-summer browning. The 2025-08-28
 # replay flagged 621 ha (1,917 sites) in one scene, the 2025-07-19 replay 72 ha (docs/alerts.md).
 SEASON = ((6, 1), (8, 15))
+TREE_MIN = 0.5  # a site is on tree land when >= half its pixels are product tree land (_tree_land)
 MIN_ALERT_HA = 0.5  # size floor for an alert (the product's 0.1 ha MMU still shapes the sites)
 VALID_MIN = 0.5  # at least half of the forest pixels inside the footprint must be clear, else "no assessment"
 COVER_MIN = 0.2  # the acquisition footprint must hold at least this share of the district's forest
@@ -51,6 +52,8 @@ MAX_FEATURES = 3000
 SCENE_BANDS = ["B3", "B4", "B8", "B11"]  # NDVI (B4, B8) and the snow test (B3, B8, B11)
 SETTLEMENT = {"radius_m": 100, "dw_built": 0.15}  # = improved.V3_SETTLEMENT
 DISCLAIMER = "Candidates from a single acquisition, not validated"  # single-date mode
+AI_PREVIEW_NOTE = ("AI-read preview of Sentinel-2 true-colour thumbnails (reference summer composite and the alert date), "
+                   "written by an AI model; not validation")
 DISCLAIMER_TWO = "Candidates seen on two acquisitions, none validated"  # default (two-date confirmation)
 HANSEN = "UMD/hansen/global_forest_change_2025_v1_13"
 WORLDCOVER_2020 = "ESA/WorldCover/v100"
@@ -151,11 +154,15 @@ def classify(features, key, date, v3):
             "mean_drop": None if p.get("mean_drop") is None else round(float(p["mean_drop"]), 3),
             "valid_share": None if p.get("valid_share") is None else round(float(p["valid_share"]), 3),
             "repeat_share": None if p.get("repeat_share") is None else round(float(p["repeat_share"]), 3),
+            "tree_share": None if p.get("tree_share") is None else round(float(p["tree_share"]), 3),
             "status": "requires_review",
             "links": links(c.y, c.x, date),
             "geometry": f["geometry"],
         }
         rec["confirmed"] = rec["repeat_share"] is not None and rec["repeat_share"] >= REPEAT_MIN
+        share = 1.0 if rec["tree_share"] is None else rec["tree_share"]
+        rec["on_tree_land"] = share >= TREE_MIN
+        rec["tree_area_ha"] = round(rec["area_ha"] * share, 3)
         if hits:
             rec["v3_ids"] = sorted(h[0] for h in hits)
             rec["v3_years"] = sorted({h[1] for h in hits})
@@ -187,8 +194,8 @@ def method():
         "reference": (f"{REFERENCE}: per-pixel median of the product's July-August NDVI composites from 2018 to the last "
                       "summer before the scene (series_<district> asset, >= 3 clear views)" if REFERENCE == "multiyear" else
                       f"{REFERENCE}: the product's July-August NDVI composite of the last summer before the scene"),
-        "domain": ("forest 2018 (P0) AND forest in the last summer before the scene AND trees in 2018 (v3 prior) "
-                   "AND not cropland AND not within 100 m of a 2018 settlement"),
+        "domain": ("candidate pixels: forest 2018 (P0) AND above the forest threshold in the last product summer before "
+                   "the scene (2024 for a 2025 scene); the guard and the scene offset use that AND product tree land"),
         "scene_offset": ("median NDVI change (scene - reference) over the clear forest domain, 20 m; subtracted from "
                          "every pixel before the thresholds (haze, phenology)"),
         "candidate": ("domain AND (scene NDVI - reference NDVI - scene offset) <= loss threshold AND that drop / reference "
@@ -196,6 +203,9 @@ def method():
                       ">= 0.1 ha, 8-connected, 10 m"),
         "masks": "Cloud Score+ cs_cdf >= 0.60, snow (NDSI > 0.4), terrain self-shadow (cos i < 0.25), JRC water (gee/masks.py)",
         "known": "a candidate that intersects a patch of the frozen v3 map is listed as known, not new",
+        "tree_land": ("default: a site counts only if >= 50 % of its pixels are product tree land (v3 tree prior: Hansen "
+                      "treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5; not cropland; "
+                      "not within 100 m of a 2018 settlement; not a v3 loss pixel); the size floor applies to that part"),
     }
 
 
@@ -295,8 +305,31 @@ def list_acquisitions_ee(key, since, until):
     return out
 
 
-def _domain_and_drop(key, region, date, ref_year):
-    """(domain, drop, ndvi, valid): the product's forest domain and the scene's NDVI change against the reference."""
+def _tree_land(key, s):
+    """1 on tree-covered land as the product (v3 rule, improved.mask_v3) defines it: trees in 2018 by the strict prior
+    (Hansen treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5), not cropland,
+    not within 100 m of a 2018 settlement; and not inside an existing v3 loss pixel (loss_v3_<district> asset)."""
+    import ee
+
+    from . import improved
+
+    tc2000 = ee.Image(HANSEN).select("treecover2000").unmask(0)
+    wc20 = ee.ImageCollection(WORLDCOVER_2020).first().select("Map")
+    trees = (tc2000.gte(improved.V3_TREES["hansen_tc2000"]).Or(wc20.eq(10))
+             .Or(s.select("dw18_trees").divide(10000).gte(improved.V3_TREES["dw_trees"])))
+    crop = wc20.eq(40).Or(s.select("dw18_crops").divide(10000).gte(improved.DW_CROPS))
+    settlement = (s.select("dw18_built").divide(10000).reproject(config.CRS, None, 20)
+                  .focalMean(SETTLEMENT["radius_m"], "circle", "meters").gte(SETTLEMENT["dw_built"]))
+    v3 = ee.Image(f"{config.ASSET_ROOT}/loss_v3_{key}").unmask(0).gt(0)
+    return trees.And(crop.Not()).And(settlement.Not()).And(v3.Not()).unmask(0).rename("tree")
+
+
+def _domain_and_drop(key, region, date, ref_year, loose=False):
+    """(domain, drop, ndvi, valid, covered, tree) for one acquisition.
+
+    domain: forest 2018 (P0) AND above the forest threshold in the last product summer before the scene, AND, unless
+    loose, product tree land (_tree_land). Candidate pixels are always cut from the forest part alone so the funnel can
+    count the tree-land step; `tree` is returned for that per-site share."""
     import ee
 
     from . import improved
@@ -312,28 +345,23 @@ def _domain_and_drop(key, region, date, ref_year):
         ref = ee.ImageCollection([summer(y).rename("ndvi") for y in range(config.BASE_YEAR, ref_year + 1)]).median()
     else:
         ref = last
-    tc2000 = ee.Image(HANSEN).select("treecover2000").unmask(0)
-    wc20 = ee.ImageCollection(WORLDCOVER_2020).first().select("Map")
-    trees = (tc2000.gte(improved.V3_TREES["hansen_tc2000"]).Or(wc20.eq(10))
-             .Or(s.select("dw18_trees").divide(10000).gte(improved.V3_TREES["dw_trees"])))
-    crop = wc20.eq(40).Or(s.select("dw18_crops").divide(10000).gte(improved.DW_CROPS))
-    settlement = (s.select("dw18_built").divide(10000).reproject(config.CRS, None, 20)
-                  .focalMean(SETTLEMENT["radius_m"], "circle", "meters").gte(SETTLEMENT["dw_built"]))
-    domain = p0.select("forest_2018").eq(1).And(last.gte(t_forest)).And(trees).And(crop.Not()).And(settlement.Not()).unmask(0)
+    forest = p0.select("forest_2018").eq(1).And(last.gte(t_forest)).unmask(0)
+    tree = _tree_land(key, s)
+    domain = forest if loose else forest.And(tree)  # the guard and the scene offset are computed on this
     scene = _masked_mosaic(region, date)
     ndvi = scene.normalizedDifference(["B8", "B4"]).rename("ndvi")
     drop = ndvi.subtract(ref).rename("drop")
     valid = scene.select("B4").mask().gt(0).unmask(0).And(domain)
     covered = _footprint(region, date).And(domain)
-    return domain, drop, ndvi, valid, covered
+    return domain, drop, ndvi, valid, covered, tree, forest
 
 
-def detect_stats_ee(key, date, ref_year):
+def detect_stats_ee(key, date, ref_year, loose=False):
     """Forest-domain pixels, those inside the acquisition footprint and the clear ones (20 m grid): the quality guard."""
     import ee
 
     region = _region(key)
-    domain, drop, _, valid, covered = _domain_and_drop(key, region, date, ref_year)
+    domain, drop, _, valid, covered, _, _ = _domain_and_drop(key, region, date, ref_year, loose)
     counts = ee.Image.cat(domain.rename("domain"), covered.rename("covered"), valid.rename("valid")).reduceRegion(
         ee.Reducer.sum(), region, STATS_SCALE, config.CRS, maxPixels=1e10, tileScale=4)
     median = drop.updateMask(valid).reduceRegion(ee.Reducer.median(), region, STATS_SCALE, config.CRS,
@@ -343,20 +371,20 @@ def detect_stats_ee(key, date, ref_year):
             "valid_px": r["c"].get("valid") or 0, "median_drop": r["m"].get("drop")}
 
 
-def _candidate_pixels(key, region, date, ref_year, offset):
-    """(candidate 0/1, offset-corrected drop, domain, valid) for one acquisition, before the minimum mapping unit."""
+def _candidate_pixels(key, region, date, ref_year, offset, loose=False):
+    """(candidate 0/1 on the forest part, offset-corrected drop, domain, valid, tree) before the minimum mapping unit."""
     from . import improved
 
     t_forest, t_loss = thresholds()
-    domain, drop, ndvi, valid, _ = _domain_and_drop(key, region, date, ref_year)
+    domain, drop, ndvi, valid, _, tree, forest = _domain_and_drop(key, region, date, ref_year, loose)
     corrected = drop.subtract(offset).rename("drop")
     ref = ndvi.subtract(drop)  # = reference NDVI
     rel = corrected.divide(ref.max(0.01)).lte(improved.REL_DROP)  # the product's relative-drop rule (<= -25 %)
-    cand = domain.And(corrected.lte(t_loss)).And(rel).And(ndvi.lt(t_forest)).unmask(0)
-    return cand, corrected, domain, valid
+    cand = forest.And(corrected.lte(t_loss)).And(rel).And(ndvi.lt(t_forest)).unmask(0)
+    return cand, corrected, domain, valid, tree
 
 
-def detect_vectors_ee(key, date, ref_year, offset=0.0, prev=None):
+def detect_vectors_ee(key, date, ref_year, offset=0.0, prev=None, loose=False):
     """Candidate polygons (GeoJSON, EPSG:4326) with area_ha, mean_drop, valid_share and repeat_share.
 
     offset: the scene's median NDVI change over the clear forest domain; it is subtracted from every pixel, so a
@@ -367,7 +395,7 @@ def detect_vectors_ee(key, date, ref_year, offset=0.0, prev=None):
     import ee
 
     region = _region(key)
-    cand, drop, domain, valid = _candidate_pixels(key, region, date, ref_year, offset)
+    cand, drop, domain, valid, tree = _candidate_pixels(key, region, date, ref_year, offset, loose)
     cand = cand.reproject(config.CRS, None, DETECT_SCALE)
     size = cand.selfMask().connectedPixelCount(maxSize=config.MMU_PIXELS, eightConnected=True)
     cand = cand.And(size.unmask(0).gte(config.MMU_PIXELS)).selfMask().rename("cand")
@@ -375,9 +403,9 @@ def detect_vectors_ee(key, date, ref_year, offset=0.0, prev=None):
     # a candidate next to masked cloud or snow is suspicious (cloud edge)
     ring = (valid.updateMask(domain).reproject(config.CRS, None, STATS_SCALE)
             .focalMean(CONTEXT_BUFFER_M, "circle", "meters").rename("ring"))
-    bands, names = [drop, ring], ["drop", "ring"]
+    bands, names = [drop, ring, tree], ["drop", "ring", "tree"]
     if prev:
-        rep, _, _, _ = _candidate_pixels(key, region, prev[0], ref_year, prev[1])
+        rep = _candidate_pixels(key, region, prev[0], ref_year, prev[1], loose)[0]
         bands.append(rep.rename("rep"))
         names.append("rep")
     vec = cand.addBands(bands).reduceToVectors(
@@ -388,7 +416,7 @@ def detect_vectors_ee(key, date, ref_year, offset=0.0, prev=None):
         g = f.geometry()
         return ee.Feature(g.transform("EPSG:4326", 0.1), {
             "area_ha": g.area(1, config.CRS).divide(10000), "mean_drop": f.get("drop"), "valid_share": f.get("ring"),
-            "repeat_share": f.get("rep") if prev else None})
+            "repeat_share": f.get("rep") if prev else None, "tree_share": f.get("tree")})
 
     feats = vec.limit(MAX_FEATURES).map(attrs).getInfo()["features"]
     return len(feats), feats  # len == MAX_FEATURES means the list may be truncated
@@ -442,13 +470,22 @@ def previous_clear(key, date, lister=None):
     return None
 
 
-def _stage(c, two_dates, min_ha):
-    """'alert' when the site passes every active filter, else the last filter it passed."""
-    if two_dates and not c["confirmed"]:
-        return "single_date"
-    if c["area_ha"] < min_ha:
-        return "two_dates" if two_dates else "single_date"
-    return "alert"
+STAGES = ("single_date", "two_dates", "tree_land", "alert")
+
+
+def _stage(c, two_dates, min_ha, tree=True):
+    """'alert' when the site passes every active filter, else the last step it passed (STAGES order)."""
+    last = "single_date"
+    if two_dates:
+        if not c["confirmed"]:
+            return last
+        last = "two_dates"
+    if tree:
+        if not c["on_tree_land"]:
+            return last
+        last = "tree_land"
+    area = c["tree_area_ha"] if tree else c["area_ha"]
+    return "alert" if area >= min_ha else last
 
 
 def _count(items):
@@ -456,26 +493,30 @@ def _count(items):
 
 
 def detect(key, date, stats_fn=None, vectors_fn=None, v3=None, two_dates=True, lister=None, confirm_date=None,
-           min_ha=None):
+           min_ha=None, loose=False):
     """One acquisition, one district: an acquisition record (schema in docs/alerts.md).
 
     Default (two_dates=True): a site counts only if it is also detected on the previous clear acquisition
     (previous_clear, or confirm_date); without one the answer is "no assessment". Then the size floor min_ha.
-    The record keeps the counts of each step in `funnel`; `candidates` holds the alerts only.
+    Then (unless loose) product tree land: >= half of the site's pixels on _tree_land, and the size floor applies
+    to the tree-land part of the site. The record keeps the counts of each step in `funnel`; `candidates` holds the
+    alerts only. loose=True: forest by NDVI alone, no tree-land step (the first version of this module).
     """
+    kw = {"loose": True} if loose else {}
     stats_fn = stats_fn or detect_stats_ee
     vectors_fn = vectors_fn or detect_vectors_ee
     min_ha = MIN_ALERT_HA if min_ha is None else min_ha
     ref_year = reference_summer(date)
     rec = {"district": DISTRICTS[key], "key": key, "date": date.isoformat(), "reference_summer": ref_year,
            "mode": "two_dates" if two_dates else "single_date", "min_alert_ha": min_ha,
+           "land": "forest_ndvi" if loose else "product_tree_land",
            "valid_share": None, "status": "no_assessment", "reason": None, "confirm_date": None,
            "n_new": 0, "n_known_v3": 0, "n_raw": 0, "truncated": False, "funnel": None,
            "candidates": [], "known_v3": []}
     if not in_season(date):  # no Earth Engine call outside the season
         rec["reason"] = guard(date, None)
         return rec
-    st = stats_fn(key, date, ref_year)
+    st = stats_fn(key, date, ref_year, **kw)
     covered = st.get("covered_px", st["domain_px"])
     share = min(1.0, st["valid_px"] / covered) if covered else 0.0
     coverage = covered / st["domain_px"] if st["domain_px"] else 0.0
@@ -494,22 +535,23 @@ def detect(key, date, stats_fn=None, vectors_fn=None, v3=None, two_dates=True, l
             rec["reason"] = (f"no earlier clear acquisition within {CONFIRM_WINDOW_DAYS} days in the season to confirm "
                              "the drop: no assessment, not 'no loss'")
             return rec
-        st2 = stats_fn(key, d2, ref_year)
+        st2 = stats_fn(key, d2, ref_year, **kw)
         prev = (d2, st2.get("median_drop") or 0.0)
         rec["confirm_date"] = d2.isoformat()
         rec["confirm_scene_offset"] = round(prev[1], 4)
-    n, feats = vectors_fn(key, date, ref_year, offset, prev)
+    n, feats = vectors_fn(key, date, ref_year, offset, prev, **kw)
     new, known = classify(feats, key, date, v3 if v3 is not None else load_v3(DISTRICTS[key]))
     for c in new + known:
-        c["stage"] = _stage(c, two_dates, min_ha)
-    two = [c for c in new if c["confirmed"]] if two_dates else None
-    alerts = [c for c in new if c["stage"] == "alert"]
+        c["stage"] = _stage(c, two_dates, min_ha, not loose)
+    reached = {st: [c for c in new if STAGES.index(c["stage"]) >= STAGES.index(st)] for st in STAGES}
+    alerts = reached["alert"]
     alerts_known = [c for c in known if c["stage"] == "alert"]
     alerts.sort(key=lambda c: -c["area_ha"])
     alerts_known.sort(key=lambda c: -c["area_ha"])
     rec.update({
         "status": "assessed", "n_raw": n, "truncated": n >= MAX_FEATURES,
-        "funnel": {"single_date": _count(new), "two_dates": None if two is None else _count(two),
+        "funnel": {"single_date": _count(new), "two_dates": _count(reached["two_dates"]) if two_dates else None,
+                   "tree_land": None if loose else _count(reached["tree_land"]),
                    "size_floor": _count(alerts),
                    "known_v3": {"single_date": _count(known), "alerts": _count(alerts_known)}},
         "n_new": len(alerts), "new_area_ha": _count(alerts)["area_ha"], "n_known_v3": len(alerts_known),
@@ -533,11 +575,24 @@ def message(rec, top=5):
     lines = [head, f"Forest NDVI drop vs {reference_label(rec['reference_summer'])}; scene covers "
                    f"{rec.get('coverage', 1):.0%} of the forest, {rec['valid_share']:.0%} of it clear."]
     if f["two_dates"] is not None:
-        lines.append(f"{f['two_dates']['n']} candidates on two dates ({rec['confirm_date']} and {rec['date']}; "
-                     f"{f['single_date']['n']} on this date alone), {f['size_floor']['n']} above {floor}; none validated.")
+        seen = (f"{f['two_dates']['n']} candidates on two dates ({rec['confirm_date']} and {rec['date']}; "
+                f"{f['single_date']['n']} on this date alone)")
+        before_tree = f["two_dates"]["n"]
     else:
-        lines.append(f"{f['single_date']['n']} candidates on this single date, {f['size_floor']['n']} above {floor}; "
-                     "none validated.")
+        seen = f"{f['single_date']['n']} candidates on this single date"
+        before_tree = f["single_date"]["n"]
+    if f.get("tree_land") is not None:
+        other = before_tree - f["tree_land"]["n"]
+        if not f["size_floor"]["n"]:
+            small = f["tree_land"]["n"]
+            lines.append(f"No new candidates on tree-covered land; {other} changes on other land ignored"
+                         + (f", {small} on tree land smaller than {floor}" if small else "")
+                         + f". Before the tree-land step: {seen}.")
+        else:
+            lines.append(f"{seen}; {f['tree_land']['n']} on tree-covered land, {f['size_floor']['n']} of them above "
+                         f"{floor}; {other} changes on other land ignored; none validated.")
+    else:
+        lines.append(f"{seen}, {f['size_floor']['n']} above {floor}; none validated.")
     for i, c in enumerate(rec["candidates"][:top], 1):
         lines.append(f"{i}. {c['area_ha']:.2f} ha at {c['lat']:.5f}, {c['lon']:.5f}: {c['links']['scene']}")
     if rec["n_known_v3"]:
@@ -584,8 +639,16 @@ def geojson(rec):
         props = {k: v for k, v in c.items() if k not in ("geometry", "links")}
         props.update({"kind": "known_v3" if c.get("v3_ids") else "new", "district": rec["district"],
                       "date": rec["date"], "scene_link": c["links"]["scene"]})
-        feats.append({"type": "Feature", "geometry": c["geometry"], "properties": props})
+        feats.append({"type": "Feature", "geometry": round_coords(c["geometry"]), "properties": props})
     return {"type": "FeatureCollection", "features": feats}
+
+
+def round_coords(geom, nd=6):
+    """GeoJSON geometry with coordinates rounded to nd decimals (6 = 0.1 m), to keep the files small."""
+    def rnd(x):
+        return round(x, nd) if isinstance(x, float) else [rnd(v) for v in x]
+
+    return {**geom, "coordinates": rnd(geom["coordinates"])}
 
 
 def notify(records, mode, out_dir=None, send=False, env=None, post=None, now=None, stem=None):
