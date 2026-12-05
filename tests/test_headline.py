@@ -1,0 +1,74 @@
+"""tools/headline.py: one source for the headline numbers, and the rules of the README numbers block."""
+import copy
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("headline", ROOT / "tools" / "headline.py")
+headline = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(headline)
+
+
+@pytest.fixture(scope="module")
+def inputs():
+    return headline.load(ROOT)
+
+
+def test_numbers_come_from_the_results(inputs):
+    out, _ = headline.build(inputs)
+    stats = json.loads((ROOT / "results" / "stats.json").read_text(encoding="utf-8"))
+    assert out["loss_ha"]["value"] == stats["summary"]["loss_ha"]
+    assert out["patches"]["value"] == stats["summary"]["patches"]
+    assert out["funnel_baseline_ha"]["text"] == "34,305 ha"
+    assert out["funnel_v2_ha"]["text"] == "2,299 ha"
+    assert out["bostanlyk_patches"]["value"] + out["zaamin_patches"]["value"] == out["patches"]["value"]
+    assert abs(sum(out[f"cause_{c}_ha"]["value"] for c in headline.CAUSE_ORDER) - out["loss_ha"]["value"]) < 0.05
+    for key, item in out.items():
+        assert {"value", "text", "source"} <= item.keys(), key
+
+
+def test_ai_labels_never_appear_as_validation(inputs):
+    v = copy.deepcopy(inputs["validation"])
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    v3["precision"]["labels"] = {"ai": 23}
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None})
+    assert out["validation_state"]["value"] == "pending_human"
+    assert "v3_precision_human" not in out
+    validation_part = block.split("**AI reviewer")[0]
+    assert "scheduled for 6 Dec" in validation_part
+    assert "10 of 23" not in validation_part and "0.49" not in validation_part
+    assert "experiment, not validation" in block
+    assert "1.00" not in block
+
+
+def test_human_labels_not_measured_are_preliminary_with_n(inputs):
+    v = copy.deepcopy(inputs["validation"])
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    v3["precision"].update({"labels": {"person": 30}, "k": 12, "n": 30, "value": 0.4, "lo": 0.25, "hi": 0.58,
+                            "status": "n_too_small"})
+    v3["recall"].update({"value": 1.0, "lo": None, "hi": None, "n": 12})
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None})
+    assert out["validation_state"]["value"] == "human"
+    assert "preliminary precision 12/30" in block and "n = 30 blind human points inside the map" in block
+    assert "Recall of the product map: not measured yet (12 reference-loss points so far)" in block
+    assert "1.00" not in block
+    assert "≥50-point manual validation requirement is met across" in block
+
+
+def test_five_counts_from_the_tally(inputs):
+    pp = [{"point_id": "P-1", "person": "yes"}, {"point_id": "P-2", "person": "yes"}, {"point_id": "P-3", "person": "no"},
+          {"point_id": "P-4", "person": "unclear"}]
+    reads = [{"point_id": "P-1"}, {"point_id": "P-1"}, {"point_id": "P-2"}, {"point_id": "P-3"}]
+    out, block = headline.build({**inputs, "product_points": pp, "person_labels": reads})
+    assert [out[f"v3_points_{k}"]["value"] for k in ("yes", "no", "unclear", "yes_read_once", "yes_read_twice")] == [2, 1, 1, 1, 1]
+    assert "| yes | no | unclear | yes read once | yes read twice |" in block
+
+
+def test_readme_block_is_replaced_in_place():
+    text = "a\n<!-- numbers:start -->\nold\n<!-- numbers:end -->\nb\n"
+    new = headline.replace_block(text, "NEW")
+    assert new == "a\n<!-- numbers:start -->\nNEW\n<!-- numbers:end -->\nb\n"
+    assert headline.replace_block(new, "NEW") == new
