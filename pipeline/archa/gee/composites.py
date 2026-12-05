@@ -1,4 +1,4 @@
-"""July–August composites and clear-observation counts (SPEC §9.1, §9.2)."""
+"""July–August composites and clear-observation counts (README, Method step 1)."""
 import ee
 
 from .. import config

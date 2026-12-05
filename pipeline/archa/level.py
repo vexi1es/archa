@@ -1,4 +1,4 @@
-"""L2A or L1C for every year? (SPEC §9.1, step 2; decision D16)
+"""L2A or L1C for every year? (rule and result: docs/runs.md, 5 Dec 17:40)
 
 For July–August 2018 we compare, per district, the share of pixels with at least
 3 clear observations. L2A is used only if its share reaches 95 % of the L1C share

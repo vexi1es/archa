@@ -1,4 +1,4 @@
-"""Earth Engine dataset IDs (SPEC §6) and small helpers that load them."""
+"""Earth Engine dataset IDs (README, Data sources and licences) and small helpers that load them."""
 import ee
 
 S2_L2A = "COPERNICUS/S2_SR_HARMONIZED"

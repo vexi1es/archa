@@ -9,5 +9,6 @@ __pycache__/
 .venv/
 node_modules/
 web/dist/
+# GeoTIFFs are committed only as products in results/
 *.tif
-results/patch_details.json
+!results/*.tif

@@ -1,4 +1,4 @@
-"""One mask function for Sentinel-2 L1C and L2A scenes (SPEC §9.1).
+"""One mask function for Sentinel-2 L1C and L2A scenes (README, Method step 1).
 
 Every scene is masked before any compositing, so cloud remnants and mountain
 shadows cannot turn into fake loss in the median.

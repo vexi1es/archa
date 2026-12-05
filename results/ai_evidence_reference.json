@@ -1,0 +1,70 @@
+{
+ "dataset": "GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL",
+ "dataset_years_served": [
+  2017,
+  2018,
+  2019,
+  2020,
+  2021,
+  2022,
+  2023,
+  2024,
+  2025
+ ],
+ "licence": "CC-BY 4.0; The AlphaEarth Foundations Satellite Embedding dataset is produced by Google and Google DeepMind.",
+ "citation": "Brown, C. F. et al. (2025), AlphaEarth Foundations, arXiv:2507.22291",
+ "computed": "2026-12-05T22:48+05:00",
+ "score": "change = 1 - cos(embedding 2018, embedding 2025); patch value = 1 - mean per-pixel cos, 10 m, EPSG:32642",
+ "control": {
+  "what": "stable forest pixels: forest_2018 = 1 and baseline loss = 0 in the P0 asset of the district",
+  "random_points_per_district": 4000,
+  "seed": 7,
+  "kept_per_district": 150,
+  "sampler": "ee.FeatureCollection.randomPoints(forest_2018 footprint, 4000, 7), filter, limit(150)"
+ },
+ "rule": "ai_tier = high if change_2018_2025 of the patch > 99th percentile (linear interpolation) of the control change of its district",
+ "districts": {
+  "Bostanlyk": {
+   "n": 150,
+   "threshold_p99": 0.13468595346568396,
+   "percentiles_change_2018_2025": {
+    "p5": 0.016973,
+    "p25": 0.024006,
+    "p50": 0.032663,
+    "p75": 0.040387,
+    "p90": 0.054344,
+    "p95": 0.066828,
+    "p99": 0.134686
+   },
+   "max": 0.142932
+  },
+  "Zaamin": {
+   "n": 150,
+   "threshold_p99": 0.37282444910890267,
+   "percentiles_change_2018_2025": {
+    "p5": 0.016833,
+    "p25": 0.036327,
+    "p50": 0.076641,
+    "p75": 0.139153,
+    "p90": 0.199049,
+    "p95": 0.243974,
+    "p99": 0.372824
+   },
+   "max": 0.64439
+  }
+ },
+ "high_tier": {
+  "patches": 122,
+  "area_ha": 72.37,
+  "by_district": {
+   "Bostanlyk": 122,
+   "Zaamin": 0
+  }
+ },
+ "patches": {
+  "n": 226,
+  "area_ha": 93.21
+ },
+ "uses_labels": false,
+ "command": "PYTHONPATH=pipeline python tools/embedding_change.py"
+}

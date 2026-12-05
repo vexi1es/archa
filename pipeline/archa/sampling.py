@@ -1,4 +1,4 @@
-"""Map-independent validation sample (SPEC §10.3).
+"""Map-independent validation sample (README, Validation design; docs/scoring_plan.md).
 
 Strata do not depend on our maps: district x elevation band x WorldCover 2021 group.
 So the points can be labelled before our loss map exists, and they score any
@@ -74,7 +74,7 @@ LOSS_STRATA = {1: "S1 our loss", 2: "S2 Hansen loss we missed", 3: "S3 near-miss
 
 
 def loss_strata_image(name, t_loss, t_near, t_frame_ndvi):
-    """Loss-sample strata from the frozen baseline (SPEC §10.3); each pixel takes the first stratum that fits.
+    """Loss-sample strata from the frozen baseline (docs/scoring_plan.md); each pixel takes the first stratum that fits.
 
     Frame = potential woody land: NDVI 2018 above the permissive threshold, or Hansen tree cover 2000 >= 10 %,
     or WorldCover 2020/2021 trees or shrubs. No-data pixels are outside the frame.
@@ -138,7 +138,7 @@ def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, se
     """KML for labellers (point ids only, no strata) and a CSV with strata and weights for us.
 
     Zaamin comes first; inside each district the order is random, so a cut
-    still leaves a probability sample (SPEC §10.3).
+    still leaves a probability sample.
     """
     rng = random.Random(seed)
     ordered = []

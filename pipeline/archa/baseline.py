@@ -1,4 +1,4 @@
-"""P0 baseline (SPEC §9.3, §9.4): forest 2018 and 2025 (stage A), NDVI change 2018 -> 2025,
+"""P0 baseline (README, Method step 2): forest 2018 and 2025 (stage A), NDVI change 2018 -> 2025,
 and loss patches of at least 0.1 ha. Results go to Earth Engine assets.
 
 This is the task's mandatory minimum and our baseline: every later improvement
@@ -11,7 +11,7 @@ from .gee import composites
 
 
 def fit_l1c_to_l2a(year=2023, scale=30):
-    """Fit NDVI_L2A = a + b * NDVI_L1C on one summer over the tuning zone (SPEC §9.1, step 6).
+    """Fit NDVI_L2A = a + b * NDVI_L1C on one summer over the tuning zone (docs/runs.md, 5 Dec 17:36).
 
     Top-of-atmosphere (L1C) NDVI runs lower than surface (L2A) NDVI, so on the
     L1C path the thresholds are converted, not copied.
