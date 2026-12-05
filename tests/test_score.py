@@ -53,9 +53,34 @@ def test_s1_split_sizes():
 def test_primary_label_is_the_assigned_person():
     rows = [{"labeler": "asad", "source": "person"}, {"labeler": "imran", "source": "person"}, {"labeler": "claude_blind", "source": "ai"}]
     assert score.primary("P-005", rows)["labeler"] == "imran"
-    assert score.primary("P-300", [rows[2]])["labeler"] == "claude_blind"
+    assert score.primary("P-300", [rows[2]], stratum=7)["labeler"] == "claude_blind"
+    assert score.primary("P-160", [rows[2]], stratum=3) is None  # the AI is primary only in S6 and S7
 
 
 def test_kappa():
-    k, n = score.cohen_kappa([("yes", "yes"), ("no", "no"), ("no", "yes"), ("no", "no")])
-    assert n == 4 and abs(k - 0.5) < 1e-9
+    k, po, n = score.cohen_kappa([("yes", "yes"), ("no", "no"), ("no", "yes"), ("no", "no")])
+    assert n == 4 and abs(k - 0.5) < 1e-9 and po == 0.75
+    assert score.cohen_kappa([("no", "no"), ("no", "no")])[0] is None  # undefined, not 1
+
+
+def test_label_values_are_normalised():
+    assert score.norm_loss("Yes") == "yes" and score.norm_loss(" да ") == "yes" and score.norm_loss("NO") == "no"
+    assert score.norm_loss("") == "unclear" and score.norm_loss("maybe") == "unclear"
+    assert score.norm_code("11.0") == "11" and score.norm_code(" Same ") == "same"
+
+
+def test_wilson_interval():
+    lo, hi = score.wilson(9, 17)
+    assert 0.30 < lo < 0.32 and 0.73 < hi < 0.75
+
+
+def test_juniper_share_is_a_domain_ratio():
+    # stratum a (N=100): 1 juniper point of 4, missed; stratum b (N=100): 1 juniper of 4, found
+    rows = lambda miss: [{"jun": 1, "miss": miss}] + [{"jun": 0, "miss": 0}] * 3
+    t_jun, t_miss, _ = score.totals({"a": rows(1), "b": rows(0)}, {"a": 100, "b": 100}, "jun", "miss")
+    assert t_miss / t_jun == 0.5
+
+
+def test_label_years():
+    assert score.label_years("2019-2022") == (2019, 2022) and score.label_years("2021") == (2021, 2021)
+    assert score.label_years("") is None

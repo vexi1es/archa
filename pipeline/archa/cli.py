@@ -155,11 +155,12 @@ def cmd_process(args):
 def cmd_score(args):
     from . import score
 
-    out = score.score(offline=args.offline, out_path=args.out)
+    out = score.score(resample=args.resample, out_path=args.out)
     for row in out["loss"]:
         p, r = row["precision"], row["recall"]
         print(f"{row['version']:9s} precision {p['value']} [{p['lo']}, {p['hi']}]  recall {r['value']} [{r['lo']}, {r['hi']}]  {row['counts']}")
     print("agreement:", out["agreement"])
+    print("labels:", out["label_source"], "S7 by people:", out["s7_labelled_by_people"], "year:", out["year_agreement"], "cause:", out["cause_agreement"])
     for line in out["limitations"]:
         print("limit:", line)
 
@@ -208,7 +209,7 @@ def main():
     s.add_argument("--seed", type=int, default=42)
     s.set_defaults(func=cmd_sample_types)
     sc = sub.add_parser("score", help="accuracy report from the committed labels (results/validation.json)")
-    sc.add_argument("--offline", action="store_true", help="reuse labels/map_values.csv instead of sampling Earth Engine")
+    sc.add_argument("--resample", action="store_true", help="re-read the map values at the points from Earth Engine first")
     sc.add_argument("--out", type=__import__("pathlib").Path, default=None, help="write here instead of results/validation.json")
     sc.set_defaults(func=cmd_score)
     sv = sub.add_parser("serve", help="start the local web app on 127.0.0.1")
