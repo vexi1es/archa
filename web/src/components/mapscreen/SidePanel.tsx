@@ -28,7 +28,8 @@ export function SidePanel() {
   // the id the card opened on: only that opening flies the row's id and area into the card (Previous / Next do not)
   const openedOn = useRef<string | null>(null);
   if (!open) openedOn.current = null;
-  else if (openedOn.current === null) openedOn.current = selectedId;
+  // only a click on a list row flies the id in; from the map, a link or the tour the header simply shows it
+  else if (openedOn.current === null) openedOn.current = useUi.getState().selectSource === 'list' && useUi.getState().hoveredId === selectedId ? selectedId : '';
 
   // Opening blocks the main thread for ~0.2 s (the list, the flight, the card's first render), and a swap
   // stamped inside that task is over before its first paint (audit F-05). The two layers swap on the first

@@ -9,7 +9,7 @@ import { CountUp } from '@/components/CountUp';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { forestFor, isCustomArea } from '@/lib/forest';
-import { formatArea, formatHa, formatInt, formatPeriod, formatSummers } from '@/lib/format';
+import { formatArea, formatInt, formatPeriod, formatSummers } from '@/lib/format';
 import { DUR, EASE_IN_OUT, EASE_OUT, stagger } from '@/lib/motion';
 import { areaLabel, type Period } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
@@ -65,7 +65,8 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const short = (ha: number) => (ha === 0 ? '0' : ha >= 100 ? formatInt(ha) : ha >= 10 ? ha.toFixed(1) : ha.toFixed(2));
 const BAR_MAX = 40;
 /** Forest totals are thousands of hectares: always "61,003.97 ha" (formatArea would show m² while counting up). */
-const haText = (ha: number) => `${formatHa(ha)} ha`;
+// one decimal, as the headline: people read 93.2; two decimals only in tables and exports
+const haText = (ha: number) => `${ha.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`;
 
 export function ForestTimeline() {
   return (

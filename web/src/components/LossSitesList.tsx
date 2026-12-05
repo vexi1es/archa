@@ -270,8 +270,9 @@ const SiteRow = memo(function SiteRow({
           <span className="min-w-0 flex-1">
             {/* shared element: this id travels into the card's id pill when the row opens */}
             <motion.span
-              // only the row under the pointer or the keyboard cursor carries the shared id (not 226 of them)
-              layoutId={hovered || active ? `site-id-${p.id}` : undefined}
+              // only the row under the pointer carries the shared id (not 226 of them; and never a row that becomes
+              // active after the card opened, which would take the id away from the card's header)
+              layoutId={hovered ? `site-id-${p.id}` : undefined}
               transition={SHARED}
               className={cn('num line inline-block max-w-full align-middle text-[13.5px] font-semibold', active ? 'text-forest' : 'text-ink')}
             >
@@ -281,7 +282,7 @@ const SiteRow = memo(function SiteRow({
           <PriorityBadge level={p.priority_level} score={p.priority_score} reasons={p.priority_reasons} />
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-2.5 text-[12px] text-ink-3">
-          <motion.span layoutId={hovered || active ? `site-area-${p.id}` : undefined} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
+          <motion.span layoutId={hovered ? `site-area-${p.id}` : undefined} transition={SHARED} className="num shrink-0 font-medium text-ink-2">
             {formatArea(p.area)}
           </motion.span>
           <span className="num shrink-0 text-ink-2">{p.year}</span>

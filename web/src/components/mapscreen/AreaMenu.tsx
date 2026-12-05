@@ -52,7 +52,23 @@ export function AreaMenu() {
           aria-label={`Area: ${label}`}
         >
           <MapPin className="size-4 shrink-0 text-forest" aria-hidden />
-          <span className="line min-w-0">{meta.data ? label : meta.isError ? 'Areas did not load' : 'Loading areas'}</span>
+          <span className="line min-w-0">
+            {meta.data ? (
+              area ? (
+                label
+              ) : (
+                // on phones "Bostanlyk + Zaamin" cuts to "Bostanlyk …", which names one district only
+                <>
+                  <span className="max-sm:hidden">{label}</span>
+                  <span className="sm:hidden">Both districts</span>
+                </>
+              )
+            ) : meta.isError ? (
+              'Areas did not load'
+            ) : (
+              'Loading areas'
+            )}
+          </span>
           <ChevronDown className="size-4 shrink-0 text-ink-3" aria-hidden />
         </button>
       </PopoverTrigger>
