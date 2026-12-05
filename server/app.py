@@ -120,6 +120,17 @@ def _tile_url(layer):
         return _map_urls[layer]
 
 
+@app.post("/api/admin/reset-tiles")
+def reset_tiles():
+    """Forget Earth Engine map ids and the tile cache after new assets were exported (local use only)."""
+    import shutil
+
+    with _lock:
+        _map_urls.clear()
+    shutil.rmtree(TILE_CACHE, ignore_errors=True)
+    return {"ok": True}
+
+
 @app.get("/tiles/{layer}/{z}/{x}/{y}.png")
 def tile(layer: str, z: int, x: int, y: int):
     if layer not in TILE_LAYERS:

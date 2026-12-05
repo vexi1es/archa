@@ -59,6 +59,11 @@ export default function MapView({ meta, patches }: Props) {
       }
       map.addSource('protected', { type: 'geojson', data: meta.protected_areas })
       map.addLayer({ id: 'protected-line', type: 'line', source: 'protected', paint: { 'line-color': '#DCE3DA', 'line-width': 1, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } })
+      const home = meta.districts.features.find((f) => f.properties.name === 'Bostanlyk')
+      if (home) {
+        const [w, s, e, n] = bbox(home)
+        map.fitBounds([w, s, e, n], { padding: 30, duration: 0 })
+      }
       map.addSource('districts', { type: 'geojson', data: meta.districts })
       map.addLayer({ id: 'districts-line', type: 'line', source: 'districts', paint: { 'line-color': '#F2F3EE', 'line-width': 1.6 } })
       map.addSource('patches', { type: 'geojson', data: patches, promoteId: 'id' })

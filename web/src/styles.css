@@ -35,7 +35,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: 24px; height: 52px; padding: 0 18px;
   border-bottom: 1px solid var(--line); background: var(--obsidian); flex: none;
 }
-.brand { display: flex; align-items: center; }
+.brand { display: flex; align-items: center; gap: 8px; color: var(--ivory); text-decoration: none; }
+.wordmark { font-weight: 800; font-size: 21px; letter-spacing: -0.02em; }
 .tabs { display: flex; gap: 4px; }
 .tab {
   background: none; border: 0; padding: 8px 14px; border-radius: 8px; color: var(--muted); font-weight: 600;
@@ -107,7 +108,7 @@ select {
 .site .stripe { height: 100%; }
 .site .t1 { font-weight: 700; display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .site .t2 { color: var(--muted); font-size: 12px; margin-top: 3px; }
-.level { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; }
+.level { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex: none; }
 .level.High { background: var(--lime); color: var(--obsidian); }
 .level.Medium { background: #2c3a30; color: var(--mist); }
 .level.Low { color: var(--muted); }
@@ -120,6 +121,8 @@ select {
 }
 .card.open { transform: translateX(0); }
 .cardhead { padding: 14px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.cardhead > div { min-width: 0; }
+.cardhead .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
 .cardbody { padding: 14px 16px; display: flex; flex-direction: column; gap: 16px; }
 .chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .chip { position: relative; aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #000; }

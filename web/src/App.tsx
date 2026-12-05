@@ -16,7 +16,8 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <a className="brand" href="#/map" onClick={() => setView('map')}>
-          <img src="/archa_lockup_white.svg" alt="Archa" height={22} />
+          <img src="/favicon.svg" alt="" height={28} />
+          <span className="wordmark">archa</span>
         </a>
         <nav className="tabs">
           {TABS.map((t) => (

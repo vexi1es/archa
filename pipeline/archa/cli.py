@@ -98,6 +98,23 @@ def cmd_process(args):
     process.priority([o["properties"] for o in items])
     fc = process.write(config.ROOT / "results", items)
     print("written", len(fc["features"]), "patches to results/")
+    from . import stats
+
+    units_rows = stats.forest_areas() if args.forest else []
+    a, b = config.L1C_TO_L2A
+    th = {"level": config.LEVEL, "forest_ndvi": round((config.FOREST_NDVI - a) / b, 4), "loss_dndvi": round(config.LOSS_DNDVI / b, 4),
+          "fit": {"a": a, "b": b}}
+    stats.write(config.ROOT / "results", stats.loss_tables(fc, units_rows), th)
+    print("stats written; units:", len(units_rows))
+
+
+def cmd_serve(args):
+    import subprocess
+    import sys
+
+    env = {**__import__("os").environ, "PYTHONPATH": f"pipeline{__import__('os').pathsep}."}
+    subprocess.run([sys.executable, "-m", "uvicorn", "server.app:app", "--host", "127.0.0.1", "--port", str(args.port)],
+                   cwd=config.ROOT, env=env)
 
 
 def main():
@@ -117,14 +134,19 @@ def main():
     pa.set_defaults(func=cmd_patches)
     pr = sub.add_parser("process", help="download patch tables and compute year, cause, flags, priority")
     pr.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
+    pr.add_argument("--forest", action="store_true", help="also compute forest areas per unit from the P0 assets")
     pr.set_defaults(func=cmd_process)
     s = sub.add_parser("sample-types", help="map-independent validation KML")
     s.add_argument("--zaamin", type=int, default=6, help="points per stratum in Zaamin")
     s.add_argument("--bostanlyk", type=int, default=11, help="points per stratum in Bostanlyk")
     s.add_argument("--seed", type=int, default=42)
     s.set_defaults(func=cmd_sample_types)
+    sv = sub.add_parser("serve", help="start the local web app on 127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.set_defaults(func=cmd_serve)
     args = p.parse_args()
-    init_ee()
+    if args.cmd != "serve":
+        init_ee()
     args.func(args)
 
 
