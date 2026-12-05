@@ -386,5 +386,7 @@ def export(req: ExportRequest):
     return StreamingResponse(buf, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
 
+from server.downloads import router as _pages_router; app.include_router(_pages_router)  # noqa: E402,E702 (Data, Validation, About)
+
 if WEB_DIST.exists():
     app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")
