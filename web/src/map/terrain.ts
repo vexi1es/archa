@@ -35,6 +35,7 @@ export function addHillshade(map: MlMap): void {
       id: 'hillshade',
       type: 'hillshade',
       source: 'dem-shade',
+      minzoom: 8.5, // zoomed out the relief would shade the whole region around the districts
       paint: {
         // always on, faint over the flat map (the relief reads under the picture), stronger in 3D
         'hillshade-exaggeration': 0.16,

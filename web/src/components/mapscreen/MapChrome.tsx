@@ -204,18 +204,18 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-2">
       <div className={cn('flex flex-col overflow-hidden rounded-2xl', GLASS)}>
-        <MapButton label="Zoom in" onClick={() => map?.zoomIn({ duration: flyMs(250) })} disabled={!map}>
+        <MapButton label="Zoom in" onClick={() => map?.zoomIn({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
           <Plus />
         </MapButton>
-        <MapButton label="Zoom out" onClick={() => map?.zoomOut({ duration: flyMs(250) })} disabled={!map}>
+        <MapButton label="Zoom out" onClick={() => map?.zoomOut({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
           <Minus />
         </MapButton>
-        <span className="mx-2 h-px bg-ink/10" aria-hidden />
+        <span className="mx-2 h-px bg-ink/10 max-sm:hidden" aria-hidden />
         <MapButton label="Show the whole area" onClick={() => map && fitArea(map, meta, area)} disabled={!map}>
           <LocateFixed />
         </MapButton>
         {document.fullscreenEnabled ? (
-          <MapButton label={full ? 'Leave full screen' : 'Full screen'} onClick={toggleFull}>
+          <MapButton label={full ? 'Leave full screen' : 'Full screen'} onClick={toggleFull} className="max-sm:hidden">
             {full ? <Shrink /> : <Expand />}
           </MapButton>
         ) : null}
@@ -228,7 +228,7 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
             disabled={!map}
             aria-pressed={drawing}
             className={cn(
-              'grid size-9 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50',
+              'grid size-9 max-sm:size-11 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50',
               drawing ? 'border border-forest/40 bg-signal text-ink' : cn(GLASS, 'text-ink-2 hover:text-ink'),
             )}
             aria-label={drawing ? 'Cancel drawing' : 'Draw an area'}
@@ -276,7 +276,7 @@ function ViewToggles({ meta }: { meta: Meta }) {
               aria-pressed={it.on}
               aria-label={it.label}
               className={cn(
-                'grid size-9 place-items-center transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset [&_svg]:size-[17px]',
+                'grid size-9 max-sm:size-11 place-items-center transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset [&_svg]:size-[17px]',
                 it.on ? 'bg-signal text-ink' : 'text-ink-2 hover:bg-sage hover:text-ink',
               )}
             >
@@ -294,11 +294,14 @@ function MapButton({
   label,
   onClick,
   disabled,
+  className,
   children,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  /** e.g. hidden on phones, where pinch zoom and the browser do the job */
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -309,7 +312,10 @@ function MapButton({
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className="grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset disabled:opacity-50 [&_svg]:size-[17px]"
+          className={cn(
+            'grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset disabled:opacity-50 max-sm:size-11 [&_svg]:size-[17px]',
+            className,
+          )}
         >
           {children}
         </button>

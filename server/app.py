@@ -337,6 +337,16 @@ def validation_points():
     return {"type": "FeatureCollection", "features": feats}
 
 
+@app.get("/api/places")
+def places():
+    """Place names for orientation (towns, villages, peaks, reservoirs inside the districts) from the shipped OSM
+    snapshot data/aoi/osm_places_*.geojson; empty when the file is missing."""
+    files = sorted((DATA_DIR / "aoi").glob("osm_places_*.geojson"))
+    if not files:
+        return {"type": "FeatureCollection", "features": []}
+    return json.loads(files[-1].read_text(encoding="utf-8"))
+
+
 @app.get("/api/alerts/latest")
 def alerts_latest():
     """results/alerts/latest.json when the alerts check has run; 204 otherwise (the map hides the panel)."""

@@ -32,6 +32,7 @@ import { MissingTiles } from '@/map/MissingTiles';
 import { CompareSwipe } from '@/map/CompareSwipe';
 import { ValidationPoints } from '@/map/ValidationPoints';
 import { AlertsChip } from '@/map/AlertsChip';
+import { PlaceLabels } from '@/map/PlaceLabels';
 import { defaultBasemap, isBasemap, overlayOpacity, rasterSource } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING } from '@/map/view';
@@ -677,6 +678,7 @@ export function MapView({ active }: { active: boolean }) {
       <MissingTiles />
       <ValidationPoints />
       <AlertsChip />
+      <PlaceLabels />
 
       <AnimatePresence>
         {noPatches && !drawing ? (

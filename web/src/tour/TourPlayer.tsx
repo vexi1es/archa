@@ -217,8 +217,8 @@ export function TourPlayer() {
                 </motion.p>
               </AnimatePresence>
             </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <TourButton label="Previous step (←)" onClick={() => useTour.getState().prev()} disabled={index === 0}>
+            <div className="flex shrink-0 items-center gap-1 max-sm:gap-0">
+              <TourButton label="Previous step (←)" onClick={() => useTour.getState().prev()} disabled={index === 0} className="max-sm:hidden">
                 <ChevronLeft />
               </TourButton>
               <TourButton label={paused ? 'Play (Space)' : 'Pause (Space)'} onClick={() => useTour.getState().togglePause()} strong>
@@ -285,8 +285,10 @@ function TourButton({
   onClick,
   disabled,
   strong,
+  className,
   children,
 }: {
+  className?: string;
   label: string;
   onClick: () => void;
   disabled?: boolean;
@@ -301,8 +303,9 @@ function TourButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-signal disabled:opacity-35 max-sm:size-8 [&_svg]:size-[18px]',
+        'grid size-9 place-items-center rounded-full transition-colors outline-none focus-visible:ring-2 focus-visible:ring-signal disabled:opacity-35 max-sm:size-11 [&_svg]:size-[18px]',
         strong ? 'bg-ivory text-ink hover:bg-white' : 'text-ivory/85 hover:bg-ivory/10 hover:text-ivory',
+        className,
       )}
     >
       {children}
