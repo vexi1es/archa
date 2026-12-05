@@ -217,8 +217,7 @@ python tools/demo_bundle.py fetch       # demo tile cache (about 570 MB); prints
 $env:ARCHA_TILE_CACHE = "tile_cache"; python -m server --offline    # open http://127.0.0.1:8010/?tour=1#/map
 ```
 
-On Windows, `powershell -ExecutionPolicy Bypass -File tools
-un_demo.ps1 -Cache tile_cache` does the last step with a pre-flight check, restarts the server if it exits and opens the browser. Without the tile cache the app still runs, without satellite pictures.
+On Windows, `powershell -ExecutionPolicy Bypass -File tools\run_demo.ps1 -Cache tile_cache` does the last step with a pre-flight check, restarts the server if it exits and opens the browser. Without the tile cache the app still runs, without satellite pictures.
 
 **A. Results, tests and accuracy numbers, no accounts (PowerShell, from the repository root):**
 
