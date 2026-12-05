@@ -231,9 +231,9 @@ function SoFar({ v, h }: { v: ValidationFull; h: Headline | undefined }) {
       <CountTiles
         className="grid-cols-3 sm:grid-cols-3 lg:@4xl:grid-cols-3"
         items={[
-          { label: 'Map points', value: num('labels_person_points') ?? v.label_source?.person ?? 0 },
-          { label: 'Forest or not points', value: types },
-          { label: 'Calibration points', value: num('labels_person_calibration_points') },
+          { label: 'In the map', value: num('labels_person_points') ?? v.label_source?.person ?? 0 },
+          { label: 'Forest or not', value: types },
+          { label: 'Calibration', value: num('labels_person_calibration_points') },
         ]}
       />
       <Panel className="flex flex-col justify-center gap-2">
