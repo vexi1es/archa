@@ -73,7 +73,7 @@ Stratified bootstrap: resample points within each stratum with replacement, keep
 15. **Strata without any decided label** are added in full to the unseen loss behind the recall floor. A map with sample points in such a stratum is only partly checked: its precision is marked "n too small" and the strata are listed.
 16. **Counts.** counts.uncertain is the number of unclear points inside that map; n_points no longer includes the 8 unscored S6 points. One row per point is written to results/validation_points.csv.
 
-## Amendment 17 (5 Dec, 22:52: AI evidence tier, fixed before any human label inside v3 was read)
+## Amendment 17 (5 Dec, 22:49: AI evidence tier, fixed before any human label inside v3 was read)
 
 17. **AI evidence tier, pre-registered.**
     - *Rule.* A v3 patch is in the **high** AI evidence tier when its mean AlphaEarth embedding change 2018→2025 (1 − cosine similarity of the 64-band `GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL` vectors, mean over the patch's 10 m pixels) is above the 99th percentile of the same change in 150 stable-forest control pixels of its district (forest_2018 = 1 and baseline loss = 0; 4,000 random points, seed 7, first 150 kept): Bostanlyk 0.1347, Zaamin 0.3728; otherwise it is in the **low** tier. Result: 122 of 226 patches, 72.37 of 93.21 ha, all in Bostanlyk (`tools/embedding_change.py`, `results/patch_ai_evidence.csv`, `results/ai_evidence_reference.json`).
