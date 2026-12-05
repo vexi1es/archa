@@ -1,0 +1,12 @@
+# data: only the AOI snapshot and the run manifest are committed
+data/*
+!data/aoi/
+!data/manifest.json
+.env
+.secrets/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+web/dist/
+*.tif
