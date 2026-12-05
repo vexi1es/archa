@@ -145,7 +145,17 @@ export const useTour = create<TourState>()((set, get) => ({
       set({ active: false, error: e instanceof Error ? e.message : String(e) });
     }
   },
-  stop: () => set({ active: false, paused: false }),
+  stop: () => {
+    // F5 after the tour must not start it again: drop ?tour and ?step from the address bar
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('tour') || q.has('step')) {
+      q.delete('tour');
+      q.delete('step');
+      const rest = q.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    }
+    set({ active: false, paused: false });
+  },
   go: (index) => {
     const n = get().tour?.steps.length ?? 0;
     if (index < 0 || index >= n) return;
@@ -154,7 +164,7 @@ export const useTour = create<TourState>()((set, get) => ({
   next: () => {
     const { index, tour } = get();
     if (!tour) return;
-    if (index + 1 >= tour.steps.length) set({ active: false, paused: false });
+    if (index + 1 >= tour.steps.length) get().stop();
     else get().go(index + 1);
   },
   prev: () => get().go(Math.max(0, get().index - 1)),

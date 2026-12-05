@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type PluginOption } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -8,6 +9,23 @@ import tailwindcss from '@tailwindcss/vite';
 // A production build never contains mocks: building in mock mode is refused.
 const webDir = fileURLToPath(new URL('.', import.meta.url));
 
+/** dist/build.json: the commit and time of this build, which the server reports (not git HEAD at request time). */
+function buildStamp(): PluginOption {
+  return {
+    name: 'archa-build-stamp',
+    apply: 'build',
+    generateBundle() {
+      let commit = 'unknown';
+      try {
+        commit = execSync('git rev-parse --short HEAD', { cwd: webDir, encoding: 'utf8' }).trim();
+      } catch {
+        // not a git checkout: the stamp still has the time
+      }
+      this.emitFile({ type: 'asset', fileName: 'build.json', source: JSON.stringify({ commit, built_at: new Date().toISOString() }) });
+    },
+  };
+}
+
 export default defineConfig(async ({ command, mode }) => {
   // .env files are read from web/ even when Vite is started from the repository root.
   const env = loadEnv(mode, webDir, '');
@@ -17,7 +35,7 @@ export default defineConfig(async ({ command, mode }) => {
     throw new Error('Refusing to build with VITE_USE_MOCK=1: mocks must never reach web/dist.');
   }
 
-  const plugins: PluginOption[] = [react(), tailwindcss()];
+  const plugins: PluginOption[] = [react(), tailwindcss(), buildStamp()];
   if (command === 'serve' && useMock) {
     const { mockApi } = await import('./mock/plugin.ts');
     plugins.push(mockApi());

@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+import { useRoute } from '@/lib/route';
 // Map screen header (deck slide 06 + the reference's breadcrumb/title row):
 //   MAP / BOSTANLYK + ZAAMIN                               [Reset filters] [Area ▾] [Export]
 //   (when nothing is found, Reset filters moves next to the reason instead)
@@ -21,6 +23,11 @@ import { useUi } from '@/store/ui';
 import { AreaMenu } from './AreaMenu';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+function Headline(props: ComponentProps<'h1'>) {
+  const route = useRoute();
+  return route === 'map' ? <h1 {...props} /> : <p {...props} />;
+}
 
 export function MapHeader() {
   const meta = useMeta();
@@ -85,7 +92,8 @@ export function MapHeader() {
         </Button>
       </div>
 
-      <h1 data-tour="headline" className="mt-1 line text-[30px] leading-[38px] max-sm:text-[24px] max-sm:leading-[30px] max-sm:whitespace-normal! font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
+      {/* one h1 per page: the map stays mounted under the other pages, so its headline is only an h1 on the map */}
+      <Headline data-tour="headline" className="mt-1 line text-[30px] leading-[38px] max-sm:text-[24px] max-sm:leading-[30px] max-sm:whitespace-normal! font-extrabold tracking-[-0.025em] text-ink 2xl:text-[38px] 2xl:leading-[46px]">
         {sel.error ? (
           'Forest loss'
         ) : sel.isLoading ? (
@@ -104,7 +112,7 @@ export function MapHeader() {
             {plural(sel.summary.count, 'site', 'sites')} to check
           </>
         )}
-      </h1>
+      </Headline>
 
       <div className="mt-0.5 flex h-6 min-w-0 items-center gap-2 text-[15px] text-ink-2 max-sm:h-auto max-sm:text-[13.5px] max-sm:[&_.line]:whitespace-normal">
         {sel.error ? (

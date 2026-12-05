@@ -104,6 +104,14 @@ def units():
 
 
 def build_stamp():
+    """The served build's own stamp (web/dist/build.json, written by the build); git HEAD only without a build."""
+    stamp = WEB_DIST / "build.json"
+    if stamp.exists():
+        try:
+            b = json.loads(stamp.read_text(encoding="utf-8"))
+            return {"commit": b.get("commit", "unknown"), "built_at": b.get("built_at", "")[:16].replace("T", " ")}
+        except ValueError:
+            pass
     try:
         commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     except OSError:
@@ -138,7 +146,7 @@ TILE_VERSION = {"truecolor_2018": 2, "truecolor_2025": 2, "dndvi_2018_2025": 2,
                 "loss_2018_2025": 2, "loss_improved": 2, "loss_v3": 2}
 TRUECOLOR_VIS = {"min": 6, "max": 232}
 ANY_LAYERS = ("loss_2018_2025", "loss_improved", "loss_v3")
-ANY_MAXZOOM = 12
+ANY_MAXZOOM = 11  # from z12 (25 m pixels) the sampled pyramid already shows the masks
 OVERVIEW_NOTE = "Overview zooms: a pixel is coloured when any 10 m cell inside it is flagged."
 
 
