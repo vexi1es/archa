@@ -1,8 +1,8 @@
 // Building blocks of the Validation screen. A number is typeset as three separate elements: the value, its
 // 95 % interval and the "k of n" it rests on; a status is a small note under them, never a prefix. A metric
 // without an interval (an unbounded recall) shows no value at all: "not measured" and the count it rests on.
-import { useRef, type ReactNode } from 'react';
-import { motion, useInView } from 'motion/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { animate, motion, useInView, useReducedMotion } from 'motion/react';
 import type { Metric } from '@/api/types';
 import { MINI, Sketch, type SketchName } from '@/components/sketch';
 import { DUR, EASE_OUT } from '@/lib/motion';
@@ -10,6 +10,31 @@ import { cn } from '@/lib/utils';
 import { PRINT_SHOW, REVEAL, VIEWPORT } from './PageShell';
 
 export const ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** Validation outcome colours of the design system: lime confirmed, magenta (--loss) false alarm, satellite unclear. */
+export const OUTCOME = { yes: 'fill-signal', no: 'fill-[#df63a4]', unclear: 'fill-satellite/60' } as const;
+
+/** A number that counts up once when it comes into view; the final text is what screen readers get. */
+export function Count({ value, format = (x) => String(Math.round(x)), className }: { value: number; format?: (x: number) => string; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, VIEWPORT);
+  const reduce = useReducedMotion();
+  const [shown, setShown] = useState(reduce ? value : 0);
+  useEffect(() => {
+    if (!inView || reduce) {
+      if (reduce) setShown(value);
+      return;
+    }
+    const c = animate(0, value, { duration: 0.7, ease: EASE_OUT, onUpdate: setShown });
+    return () => c.stop();
+  }, [inView, value, reduce]);
+  return (
+    <span ref={ref} className={className}>
+      <span aria-hidden>{format(shown)}</span>
+      <span className="sr-only">{format(value)}</span>
+    </span>
+  );
+}
 
 /** Two decimals; a tiny share keeps one significant digit (0.0004, not 0.00). */
 export function dec(x: number): string {
@@ -69,7 +94,7 @@ export function Figure({
       <p className="line text-[14px] leading-5 font-bold text-ink-2 2xl:text-[15px]">{label}</p>
       {show ? (
         <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className={cn('num leading-none font-semibold tracking-[-0.04em] text-forest', big)}>{dec(m!.value!)}</span>
+          <Count value={m!.value!} format={(x) => (m!.value! < 0.005 ? dec(m!.value!) : x.toFixed(2))} className={cn('num leading-none font-semibold tracking-[-0.04em] text-forest', big)} />
           {hasCi ? (
             <span className="num text-[15px] leading-6 whitespace-nowrap text-ink-2" title="95 % interval">
               <span className="sr-only">95 % interval </span>
@@ -138,16 +163,16 @@ export function PinRow({
               vectorEffect="non-scaling-stroke"
               strokeDasharray={p === 'yes' || p === 'open' ? '3.2 2.6' : undefined}
               className={cn(
-                p === 'yes' && 'fill-signal stroke-ink',
-                p === 'no' && 'fill-paper stroke-ink/35',
-                p === 'unclear' && 'fill-sage-2 stroke-ink/20',
+                p === 'yes' && cn(OUTCOME.yes, 'stroke-ink'),
+                p === 'no' && cn(OUTCOME.no, 'stroke-ink/35'),
+                p === 'unclear' && cn(OUTCOME.unclear, 'stroke-ink/20'),
                 p === 'open' && (muted ? 'fill-transparent stroke-ink/25' : 'fill-sage stroke-forest/45'),
-                p === 'ai' && 'fill-satellite/45 stroke-ink/30',
+                p === 'ai' && 'fill-paper stroke-ink/60',
               )}
             />
           </svg>
           {p === 'unclear' ? (
-            <span className="absolute inset-0 grid place-items-center text-[11px] font-extrabold text-ink-3">?</span>
+            <span className="absolute inset-0 grid place-items-center text-[11px] font-extrabold text-ink">?</span>
           ) : (
             <img
               src={MINI.pin}
@@ -155,7 +180,7 @@ export function PinRow({
               draggable={false}
               className={cn(
                 'absolute inset-[16%] size-[68%] select-none',
-                p === 'yes' || p === 'ai' ? 'opacity-100' : p === 'no' ? 'opacity-35' : muted ? 'opacity-20' : 'opacity-40',
+                p === 'yes' || p === 'ai' || p === 'no' ? 'opacity-100' : muted ? 'opacity-20' : 'opacity-40',
               )}
             />
           )}
@@ -178,11 +203,11 @@ export function PinKey({ state, children }: { state: PinState; children: ReactNo
           vectorEffect="non-scaling-stroke"
           strokeDasharray={state === 'yes' || state === 'open' ? '3 2.5' : undefined}
           className={cn(
-            state === 'yes' && 'fill-signal stroke-ink',
-            state === 'no' && 'fill-paper stroke-ink/40',
-            state === 'unclear' && 'fill-sage-2 stroke-ink/25',
+            state === 'yes' && cn(OUTCOME.yes, 'stroke-ink'),
+            state === 'no' && cn(OUTCOME.no, 'stroke-ink/40'),
+            state === 'unclear' && cn(OUTCOME.unclear, 'stroke-ink/25'),
             state === 'open' && 'fill-sage stroke-forest/50',
-            state === 'ai' && 'fill-satellite/45 stroke-ink/30',
+            state === 'ai' && 'fill-paper stroke-ink/60',
           )}
         />
       </svg>
@@ -192,16 +217,17 @@ export function PinKey({ state, children }: { state: PinState; children: ReactNo
 }
 
 /** A row of counts: big number over a one-line label. */
-export function CountTiles({ items, className }: { items: { label: string; value: number | null | undefined; accent?: boolean }[]; className?: string }) {
+export function CountTiles({ items, className }: { items: { label: string; value: number | null | undefined; accent?: boolean; tone?: PinState }[]; className?: string }) {
   return (
     <dl className={cn('grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:@4xl:grid-cols-5', className)}>
       {items.map((it) => (
-        <div key={it.label} className={cn('min-w-0 rounded-2xl px-4 pt-3.5 pb-4', it.accent ? 'bg-signal' : 'bg-sage')}>
+        <div key={it.label} className={cn('flex min-h-[92px] min-w-0 flex-col justify-between rounded-2xl px-4 pt-3.5 pb-3.5', it.accent ? 'bg-signal' : 'bg-sage')}>
           <dd className="num text-[30px] leading-none font-semibold tracking-[-0.04em] text-ink 2xl:text-[34px]">
-            {ok(it.value) ? it.value : '–'}
+            {ok(it.value) ? <Count value={it.value} /> : '–'}
           </dd>
-          <dt className="line mt-2 text-[13px] leading-5 font-semibold text-ink-2" title={it.label}>
-            {it.label}
+          <dt className="mt-2 flex min-w-0 items-center gap-2 text-[13px] leading-5 font-semibold text-ink-2" title={it.label}>
+            {it.tone ? <PinKey state={it.tone}>{''}</PinKey> : null}
+            <span className="line">{it.label}</span>
           </dt>
         </div>
       ))}

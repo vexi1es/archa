@@ -83,7 +83,7 @@ function FileList({ rows }: { rows: DownloadItem[] }) {
             initial={{ opacity: 0, y: 8 }}
             animate={inView ? { opacity: 1, y: 0 } : undefined}
             transition={{ ...REVEAL, delay: i * 0.04 }}
-            className={cn('group flex min-w-0 items-center gap-4 border-b border-ink/10 py-3.5', PRINT_SHOW)}
+            className={cn('group relative flex min-w-0 items-center gap-4 rounded-xl border-b border-ink/10 py-3.5 transition-colors duration-(--duration-hover) hover:bg-sage/60 has-[a:focus-visible]:bg-sage/60', PRINT_SHOW)}
           >
             <span className="num grid h-9 w-14 shrink-0 place-items-center rounded-lg bg-sage text-[11.5px] font-semibold text-forest">
               {r.format === 'GEOJSON' ? 'JSON' : r.format === 'IPYNB' ? 'NB' : r.format}
@@ -114,18 +114,18 @@ function FileList({ rows }: { rows: DownloadItem[] }) {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`Open ${r.title}`}
-                className="grid size-10 shrink-0 place-items-center rounded-full text-ink-2 transition-colors duration-(--duration-hover) hover:bg-sage hover:text-ink max-sm:hidden"
+                className="relative z-10 grid size-11 shrink-0 place-items-center rounded-full text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-forest/60 max-sm:hidden"
               >
                 <FileText className="size-[18px]" aria-hidden />
               </a>
             ) : (
-              <span aria-hidden className="size-10 shrink-0 max-sm:hidden" />
+              <span aria-hidden className="size-11 shrink-0 max-sm:hidden" />
             )}
             <a
               href={r.url}
               download={r.name}
               aria-label={`Download ${r.title}, ${formatBytes(r.bytes)}`}
-              className="grid size-10 shrink-0 place-items-center rounded-full bg-signal text-ink shadow-[0_6px_16px_-8px_rgb(120_170_40/0.8)] transition-transform duration-(--duration-hover) hover:-translate-y-0.5 active:translate-y-0"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-signal text-ink shadow-[0_6px_16px_-8px_rgb(120_170_40/0.8)] transition-transform duration-(--duration-hover) outline-none group-hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-forest/60 focus-visible:ring-offset-2 after:absolute after:inset-0 after:rounded-xl after:content-['']"
             >
               <Download className="size-[18px]" aria-hidden />
             </a>

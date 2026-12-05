@@ -1,6 +1,6 @@
 // Site passport for inspectors: one printable A4 page per site, opened at #/site/<id>/passport (the card links
 // here). Facts come from GET /api/patches/<id> and /api/meta; the pictures are the server's true-colour tiles.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { useMeta, usePatchDetail } from '@/api/client';
 import type { PatchProps } from '@/api/types';
@@ -104,7 +104,10 @@ function Sheet({
   years: [number, number];
 }) {
   const [lon, lat] = polygonCentroid(geometry);
-  const z = pickZoom(geometry);
+  // both pictures share one zoom; a tile that is not cached (offline) steps both out one level, down to 12
+  const [z] = useState(() => pickZoom(geometry));
+  const [tz, setTz] = useState(z);
+  const fail = () => setTz((x) => Math.max(12, z - 3, Math.min(x, tz) - 1));
   const reasons = (p.priority_reasons || '').toLowerCase();
   const strong = p.ai_tier === 'high';
   const today = formatDate(new Date().toISOString().slice(0, 10));
@@ -183,7 +186,7 @@ function Sheet({
           { t: after, y: years[1] },
         ].map((x) => (
           <figure key={x.y} className="m-0 min-w-0">
-            <TileSnapshot geometry={geometry} template={x.t} z={z} label={`Summer ${x.y}, true colour, site outlined`} />
+            <TileSnapshot key={tz} geometry={geometry} template={x.t} z={z} tz={tz} onFail={fail} label={`Summer ${x.y}, true colour, site outlined`} />
             <figcaption className="mt-1.5 text-[12.5px] leading-5 text-ink-2">
               <span className="num font-semibold text-ink">Summer {x.y}</span>
             </figcaption>

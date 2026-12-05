@@ -134,6 +134,7 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
             <PinKey state="open">waiting for a label</PinKey>
             <PinKey state="yes">loss confirmed by people</PinKey>
             <PinKey state="no">no loss</PinKey>
+            <PinKey state="unclear">unclear</PinKey>
           </p>
         </Reveal>
       ) : null}
@@ -305,6 +306,10 @@ function AiExperiment({ v }: { v: ValidationFull }) {
                 pins={[...Array(prec.k).fill('ai'), ...Array(Math.max(prec.n - prec.k, 0)).fill('open')].map((x) => x as PinState)}
                 label={`${prec.k} of ${prec.n} points called loss by the AI labeller`}
               />
+              <p className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
+                <PinKey state="ai">called loss by the AI</PinKey>
+                <PinKey state="open">not loss or unclear</PinKey>
+              </p>
             </>
           ) : (
             <p className="text-[20px] leading-snug font-extrabold text-ink-2">The AI labeller's reading is no longer used in the scores.</p>
@@ -403,9 +408,9 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
           <div className="flex min-w-0 flex-col justify-between gap-4">
             <CountTiles
               items={[
-                { label: 'Yes', value: five?.yes ?? v3?.counts.correct, accent: true },
-                { label: 'No', value: five?.no ?? v3?.counts.false_alarms },
-                { label: 'Unclear', value: five?.unclear ?? v3?.counts.uncertain },
+                { label: 'Yes, loss', value: five?.yes ?? v3?.counts.correct, tone: 'yes' },
+                { label: 'No loss', value: five?.no ?? v3?.counts.false_alarms, tone: 'no' },
+                { label: 'Unclear', value: five?.unclear ?? v3?.counts.uncertain, tone: 'unclear' },
                 { label: 'Yes, read once', value: five?.yes_once ?? null },
                 { label: 'Yes, read twice', value: five?.yes_twice ?? null },
               ]}

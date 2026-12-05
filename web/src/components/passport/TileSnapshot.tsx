@@ -25,20 +25,38 @@ export function pickZoom(g: AreaGeometry): number {
   return 11;
 }
 
-export function TileSnapshot({ geometry, template, z, label }: { geometry: AreaGeometry; template: string; z: number; label: string }) {
+export function TileSnapshot({
+  geometry,
+  template,
+  z,
+  tz = z,
+  label,
+  onFail,
+}: {
+  geometry: AreaGeometry;
+  template: string;
+  z: number;
+  /** zoom of the tiles; below z the same frame is shown magnified (fewer tiles are cached offline) */
+  tz?: number;
+  label: string;
+  /** a tile is missing at this zoom (offline, not cached): the parent may step out one zoom level */
+  onFail?: () => void;
+}) {
   const { tiles, path } = useMemo(() => {
     const [lon, lat] = polygonCentroid(geometry);
-    const [cx, cy] = project(lon, lat, z);
-    const ox = cx - FRAME / 2;
-    const oy = cy - FRAME / 2;
-    const out: { key: string; src: string; left: number; top: number }[] = [];
-    for (let tx = Math.floor(ox / T); tx <= Math.floor((ox + FRAME - 1) / T); tx++) {
-      for (let ty = Math.floor(oy / T); ty <= Math.floor((oy + FRAME - 1) / T); ty++) {
+    const F = FRAME * 2 ** (tz - z); // the same ground frame in tile-zoom pixels
+    const [cx, cy] = project(lon, lat, tz);
+    const ox = cx - F / 2;
+    const oy = cy - F / 2;
+    const out: { key: string; src: string; left: number; top: number; size: number }[] = [];
+    for (let tx = Math.floor(ox / T); tx <= Math.floor((ox + F - 1) / T); tx++) {
+      for (let ty = Math.floor(oy / T); ty <= Math.floor((oy + F - 1) / T); ty++) {
         out.push({
           key: `${tx}-${ty}`,
-          src: template.replace('{z}', String(z)).replace('{x}', String(tx)).replace('{y}', String(ty)),
-          left: ((tx * T - ox) / FRAME) * 100,
-          top: ((ty * T - oy) / FRAME) * 100,
+          src: template.replace('{z}', String(tz)).replace('{x}', String(tx)).replace('{y}', String(ty)),
+          left: ((tx * T - ox) / F) * 100,
+          top: ((ty * T - oy) / F) * 100,
+          size: (T / F) * 100,
         });
       }
     }
@@ -49,15 +67,15 @@ export function TileSnapshot({ geometry, template, z, label }: { geometry: AreaG
           (ring) =>
             ring
               .map(([x, y], i) => {
-                const [px, py] = project(x, y, z);
-                return `${i ? 'L' : 'M'}${(px - ox).toFixed(1)} ${(py - oy).toFixed(1)}`;
+                const [px, py] = project(x, y, tz);
+                return `${i ? 'L' : 'M'}${(((px - ox) / F) * FRAME).toFixed(1)} ${(((py - oy) / F) * FRAME).toFixed(1)}`;
               })
               .join(' ') + 'Z',
         ),
       )
       .join(' ');
     return { tiles: out, path: d };
-  }, [geometry, template, z]);
+  }, [geometry, template, z, tz]);
 
   return (
     <div role="img" aria-label={label} className="relative aspect-square w-full overflow-hidden rounded-xl bg-sage-2">
@@ -67,8 +85,12 @@ export function TileSnapshot({ geometry, template, z, label }: { geometry: AreaG
           src={t.src}
           alt=""
           draggable={false}
+          onError={(e) => {
+            e.currentTarget.style.visibility = 'hidden';
+            onFail?.();
+          }}
           className="absolute max-w-none select-none"
-          style={{ left: `${t.left}%`, top: `${t.top}%`, width: '50%', height: '50%', imageRendering: 'pixelated' }}
+          style={{ left: `${t.left}%`, top: `${t.top}%`, width: `${t.size}%`, height: `${t.size}%` }}
         />
       ))}
       <svg viewBox={`0 0 ${FRAME} ${FRAME}`} className="absolute inset-0 size-full">
