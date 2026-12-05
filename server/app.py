@@ -1,12 +1,15 @@
 """Archa API (SPEC §14.4): one FastAPI process on 127.0.0.1, files only, no database.
 
-Run from the repository root:  PYTHONPATH=pipeline python -m uvicorn server.app:app --port 8000
+Run from the repository root:  python -m server            (or add --offline: cached tiles only, no Earth Engine)
+Environment: ARCHA_OFFLINE=1 never calls Earth Engine; ARCHA_TILE_CACHE moves the tile cache (default data/tiles).
 """
 import csv
 import io
 import json
+import os
 import subprocess
 import threading
+import time
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -14,21 +17,22 @@ from pathlib import Path
 import requests
 import shapefile  # pyshp
 from fastapi import FastAPI, HTTPException, Response
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from shapely.geometry import box, shape
+from shapely.geometry.polygon import orient
 
 from archa import config
 
 ROOT = config.ROOT
 RESULTS = ROOT / "results"
-TILE_CACHE = config.DATA / "tiles"
+TILE_CACHE = Path(os.environ.get("ARCHA_TILE_CACHE") or config.DATA / "tiles")  # <layer>/<z>/<x>/<y>.png
 WEB_DIST = ROOT / "web" / "dist"
+OFFLINE = os.environ.get("ARCHA_OFFLINE") == "1"  # serve cached tiles only, never call Earth Engine
+EE_RETRY_AFTER_S = 60  # after an Earth Engine failure, do not try again for this long
 
 app = FastAPI(title="Archa API")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 CAUSES = ("logging", "fire", "natural_degradation")
 ATTRIBUTION = [
@@ -39,6 +43,8 @@ ATTRIBUTION = [
     "NASA FIRMS (MODIS)",
     "Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018",
     "JRC Global Surface Water (Copernicus/JRC)",
+    "ESA WorldCover 10 m 2020 v100 © ESA WorldCover project, CC BY 4.0",
+    "Cloud Score+ S2_HARMONIZED V1 (Google), CC BY 4.0",
 ]
 
 
@@ -111,54 +117,65 @@ def _ee_image(layer):
     return img, vis
 
 
+_ee_down_until = 0.0  # monotonic time until which Earth Engine is not tried again
+_ee_state = "off" if OFFLINE else "not_tried"
+
+
 def _tile_url(layer):
+    global _ee_down_until
     import ee
 
     with _lock:
+        if time.monotonic() < _ee_down_until:  # requests that queued behind a failed attempt give up at once
+            raise RuntimeError("Earth Engine is marked as down")
         if layer not in _map_urls:
-            ee.Initialize(project=config.EE_PROJECT)
-            img, vis = _ee_image(layer)
-            _map_urls[layer] = img.getMapId(vis)["tile_fetcher"].url_format
+            try:
+                ee.Initialize(project=config.EE_PROJECT)
+                img, vis = _ee_image(layer)
+                _map_urls[layer] = img.getMapId(vis)["tile_fetcher"].url_format
+            except Exception:
+                _ee_down_until = time.monotonic() + EE_RETRY_AFTER_S
+                raise
         return _map_urls[layer]
-
-
-@app.post("/api/admin/reset-tiles")
-def reset_tiles():
-    """Forget Earth Engine map ids and the tile cache after new assets were exported (local use only)."""
-    import shutil
-
-    with _lock:
-        _map_urls.clear()
-    shutil.rmtree(TILE_CACHE, ignore_errors=True)
-    return {"ok": True}
 
 
 @app.get("/tiles/{layer}/{z}/{x}/{y}.png")
 def tile(layer: str, z: int, x: int, y: int):
+    """A cached tile if there is one; otherwise one from Earth Engine, saved for next time; otherwise an empty tile."""
+    global _ee_down_until, _ee_state
     if layer not in TILE_LAYERS:
         raise HTTPException(404, "unknown layer")
     cached = TILE_CACHE / layer / str(z) / str(x) / f"{y}.png"
     if cached.exists():
-        return FileResponse(cached, media_type="image/png")
+        return FileResponse(cached, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+    if OFFLINE or time.monotonic() < _ee_down_until:
+        return Response(status_code=204)  # no cached tile and Earth Engine is off: an empty tile, at once
     try:
-        url = _tile_url(layer).format(z=z, x=x, y=y)
-        r = requests.get(url, timeout=20)
-        if r.status_code != 200:
+        r = None
+        for _ in range(2):  # a map id expires after some hours: ask for a fresh one once
+            r = requests.get(_tile_url(layer).format(z=z, x=x, y=y), timeout=10)
+            if r.status_code == 200:
+                break
             with _lock:
-                _map_urls.pop(layer, None)  # map ids expire; get a fresh one next time
-            return Response(status_code=204)
+                _map_urls.pop(layer, None)
+        if r is None or r.status_code != 200:
+            raise RuntimeError(f"Earth Engine tile status {r.status_code if r is not None else '?'}")
         cached.parent.mkdir(parents=True, exist_ok=True)
         cached.write_bytes(r.content)
+        _ee_state = "ok"
         return Response(content=r.content, media_type="image/png")
     except Exception:
-        return Response(status_code=204)  # offline and not cached
+        _ee_down_until = time.monotonic() + EE_RETRY_AFTER_S  # one failure must not make every other tile wait
+        _ee_state = "down"
+        return Response(status_code=204)
 
 
 # ---------- API ----------
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    cached = sum(1 for _ in TILE_CACHE.rglob("*.png")) if TILE_CACHE.exists() else 0
+    return {"ok": True, "earth_engine": _ee_state, "cached_tiles": cached}
 
 
 @app.get("/api/meta")
@@ -197,8 +214,23 @@ def patch(pid: str):
     if feat is None:
         raise HTTPException(404, "no such patch")
     d = _read_json("patch_details.json", {}).get(pid, {})
-    return {"feature": feat, "series": [{**s, "n_obs": None} for s in d.get("series", [])],
+    series = d.get("series") or _series_from_csv(pid)  # the CSV is always in the repository
+    return {"feature": feat, "series": [{**s, "n_obs": None} for s in series],
             "break_year": feat["properties"]["year"], "checklist": d.get("checklist", [])}
+
+
+def _series_from_csv(pid):
+    """Yearly NDVI and NBR of one patch from results/patch_series.csv (columns ndvi_YYYY, nbr_YYYY)."""
+    path = RESULTS / "patch_series.csv"
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        row = next((r for r in csv.DictReader(f) if r["id"] == pid), None)
+    if row is None:
+        return []
+    num = lambda v: float(v) if v not in ("", None) else None
+    return [{"year": y, "ndvi": num(row.get(f"ndvi_{y}")), "nbr": num(row.get(f"nbr_{y}"))}
+            for y in range(config.BASE_YEAR, config.END_YEAR + 1)]
 
 
 @app.get("/api/stats")
@@ -262,8 +294,42 @@ CSV_FIELDS = ["id", "year", "area", "presumed_cause", "cause_detail", "cause_con
               "priority_level", "priority_score", "priority_reasons", "year_window", "year_conf", "persistence",
               "flags", "d_ndvi", "d_nbr", "firms_count", "hansen_overlap", "hansen_year", "elev_m", "slope_deg", "lon", "lat"]
 SHP_NAMES = {"presumed_cause": "presumed_c", "cause_detail": "cause_det", "priority_level": "prio_level",
-             "priority_score": "prio_score", "protected_area": "prot_area", "year_window": "year_win",
-             "persistence": "persist", "hansen_overlap": "hans_ovl", "hansen_year": "hans_year"}
+             "priority_score": "prio_score", "priority_reasons": "prio_why", "protected_area": "prot_area",
+             "year_window": "year_win", "persistence": "persist", "firms_count": "firms_cnt",
+             "hansen_overlap": "hans_ovl", "hansen_year": "hans_year"}
+# DBF column types: N = whole number, F = decimal number (length, decimals); everything else is text
+SHP_TYPES = {"year": ("N", 4, 0), "area": ("F", 12, 4), "priority_score": ("N", 3, 0), "year_conf": ("F", 6, 2),
+             "d_ndvi": ("F", 8, 3), "d_nbr": ("F", 8, 3), "firms_count": ("N", 5, 0), "hansen_overlap": ("F", 6, 2),
+             "hansen_year": ("N", 4, 0), "elev_m": ("N", 6, 0), "slope_deg": ("F", 6, 1)}
+
+
+def _shp_parts(geom):
+    """Rings in Shapefile order: outer rings clockwise, holes counter-clockwise (GeoJSON has it the other way round)."""
+    g = shape(geom)
+    polys = [g] if g.geom_type == "Polygon" else list(g.geoms)
+    rings = []
+    for poly in polys:
+        poly = orient(poly, sign=-1.0)
+        rings.append([list(c) for c in poly.exterior.coords])
+        rings += [[list(c) for c in hole.coords] for hole in poly.interiors]
+    return rings
+
+
+def _summary_table(feats):
+    """Loss in hectares by year and district for the exported patches (the task's summary table)."""
+    districts = sorted({f["properties"]["district"] for f in feats})
+    years = sorted({f["properties"]["year"] for f in feats})
+    s = io.StringIO()
+    w = csv.writer(s)
+    w.writerow(["year"] + [f"{d}_ha" for d in districts] + ["total_ha", "patches"])
+    for y in years:
+        sel = [f["properties"] for f in feats if f["properties"]["year"] == y]
+        per = [round(sum(p["area"] for p in sel if p["district"] == d), 2) for d in districts]
+        w.writerow([y] + per + [round(sum(p["area"] for p in sel), 2), len(sel)])
+    props = [f["properties"] for f in feats]
+    w.writerow(["all"] + [round(sum(p["area"] for p in props if p["district"] == d), 2) for d in districts]
+               + [round(sum(p["area"] for p in props), 2), len(props)])
+    return "\ufeff" + s.getvalue()
 
 
 @app.post("/api/export")
@@ -287,17 +353,17 @@ def export(req: ExportRequest):
         w = csv.DictWriter(s, fieldnames=CSV_FIELDS, extrasaction="ignore")
         w.writeheader()
         w.writerows(rows)
-        z.writestr("loss_patches.csv", "﻿" + s.getvalue())
+        z.writestr("loss_patches.csv", "\ufeff" + s.getvalue())
+        z.writestr("loss_by_year_district.csv", _summary_table(feats))
         shp, shx, dbf = io.BytesIO(), io.BytesIO(), io.BytesIO()
         with shapefile.Writer(shp=shp, shx=shx, dbf=dbf, shapeType=shapefile.POLYGON, encoding="utf-8") as sw:
             fields = [f for f in CSV_FIELDS if f not in ("lon", "lat")]
             for name in fields:
-                sw.field(SHP_NAMES.get(name, name)[:10], "C", size=120)
+                kind, size, dec = SHP_TYPES.get(name, ("C", 120, 0))
+                sw.field(SHP_NAMES.get(name, name)[:10], kind, size=size, decimal=dec)
             for f, p in zip(feats, rows):
-                geom = f["geometry"]
-                rings = geom["coordinates"] if geom["type"] == "Polygon" else [r for poly in geom["coordinates"] for r in poly]
-                sw.poly(rings)
-                sw.record(*["" if p.get(n) is None else str(p.get(n)) for n in fields])
+                sw.poly(_shp_parts(f["geometry"]))
+                sw.record(*[p.get(n) if n in SHP_TYPES else ("" if p.get(n) is None else str(p.get(n))) for n in fields])
         for ext, b in (("shp", shp), ("shx", shx), ("dbf", dbf)):
             z.writestr(f"loss_patches_shp/loss_patches.{ext}", b.getvalue())
         z.writestr("loss_patches_shp/loss_patches.cpg", "UTF-8")
