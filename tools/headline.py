@@ -17,8 +17,9 @@ Rules of the block:
 import csv
 import json
 import math
+import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +29,11 @@ START, END = "<!-- numbers:start -->", "<!-- numbers:end -->"
 PENDING = ("Human blind validation of the map: scheduled for 6 Dec 07:00–08:30, 61 points inside the map plus "
            "21 controls; the result replaces this line.")
 CAUSE_ORDER = ["construction", "other_human_clearing", "natural_degradation", "fire"]
+# The polygon and the period of the storyboard step "draw" (TEAM/pitch/video/storyboard.json, url
+# "#/map?area=poly:…&years=2019-2024"). draw_area_counts counts it the way the app does, so the narration says what
+# the screen shows. tools/morning_update.py warns when the storyboard and this constant differ.
+DRAW_AREA = {"polygon": [(70.235, 41.800), (70.315, 41.800), (70.315, 41.845), (70.235, 41.845)], "years": (2019, 2024)}
+SEEN_FALLBACK = "no tree loss between 2018 and the latest image"
 
 
 def wilson(k, n, z=1.96):
@@ -58,7 +64,8 @@ def read_csv(path):
 
 
 def human_label_counts(root):
-    """Points with a label by a person, as score.py reads them: (P- sample points, CAL- calibration points)."""
+    """Points with a label by a person, as score.py reads them: (P- sample points, CAL- calibration points),
+    plus the number of map-independent points that carry an AI label and the person comments by point."""
     from archa import config, score  # noqa: E402
 
     config.LABELS = root / "labels"
@@ -66,12 +73,16 @@ def human_label_counts(root):
     people = sum(any(r["source"] == "person" for r in rows) for rows in p_labels.values())
     ai = sum(any(r["source"] == "ai" for r in rows) for rows in p_labels.values())
     cal = sum(any(r["source"] == "person" for r in rows) for rows in cal_labels.values())
-    return people, ai, cal
+    design = score.read_design()
+    ai_on_types = sum(1 for pid, rows in p_labels.items()
+                      if design.get(pid, {}).get("sample") == "types" and any(r["source"] == "ai" for r in rows))
+    comments = {pid: [r.get("comment", "") for r in rows if r["source"] == "person"] for pid, rows in p_labels.items()}
+    return people, ai, cal, ai_on_types, comments
 
 
 def load(root=ROOT):
     res = root / "results"
-    people, ai, cal = human_label_counts(root)
+    people, ai, cal, ai_on_types, comments = human_label_counts(root)
     return {
         "stats": json.loads((res / "stats.json").read_text(encoding="utf-8")),
         "validation": json.loads((res / "validation.json").read_text(encoding="utf-8")),
@@ -79,7 +90,11 @@ def load(root=ROOT):
         "hansen": read_csv(res / "hansen_comparison.csv"),
         "product_points": read_csv(res / "product_points.csv"),
         "person_labels": read_csv(res / "all_person_labels.csv"),
+        "validation_points": read_csv(res / "validation_points.csv"),
+        "ai_evidence": read_csv(res / "patch_ai_evidence.csv"),
         "label_points": {"person": people, "ai": ai, "person_calibration": cal},
+        "ai_on_types": ai_on_types,
+        "person_comments": comments,
     }
 
 
@@ -101,12 +116,199 @@ def recall_text(m, what):
     return metric_text(m, what, unit="reference-loss points")
 
 
+def r4(x):
+    return None if x is None else round(x, 4)
+
+
+def interval_text(lo, hi):
+    return f"95 % {lo:.2f}–{hi:.2f}" if lo is not None and hi is not None else "no interval"
+
+
+def person_rows(inp):
+    """Rows of results/validation_points.csv (one per scored point, written by `archa score`) labelled by a person."""
+    return [r for r in inp.get("validation_points") or [] if r.get("label_source") == "person"]
+
+
+def patch_of_point(features):
+    """point -> properties of the v3 patch that contains it (the same 5 m tolerance as score.patch_lookup)."""
+    from shapely.geometry import Point, shape
+
+    geoms = [(shape(f["geometry"]).buffer(0.00005), f["properties"]) for f in features]
+
+    def find(lon, lat):
+        pt = Point(float(lon), float(lat))
+        return next((p for g, p in geoms if g.contains(pt)), None)
+
+    return find
+
+
+def seen_text(comments):
+    """Short English text of what the person saw, from the label's comment; a fixed phrase when there is none."""
+    for c in comments:
+        c = re.sub(r"\[[^\]]*\]", " ", c or "")  # the tally's [batch id …] and [labels: …] notes
+        first = re.split(r"[.;\n]", c.strip(), maxsplit=1)[0].strip(" ,-")
+        if 3 <= len(first) <= 90 and first.isascii():
+            return first
+    return SEEN_FALLBACK
+
+
+def people_fields(inp, put):
+    """The validation fields of NUMBERS_NEEDED.md (pitch deck): every one from people's labels only, null and
+    'pending' while those labels are absent. Never filled from an AI-read label."""
+    v, feats = inp["validation"], inp["features"]
+    v3 = next(r for r in v["loss"] if r["version"] == "v3")
+    prec = v3["precision"]
+    src = prec.get("labels") or {}
+    rows = person_rows(inp)
+    inside = [r for r in rows if r.get("v3") == "1"]
+    controls = [r for r in rows if r.get("design_stratum") == "6" and r.get("v3") == "0" and r.get("v2") == "1"]
+    cat = Counter(r["v3_category"] for r in inside)
+    ctl = Counter(r["v3_category"] for r in controls)
+    no_people = "no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)"
+
+    # 1. precision of v3 inside the map
+    if src.get("person", 0) > 0 and not src.get("ai") and prec.get("value") is not None:
+        val = {"value": prec["value"], "k": prec["k"], "n": prec["n"], "lo": prec.get("lo"), "hi": prec.get("hi"),
+               "status": prec.get("status"), "worst": prec.get("worst"), "best": prec.get("best")}
+        put("human_v3_precision", val,
+            f"{val['k']} of {val['n']} decided blind person points inside the map are real loss; precision by area "
+            f"{val['value']:.2f}, {interval_text(val['lo'], val['hi'])}; status {val['status']}",
+            "results/validation.json loss[v3].precision (every decided label a person's)")
+    elif cat["correct"] + cat["false alarm"]:
+        k, n = cat["correct"], cat["correct"] + cat["false alarm"]
+        lo, hi = wilson(k, n)
+        val = {"value": r4(k / n), "k": k, "n": n, "lo": r4(lo), "hi": r4(hi), "status": "preliminary"}
+        put("human_v3_precision", val,
+            f"preliminary: {k} of {n} decided blind person points inside the map are real loss, Wilson {interval_text(lo, hi)} "
+            f"(the scorer still counts {src.get('ai', 0)} AI-read labels inside the map, so its area estimate is withheld)",
+            "results/validation_points.csv (rows labelled by a person, inside v3), Wilson interval")
+    else:
+        put("human_v3_precision", None, "pending: " + no_people, "results/validation.json loss[v3].precision")
+
+    # 2. outcome counts
+    yes_ids = [r["point_id"] for r in inp.get("product_points") or [] if r.get("person") == "yes"]
+    reads = Counter(r["point_id"] for r in inp.get("person_labels") or [])
+    tally = inp.get("person_labels") is not None and inp.get("product_points") is not None
+    if inside or controls:
+        val = {"confirmed_loss": cat["correct"], "false_alarm": cat["false alarm"], "unclear": cat["unclear"],
+               "missed_loss": ctl["miss"], "correct_no_loss": ctl["correct negative"], "controls_unclear": ctl["unclear"],
+               "yes_read_once": sum(reads[p] == 1 for p in yes_ids) if tally else None,
+               "yes_read_twice": sum(reads[p] >= 2 for p in yes_ids) if tally else None}
+        put("human_v3_counts", val,
+            f"inside the map: {val['confirmed_loss']} confirmed loss, {val['false_alarm']} false alarms, {val['unclear']} unclear; "
+            f"controls (inside v2, outside v3): {val['missed_loss']} missed loss, {val['correct_no_loss']} correct no-loss, "
+            f"{val['controls_unclear']} unclear; 'yes' read once {val['yes_read_once']}, read twice {val['yes_read_twice']}",
+            "results/validation_points.csv (person rows: v3 = 1 inside the map; S6 with v2 = 1, v3 = 0 = controls); "
+            "results/product_points.csv and results/all_person_labels.csv (readings of each 'yes')")
+    else:
+        put("human_v3_counts", None, "pending: " + no_people, "results/validation_points.csv")
+
+    # 3. recall and F1 of v3 (only when no AI label is counted anywhere in the loss sample)
+    ls = v.get("label_source", {})
+    if ls.get("person", 0) > 0 and not ls.get("ai") and v3["recall"].get("value") is not None:
+        rc, f1 = v3["recall"], v3["f1"]
+        put("human_v3_recall", {k: rc.get(k) for k in ("value", "lo", "hi", "k", "n", "floor", "misses", "status")},
+            recall_text(rc, "recall") + f"; floor {rc.get('floor')}; {rc.get('n')} reference-loss points; status {rc.get('status')}",
+            "results/validation.json loss[v3].recall (label_source.ai = 0)")
+        put("human_v3_f1", {k: f1.get(k) for k in ("value", "lo", "hi", "n", "status")},
+            metric_text(f1, "F1") + f"; status {f1.get('status')}", "results/validation.json loss[v3].f1 (label_source.ai = 0)")
+    else:
+        why = f"{ls.get('ai', 0)} AI-read labels are counted in the loss sample" if ls.get("ai") else "no reference-loss point labelled by a person"
+        put("human_v3_recall", None, "pending: " + why, "results/validation.json loss[v3].recall")
+        put("human_v3_f1", None, "pending: " + why, "results/validation.json loss[v3].f1")
+
+    # 4. forest / non-forest mask (Stage A), map-independent points labelled by people
+    fm = (v.get("forest_mask") or [None])[0]
+    if fm and fm["ua"].get("value") is not None and inp.get("ai_on_types", 0) == 0:
+        c = fm.get("counts") or {}
+        val = {"precision": fm["ua"]["value"], "recall": fm["pa"]["value"], "f1": fm["f1"]["value"],
+               "n": sum(int(c.get(x, 0)) for x in ("correct", "false_alarms", "misses", "correct_negatives")),
+               "precision_lo": fm["ua"].get("lo"), "precision_hi": fm["ua"].get("hi"),
+               "recall_lo": fm["pa"].get("lo"), "recall_hi": fm["pa"].get("hi"),
+               "f1_lo": fm["f1"].get("lo"), "f1_hi": fm["f1"].get("hi"),
+               "status": fm["ua"].get("status"), "product": fm["product"]}
+        fx = lambda x: "–" if x is None else f"{x:.2f}"
+        put("forest_mask_person", val,
+            f"{fm['product']}: precision {fx(val['precision'])}, recall {fx(val['recall'])}, F1 {fx(val['f1'])}, "
+            f"n = {val['n']} map-independent person points; status {val['status']}",
+            "results/validation.json forest_mask[0] (no AI label on a map-independent point)")
+    else:
+        why = (f"{inp['ai_on_types']} map-independent points carry an AI label" if inp.get("ai_on_types")
+               else "no decided map-independent point labelled by a person (the team's 251-point sheets)")
+        put("forest_mask_person", None, "pending: " + why, "results/validation.json forest_mask[0]")
+
+    # 5. AI evidence tier: sizes from the patches, people's precision per tier (amendment 17)
+    ev = inp.get("ai_evidence")
+    if ev:
+        for tier, key in (("high", "ai_tier"), ("low", "ai_tier_low")):
+            sel = [r for r in ev if r.get("ai_tier") == tier]
+            a = sum(float(r["area"]) for r in sel)
+            put(f"{key}_patches", len(sel), f"{len(sel)}", f"results/patch_ai_evidence.csv (ai_tier = {tier}, count)")
+            put(f"{key}_ha", round(a, 2), ha(a), f"results/patch_ai_evidence.csv (ai_tier = {tier}, sum of area)")
+    else:
+        for key in ("ai_tier_patches", "ai_tier_ha", "ai_tier_low_patches", "ai_tier_low_ha"):
+            put(key, None, "pending: results/patch_ai_evidence.csv is missing", "results/patch_ai_evidence.csv")
+    t = v.get("v3_precision_by_ai_tier") or {}
+    for tier, key in (("high", "ai_tier_person"), ("low", "ai_tier_low_person")):
+        m = t.get(tier) or {}
+        if t.get("person_labels") and m.get("n"):
+            val = {x: m.get(x) for x in ("k", "n", "value", "lo", "hi", "status", "worst", "best", "uncertain")}
+            put(key, val, f"people confirm {m['k']} of {m['n']} decided points in the {tier} tier; " + m.get("line", ""),
+                f"results/validation.json v3_precision_by_ai_tier.{tier} (person labels only)")
+        else:
+            put(key, None, f"pending: no decided person label in the {tier} tier yet",
+                f"results/validation.json v3_precision_by_ai_tier.{tier}")
+
+    # 6. a false alarm to show: the largest v3 site with a point that people counted "no" (fixed rule)
+    alarms = [r for r in inside if r["v3_category"] == "false alarm"]
+    if alarms:
+        find = patch_of_point(feats)
+        cands = []
+        for r in alarms:
+            p = find(r["lon"], r["lat"])
+            if p:
+                cands.append((-float(p["area"]), p["id"], r["point_id"], p))
+        cands.sort(key=lambda c: c[:3])
+        if cands:
+            _, pid_site, pid, p = cands[0]
+            seen = seen_text((inp.get("person_comments") or {}).get(pid, []))
+            val = {"id": pid_site, "label": seen, "point_id": pid, "area_ha": p["area"], "year": p.get("year"),
+                   "cause_label": p.get("cause_label"), "rule": "largest v3 site containing a point that people counted 'no'"}
+            put("false_alarm_example", val, f"{pid_site} ({ha(float(p['area']), 2)}): {seen}",
+                "results/validation_points.csv (person, false alarm) + results/loss_patches.geojson (largest site)")
+    if "false_alarm_example" not in put.out:
+        why = "no site labelled 'no' by a person" if inside else no_people
+        put("false_alarm_example", None, "pending: " + why, "results/validation_points.csv")
+
+    # 7. the storyboard's "draw" polygon, counted as the app counts (web/src/lib/select.ts: intersects, year in period)
+    from shapely.geometry import Polygon, shape
+
+    poly = Polygon(DRAW_AREA["polygon"])
+    y0, y1 = DRAW_AREA["years"]
+    sel = [f["properties"] for f in feats if y0 <= int(f["properties"]["year"]) <= y1 and shape(f["geometry"]).intersects(poly)]
+    a = sum(float(p["area"]) for p in sel)
+    put("draw_area_counts", {"sites": len(sel), "ha": round(a, 2), "polygon": DRAW_AREA["polygon"], "years": [y0, y1],
+                             "rule": "sites that intersect the polygon, year in the period (the app's selection rule)"},
+        f"{len(sel)} sites, {ha(a, 1)}", "results/loss_patches.geojson, polygon headline.DRAW_AREA = storyboard step 'draw'")
+
+    # optional: the v2 screening for the funnel slide
+    p2 = next(r for r in v["loss"] if r["version"] == "v2")["precision"]
+    l2 = p2.get("labels") or {}
+    if p2.get("n"):
+        kind = "ai" if l2.get("ai") and not l2.get("person") else "person" if l2.get("person") and not l2.get("ai") else "mixed"
+        put("v2_screening", {"real": p2["k"], "decided": p2["n"], "labels": kind},
+            f"{p2['k']} of {p2['n']} decided points inside v2 are real loss ({kind} labels)", "results/validation.json loss[v2].precision")
+    return controls, ctl
+
+
 def build(inp):
     s, v, feats = inp["stats"], inp["validation"], inp["features"]
     out = {}
 
     def put(key, value, text, source):
         out[key] = {"value": value, "text": text, "source": source}
+
+    put.out = out
 
     sm = s["summary"]
     put("funnel_baseline_ha", sm["loss_baseline_ha"], ha(sm["loss_baseline_ha"], 0), "results/stats.json summary.loss_baseline_ha")
@@ -203,6 +405,14 @@ def build(inp):
                      + recall_text(fm["pa"], "producer's accuracy") + ".")
     else:
         lines.append("- Forest/non-forest mask accuracy (map-independent points labelled by people): not measured yet.")
+    controls, ctl = people_fields(inp, put)
+    if controls:
+        lines.append(f"- Controls (points inside v2 but outside v3, labelled by people, blind): {ctl['miss']} missed loss, "
+                     f"{ctl['correct negative']} correct no-loss, {ctl['unclear']} unclear, of {len(controls)} points.")
+    tiers = [out[k] for k in ("ai_tier_person", "ai_tier_low_person") if out.get(k, {}).get("value")]
+    if tiers:
+        lines.append("- AI evidence tier (pre-registered secondary analysis, amendment 17; not a validation of the AI): "
+                     + "; ".join(x["text"].split("; ", 1)[0] for x in tiers) + ".")
     if inp["hansen"]:
         lines.append(f"- Comparison with Hansen GFC: `results/hansen_comparison.csv` ({len(inp['hansen'])} rows).")
 
@@ -250,9 +460,9 @@ def replace_block(text, block):
 
 def main(root=ROOT):
     out, block = build(load(root))
-    (root / "results" / "headline.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (root / "results" / "headline.json").write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     readme = root / "README.md"
-    readme.write_text(replace_block(readme.read_text(encoding="utf-8"), block), encoding="utf-8")
+    readme.write_text(replace_block(readme.read_text(encoding="utf-8"), block), encoding="utf-8", newline="\n")
     print(f"results/headline.json: {len(out)} keys; README.md numbers block rewritten "
           f"(validation state: {out['validation_state']['value']})")
 

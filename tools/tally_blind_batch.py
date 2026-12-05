@@ -3,8 +3,10 @@
     python tally_blind_batch.py <repo root> <kit out dir> <filled sheet A> [<filled sheet B> ...]
 
 The sheets are the for_labellers/*.csv files (or exports of the same table) with point_id = R-xxx.
-A sheet can be given as name=path (imran=sheets/a.csv); otherwise the name comes from the `labeler` column
-or from the file name.
+A sheet can be given as name=path (imran=sheets/a.csv); the given name then counts for every row (so one person
+has one name in the first and the second pass); otherwise the name comes from the `labeler` column or from the
+file name. The answer is read as score.norm_loss reads it ('Yes.', 'да', 'нет!'), and the files for `archa score`
+always carry the counted value (yes / no / unclear), never the raw cell.
 Rule for a point with several person labels (write it down BEFORE anybody labels):
     - 'yes' counts only if every other decided label of the point is 'yes' too; 'yes' against 'no' or
       against 'unclear' makes the point 'unclear';
@@ -43,6 +45,8 @@ FIELDS = ["point_id", "class_2025", "class_2018", "sublabel", "crown_cover", "lo
 
 
 def read(path):
+    """Rows of a sheet saved by any tool or by Excel: UTF-8 / cp1251 / UTF-16, ',' ';' or tab, Excel's 'sep=' line,
+    quoted comments with line breaks, blank lines and rows of empty cells."""
     raw = Path(path).read_bytes()
     if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):  # Excel "Unicode text"
         text = raw.decode("utf-16")
@@ -51,11 +55,19 @@ def read(path):
             text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = raw.decode("cp1251")
-    lines = [ln for ln in text.splitlines() if ln.strip()]
-    head = lines[0] if lines else ""
+    text = text.lstrip("\r\n")
+    if text.lower().startswith("sep="):  # Excel's separator hint is not a header
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+    head = next((ln for ln in text.splitlines() if ln.strip()), "")
     sep = max(",;\t", key=head.count)
-    reader = csv.DictReader(io.StringIO("\n".join(lines)), delimiter=sep)
-    return [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items()} for r in reader]
+    reader = csv.DictReader(io.StringIO(text), delimiter=sep, restkey="_extra")
+    out = []
+    for r in reader:
+        r.pop("_extra", None)
+        row = {(k or "").strip().lower(): (v if isinstance(v, str) else "").strip() for k, v in r.items() if k}
+        if any(row.values()):
+            out.append(row)
+    return out
 
 
 def norm_id(s):
@@ -68,8 +80,26 @@ def norm_id(s):
 
 
 def loss(v):
-    s = (v or "").strip().lower().rstrip(".")
+    """The same reading as score.norm_loss: 'Yes.', 'да!', ' нет;' are understood; anything else is 'unclear'."""
+    s = (v or "").strip().lower().strip(" .!,;")
     return "yes" if s in YES else "no" if s in NO else "unclear"
+
+
+def counting_of(answers):
+    """The rule of the docstring: 'yes' only if every label is 'yes'; 'no' wins over 'unclear'; None if no label."""
+    if not answers:
+        return None
+    if "yes" in answers:
+        return "yes" if all(a == "yes" for a in answers) else "unclear"
+    return "no" if "no" in answers else "unclear"
+
+
+def split_sheet_arg(sheet):
+    """'imran=path' -> ('imran', 'path'); 'path' -> (None, 'path')."""
+    if "=" in sheet and not Path(sheet).exists():
+        name, path = sheet.split("=", 1)
+        return name.strip().lower(), path
+    return None, sheet
 
 
 def wilson(k, n, z=1.96):
@@ -86,9 +116,10 @@ def pct(x):
     return "n/a" if x != x else f"{100 * x:.0f}%"
 
 
-def main():
-    args = [a for a in sys.argv[1:] if a != "--second-pass"]
-    second_pass = "--second-pass" in sys.argv
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    args = [a for a in argv if a != "--second-pass"]
+    second_pass = "--second-pass" in argv
     repo, kit, sheets = Path(args[0]), Path(args[1]), args[2:]
     key = {r["r_id"]: r for r in read(kit / "batch_key.csv")}
     out = kit / "unblinded"
@@ -98,10 +129,8 @@ def main():
     by_point = collections.defaultdict(list)  # real id -> [(labeller, answer, row)]
     for sheet in sheets:
         got, unknown, empty = 0, [], 0
-        name = Path(sheet).stem.lower()
-        if "=" in sheet and not Path(sheet).exists():  # imran=path/to/sheet.csv
-            name, sheet = sheet.split("=", 1)
-            name = name.strip().lower()
+        given, sheet = split_sheet_arg(sheet)  # imran=path/to/sheet.csv: the given name wins over the labeler column
+        name = given or Path(sheet).stem.lower()
         for r in read(sheet):
             rid = norm_id(r.get("point_id", ""))
             if not rid:
@@ -112,7 +141,7 @@ def main():
             if not r.get("loss_2018_2025", ""):
                 empty += 1
                 continue
-            who = "".join(c for c in (r.get("labeler") or name).strip().lower() if c.isalnum() or c == "_") or "person"
+            who = "".join(c for c in (given or r.get("labeler") or name).strip().lower() if c.isalnum() or c == "_") or "person"
             if any(w == who for w, _, _ in by_point[key[rid]["point_id"]]):
                 continue  # the first label of a person for a point stays
             by_point[key[rid]["point_id"]].append((who, loss(r["loss_2018_2025"]), {**r, "point_id": key[rid]["point_id"], "labeler": who,
@@ -124,12 +153,7 @@ def main():
         return
 
     def counting(pid):
-        answers = [ans for _, ans, _ in by_point.get(pid, [])]
-        if not answers:
-            return None
-        if "yes" in answers:
-            return "yes" if all(a == "yes" for a in answers) else "unclear"
-        return "no" if "no" in answers else "unclear"
+        return counting_of([ans for _, ans, _ in by_point.get(pid, [])])
 
     if second_pass:
         sp = kit / "second_pass"
@@ -149,6 +173,7 @@ def main():
                     todo[min(others, key=lambda w: len(todo[w]))].append(pid)
         for who, pids in todo.items():
             rng.shuffle(pids)
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
             from make_blind_batch import kml  # the same placemarks, with the outline of the 30 m block
 
             pts = [(rid_of[p], float(key[rid_of[p]]["lon"]), float(key[rid_of[p]]["lat"])) for p in pids]
@@ -169,7 +194,8 @@ def main():
         row = dict(next((row for _, ans, row in labs if ans == counting(pid)), labs[0][2]))
         if len(labs) > 1:
             row["comment"] = (row.get("comment", "") + " [labels: " + ", ".join(f"{w}={a}" for w, a, _ in labs) + f"; counted as {counting(pid)}]").strip()
-            row["loss_2018_2025"] = counting(pid)
+        # always the value the tally counted, so that `archa score` cannot read a raw cell differently
+        row["loss_2018_2025"] = counting(pid)
         return row
 
     def save(name, recs, extra=()):

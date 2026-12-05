@@ -77,8 +77,8 @@ def load(root=ROOT):
     ai_on_types = sum(1 for pid, rows in p_labels.items()
                       if design.get(pid) == "types" and any(r["source"] == "ai" for r in rows))
     batch = set()
-    for path in sorted((lab / "blind_batch").glob("*.csv")):
-        batch |= {r["point_id"] for r in score.read_table(path) if r.get("point_id")}
+    for path in sorted((lab / "blind_batch").glob("batch[0-9]_*.csv")):  # the sheets, not batch_key.csv (real ids)
+        batch |= {r["point_id"] for r in score.read_table(path) if r.get("point_id", "").upper().startswith("R-")}
     inp.update({
         "design_sizes": sizes, "labellers": {k: dict(v) for k, v in who.items()}, "ai_on_types": ai_on_types,
         "blind_batch_ids": len(batch),

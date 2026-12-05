@@ -622,7 +622,8 @@ def score(resample=False, out_path=None):
     if resample or not map_path.exists():
         sample_maps(design, map_path)
     maps_at = read_maps(map_path)
-    map_hash = hashlib.sha256(map_path.read_bytes()).hexdigest()[:16]
+    # LF line endings, so that a Windows checkout (core.autocrlf) gives the same hash as the committed file
+    map_hash = hashlib.sha256(map_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16]
     labels, cal = read_labels(notes)
 
     missing_maps = sorted(p for p in design if p not in maps_at)
@@ -834,7 +835,8 @@ def score(resample=False, out_path=None):
         for tier in ("high", "low"):
             print(out["v3_precision_by_ai_tier"][tier]["line"])
     path = out_path or config.ROOT / "results" / "validation.json"
-    path.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
+    # UTF-8 bytes, LF line endings, whatever the console or the system code page is ("≥" in the product names)
+    path.write_bytes(json.dumps(out, indent=1, ensure_ascii=False).encode("utf-8"))
     with open(path.with_name("validation_points.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["point_id", "district", "design_stratum", "cell", "lon", "lat", "baseline", "v2", "v3", "hansen_loss",
