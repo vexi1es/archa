@@ -264,7 +264,16 @@ export function goToLink(url: string, meta: Meta, ms: number): void {
   const hash = url.startsWith('#') ? url : `#${url}`;
   lastWritten = hash;
   if (window.location.hash !== hash) window.location.hash = hash;
-  applyLink(parseLink(hash, meta), meta, ms);
+  const link = parseLink(hash, meta);
+  // a tour step is a whole view: what it does not say is the default, so nothing leaks in from the step before
+  if (link.page === 'map') {
+    link.layer ??= 'none';
+    link.pic ??= meta.layers.some((l) => l.id === 'truecolor_2025') ? 'truecolor_2025' : null;
+    link.d3 ??= false;
+    link.color ??= 'year';
+    if (link.compare === undefined) link.compare = null;
+  }
+  applyLink(link, meta, ms);
 }
 
 /** Applies the link once (after meta and the period default), re-reads a hash edited by hand, keeps the URL in step. */
