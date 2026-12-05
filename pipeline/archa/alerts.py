@@ -205,7 +205,8 @@ def method():
         "known": "a candidate that intersects a patch of the frozen v3 map is listed as known, not new",
         "tree_land": ("default: a site counts only if >= 50 % of its pixels are product tree land (v3 tree prior: Hansen "
                       "treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5; not cropland; "
-                      "not within 100 m of a 2018 settlement; not a v3 loss pixel); the size floor applies to that part"),
+                      "outside 2018 settlements (mean Dynamic World 2018 P(built) within 100 m below 0.15); "
+                      "not a v3 loss pixel); the size floor applies to that part"),
     }
 
 
@@ -308,7 +309,8 @@ def list_acquisitions_ee(key, since, until):
 def _tree_land(key, s):
     """1 on tree-covered land as the product (v3 rule, improved.mask_v3) defines it: trees in 2018 by the strict prior
     (Hansen treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5), not cropland,
-    not within 100 m of a 2018 settlement; and not inside an existing v3 loss pixel (loss_v3_<district> asset)."""
+    outside 2018 settlements (mean Dynamic World 2018 P(built) within 100 m below 0.15); and not inside an existing
+    v3 loss pixel (loss_v3_<district> asset)."""
     import ee
 
     from . import improved

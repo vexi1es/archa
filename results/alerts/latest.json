@@ -18,7 +18,7 @@
     "candidate": "domain AND (scene NDVI - reference NDVI - scene offset) <= loss threshold AND that drop / reference NDVI <= -25 % (the product's relative-drop rule) AND scene NDVI below the forest threshold, >= 0.1 ha, 8-connected, 10 m",
     "masks": "Cloud Score+ cs_cdf >= 0.60, snow (NDSI > 0.4), terrain self-shadow (cos i < 0.25), JRC water (gee/masks.py)",
     "known": "a candidate that intersects a patch of the frozen v3 map is listed as known, not new",
-    "tree_land": "default: a site counts only if >= 50 % of its pixels are product tree land (v3 tree prior: Hansen treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5; not cropland; not within 100 m of a 2018 settlement; not a v3 loss pixel); the size floor applies to that part"
+    "tree_land": "default: a site counts only if >= 50 % of its pixels are product tree land (v3 tree prior: Hansen treecover2000 >= 30 % OR WorldCover 2020 trees OR Dynamic World 2018 P(trees) >= 0.5; not cropland; outside 2018 settlements (mean Dynamic World 2018 P(built) within 100 m below 0.15); not a v3 loss pixel); the size floor applies to that part"
   },
   "acquisitions": [
     {
