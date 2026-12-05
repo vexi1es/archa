@@ -3,10 +3,11 @@
 // Hansen, actions. The field-check caption stays pinned under the scrolling body.
 // Everything except the checklist and the series renders at once from /api/patches (already loaded
 // for the map); those two wait for GET /api/patches/{id} and show their own loading and error states.
-// Contract: <PatchCard id onClose /> fills its parent (h-full).
+// Contract: <PatchCard id onClose nav? /> fills its parent (h-full). `nav` adds Previous / Next through the
+// Loss sites order; Back (and Esc) close the card.
 import { useLayoutEffect, useMemo, useRef, type KeyboardEvent, type Ref } from 'react';
 import { useAnimate } from 'motion/react';
-import { X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ApiError, usePatchDetail, usePatches } from '@/api/client';
 import type { PatchFeature, PatchProps } from '@/api/types';
 import { CardActions } from '@/components/card/CardActions';
@@ -40,7 +41,15 @@ function centreOf(f: PatchFeature | null): [number, number] | null {
   }
 }
 
-export function PatchCard({ id, onClose }: { id: string; onClose: () => void }) {
+export interface CardNav {
+  /** position of this patch in the Loss sites order, 0-based */
+  index: number;
+  total: number;
+  onPrev?: () => void;
+  onNext?: () => void;
+}
+
+export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => void; nav?: CardNav }) {
   const patches = usePatches(); // the same data as useSelection().all, without re-running the selection
   const detail = usePatchDetail(id);
 
@@ -88,8 +97,8 @@ export function PatchCard({ id, onClose }: { id: string; onClose: () => void }) 
   };
 
   return (
-    <article aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-panel text-ivory">
-      <CardHeader id={id} p={p} loading={status === 'loading'} onClose={onClose} metaRef={metaRef} />
+    <article aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
+      <CardHeader id={id} p={p} loading={status === 'loading'} onClose={onClose} metaRef={metaRef} nav={nav} />
 
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div ref={scope} className="px-4 pb-5">
@@ -145,9 +154,9 @@ export function PatchCard({ id, onClose }: { id: string; onClose: () => void }) 
         </div>
       </div>
 
-      <footer className="shrink-0 border-t px-4 py-2">
-        <p className="line text-xs leading-5" title={`${CAPTION_LEAD} ${CAPTION_CHECK}`}>
-          <span className="text-satellite">{CAPTION_LEAD}</span> <span className="font-semibold text-ivory">{CAPTION_CHECK}</span>
+      <footer className="shrink-0 border-t bg-sage/55 px-4 py-2.5">
+        <p className="line text-[12px] leading-5" title={`${CAPTION_LEAD} ${CAPTION_CHECK}`}>
+          <span className="text-ink-2">{CAPTION_LEAD}</span> <span className="font-bold text-forest">{CAPTION_CHECK}</span>
         </p>
       </footer>
     </article>
@@ -160,36 +169,73 @@ function CardHeader({
   loading,
   onClose,
   metaRef,
+  nav,
 }: {
   id: string;
   p: PatchProps | null;
   loading: boolean;
   onClose: () => void;
   metaRef: Ref<HTMLDivElement>;
+  nav?: CardNav;
 }) {
   return (
-    <header className="shrink-0 border-b px-4 pt-2.5 pb-2">
-      <div className="flex h-7 items-center gap-2.5">
-        <h2 className="num line min-w-0 flex-1 text-[15px] leading-6 font-semibold text-ivory">{id}</h2>
-        {p ? <Persistence value={p.persistence} /> : null}
+    <header className="shrink-0 border-b px-4 pt-2.5 pb-3">
+      <div className="flex h-8 items-center gap-1">
         <Button
           variant="ghost"
-          size="icon-sm"
           onClick={onClose}
-          aria-label="Close patch card"
-          className="-mr-1.5 shrink-0 text-satellite duration-(--duration-hover) hover:text-ivory"
+          data-card-back=""
+          aria-label="Back to Loss sites (Esc)"
+          className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-sage hover:text-ink"
         >
-          <X aria-hidden />
+          <ArrowLeft aria-hidden />
+          Loss sites
         </Button>
+        {nav ? (
+          <div className="ml-auto flex items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={nav.onPrev}
+              disabled={!nav.onPrev}
+              aria-label="Previous patch"
+              className="rounded-full text-ink-2 hover:bg-sage hover:text-ink"
+            >
+              <ChevronLeft aria-hidden />
+            </Button>
+            <span className="num min-w-[64px] text-center text-[12px] text-ink-3" aria-label={`Patch ${nav.index + 1} of ${nav.total}`}>
+              {nav.index + 1} / {nav.total}
+            </span>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={nav.onNext}
+              disabled={!nav.onNext}
+              aria-label="Next patch"
+              className="rounded-full text-ink-2 hover:bg-sage hover:text-ink"
+            >
+              <ChevronRight aria-hidden />
+            </Button>
+          </div>
+        ) : null}
       </div>
-      <div ref={metaRef} className="flex h-5 min-w-0 items-center gap-3 text-[12.5px] leading-5">
+      <div className="mt-2 flex min-w-0 items-center gap-2.5">
+        <h2 className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[14px] leading-5 font-semibold tracking-[0.02em] text-ivory">
+          {id}
+        </h2>
+        {p ? <Persistence value={p.persistence} /> : null}
+      </div>
+      <div ref={metaRef} className="mt-2 flex h-5 min-w-0 items-center gap-2 text-[13px] leading-5">
         {p ? (
           <>
-            <span className="num shrink-0 font-medium text-ivory">{formatArea(p.area)}</span>
-            <OneLine text={`${p.year}, ${formatYearWindow(p.year_window)}`} className="num min-w-0 flex-1 text-satellite" />
+            <span className="num shrink-0 font-semibold text-forest">{formatArea(p.area)}</span>
+            <span className="text-ink-3" aria-hidden>
+              ·
+            </span>
+            <OneLine text={`lost in ${p.year} · ${formatYearWindow(p.year_window)}`} className="min-w-0 flex-1 text-ink-2 tabular-nums" />
           </>
         ) : loading ? (
-          <Skeleton className="h-3 w-44 rounded-md bg-ivory/[0.06]" />
+          <Skeleton className="h-3 w-44 rounded-md bg-ink/[0.06]" />
         ) : null}
       </div>
     </header>

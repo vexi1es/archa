@@ -1,20 +1,30 @@
-// Content sections of the patch card (brief §3.2 items 2, 3, 6, 7).
+// Content sections of the patch card (brief §3.2 items 2, 3, 6, 7), in the pitch-deck language.
 // All of them read PatchProps, which the list already has; only the checklist waits for the detail.
 import type { ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Check, CircleHelp, Flag, X } from 'lucide-react';
-import type { ChecklistItem, Level, PatchDetail, PatchProps } from '@/api/types';
-import { Facts, PriorityGlyph, Section, type Fact } from '@/components/card/parts';
-import { CONF_LABEL, flagText, formatScore, splitReasons, typographicMinus } from '@/components/card/text';
+import { motion } from 'motion/react';
+import { Check, Flag, X } from 'lucide-react';
+import type { Cause, ChecklistItem, Level, PatchDetail, PatchProps } from '@/api/types';
+import { Facts, PriorityBadge, Section, rise, type Fact } from '@/components/card/parts';
+import {
+  CAUSE_CAPTION,
+  CONF_LABEL,
+  flagText,
+  formatScore,
+  splitReasons,
+  typographicMinus,
+} from '@/components/card/text';
 import { OneLine } from '@/components/OneLine';
+import { Sketch, type SketchName } from '@/components/sketch';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
-import { BRAND, CAUSES, CONSTRUCTION, PRIORITY } from '@/lib/colors';
+import { CAUSES, CONSTRUCTION } from '@/lib/colors';
 import { formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent } from '@/lib/format';
+import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 export type DetailQuery = Pick<UseQueryResult<PatchDetail>, 'data' | 'isPending' | 'isError' | 'error' | 'refetch'>;
 
-/** Loading, error with Retry, or the content, for the parts that need GET /api/patches/{id}. */
+/** Loading, error with Retry, or the content (fading in), for the parts that need GET /api/patches/{id}. */
 export function WithDetail({
   q,
   what,
@@ -31,7 +41,11 @@ export function WithDetail({
   if (q.isError || !q.data) {
     return <ErrorState error={q.error} onRetry={() => void q.refetch()} title={`Couldn't load the ${what}`} />;
   }
-  return <>{children(q.data)}</>;
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: DUR.panel, ease: EASE_OUT }}>
+      {children(q.data)}
+    </motion.div>
+  );
 }
 
 const LEVELS: readonly Level[] = ['High', 'Medium', 'Low'];
@@ -43,22 +57,27 @@ export function PrioritySection({ p }: { p: PatchProps }) {
   const reasons = splitReasons(p.priority_reasons);
   return (
     <Section title="Priority">
-      <div className="flex items-center gap-2.5">
-        {level ? <PriorityGlyph bars={PRIORITY[level].bars} className="text-signal" /> : null}
-        <span className="text-[13.5px] leading-5 font-semibold text-ivory">
-          {level ? `${level} priority` : 'Priority not set'}
-        </span>
-        <span className="ml-auto shrink-0 text-[12.5px] leading-5 text-satellite">
-          Score <span className="num text-ivory">{formatScore(p.priority_score)}</span>
-        </span>
+      <div className="flex min-w-0 items-center gap-3">
+        <PriorityBadge level={level} />
+        <p className="ml-auto flex shrink-0 items-baseline gap-1.5">
+          <span className="text-[12px] font-semibold text-ink-3">Score</span>
+          <span className="num text-[24px] leading-none font-semibold tracking-tight text-forest">
+            {formatScore(p.priority_score)}
+          </span>
+        </p>
       </div>
       {reasons.length ? (
-        <ul aria-label="Priority reasons" className="mt-1.5 flex flex-col gap-0.5 pl-6">
+        // the ready-made priority_reasons string, item by item; the points add up to the score
+        <ul aria-label="Priority reasons" className="mt-3 flex flex-col">
           {reasons.map((r, i) => (
-            <li key={i} className="flex items-baseline gap-3 text-[13px] leading-5">
-              <OneLine text={r.label} className="min-w-0 flex-1 text-ivory" />
-              {r.points ? <span className="num shrink-0 text-satellite">{r.points}</span> : null}
-            </li>
+            <motion.li
+              key={i}
+              {...rise(i)}
+              className="flex h-7 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13px] leading-5"
+            >
+              <OneLine text={r.label} className="min-w-0 flex-1 text-ink-2" />
+              {r.points ? <span className="num shrink-0 font-medium text-ink">{r.points}</span> : null}
+            </motion.li>
           ))}
         </ul>
       ) : null}
@@ -66,51 +85,67 @@ export function PrioritySection({ p }: { p: PatchProps }) {
   );
 }
 
+/** The deck's hand-drawn picture for each presumed cause. */
+const CAUSE_SKETCH: Record<Cause, SketchName> = {
+  logging: 'logging',
+  fire: 'fire',
+  natural_degradation: 'degradation',
+};
+
 export function CauseSection({ p, flags, detail }: { p: PatchProps; flags: string[]; detail: DetailQuery }) {
-  const cause = p.presumed_cause in CAUSES ? CAUSES[p.presumed_cause] : null;
-  const Icon = cause?.icon ?? CircleHelp;
-  const ConstructionIcon = CONSTRUCTION.icon;
-  const conf = p.cause_conf in CONF_LABEL ? CONF_LABEL[p.cause_conf] : null;
+  const known = Object.hasOwn(CAUSES, String(p.presumed_cause));
+  const cause = known ? CAUSES[p.presumed_cause] : null;
+  const construction = p.cause_detail === 'construction';
+  // clearing for construction has its own picture in the deck (a house by a new track)
+  const sketch: SketchName = construction ? 'construction' : known ? CAUSE_SKETCH[p.presumed_cause] : 'presumed';
+  const conf = Object.hasOwn(CONF_LABEL, String(p.cause_conf)) ? CONF_LABEL[p.cause_conf] : null;
+  const checks = detail.data && Array.isArray(detail.data.checklist) ? detail.data.checklist : null;
+  const met = checks ? checks.filter((c) => c?.passed).length : 0;
 
   return (
     <Section title="Presumed cause">
-      <div className="flex items-center gap-3">
-        {/* colour swatch of the cause (as on the map) carrying its icon */}
-        <span
-          aria-hidden
-          className="grid size-8 shrink-0 place-items-center rounded-lg"
-          style={{ backgroundColor: cause?.color ?? BRAND.satellite }}
-        >
-          <Icon className="size-[18px] text-obsidian" strokeWidth={2.2} />
-        </span>
+      <div className="flex min-w-0 items-center gap-3.5">
+        <Sketch name={sketch} size={56} />
         <div className="min-w-0 flex-1">
           <OneLine
             as="p"
             text={cause?.label ?? String(p.presumed_cause ?? 'Unknown cause')}
-            className="text-[13.5px] leading-5 font-semibold text-ivory"
+            className="text-[16px] leading-6 font-extrabold text-ink"
           />
-          {p.cause_detail === 'construction' ? (
-            <p className="flex items-center gap-1.5 text-[12.5px] leading-5 text-ivory">
-              <ConstructionIcon className="size-3.5 shrink-0" aria-hidden />
-              <span className="line">{CONSTRUCTION.label}</span>
-            </p>
+          {construction ? (
+            <OneLine as="p" text={CONSTRUCTION.label} className="text-[13px] leading-5 font-semibold text-ink-2" />
           ) : null}
+          {conf ? <p className="line text-[12.5px] leading-5 text-ink-3">{conf}</p> : null}
         </div>
-        {conf ? <span className="shrink-0 text-[12.5px] leading-5 text-satellite">{conf}</span> : null}
       </div>
+      <p className="caps line mt-3 text-[10.5px] tracking-[0.1em] text-forest" title={CAUSE_CAPTION}>
+        {CAUSE_CAPTION}
+      </p>
 
-      <h4 className="mt-4 mb-1 text-[12.5px] leading-5 font-semibold text-satellite">Conditions checked</h4>
+      <div className="mt-5 mb-2 flex h-5 min-w-0 items-center gap-3">
+        <h4 className="line min-w-0 flex-1 text-[12.5px] font-bold text-ink-2">Conditions checked</h4>
+        {checks?.length ? (
+          <span className="shrink-0 text-[12px] text-ink-3">
+            <span className="num">{met}</span> of <span className="num">{checks.length}</span> met
+          </span>
+        ) : null}
+      </div>
       <WithDetail q={detail} what="checks" rows={4}>
         {(d) => <Checklist items={Array.isArray(d.checklist) ? d.checklist : []} />}
       </WithDetail>
 
       {flags.length ? (
-        <ul aria-label="Suggested field checks" className="mt-3 flex flex-col gap-1">
+        // a lime callout, as the deck marks what to look at on the ground
+        <ul aria-label="Suggested field checks" className="mt-3 flex flex-col gap-1.5">
           {flags.map((f, i) => (
-            <li key={i} className="flex items-center gap-2 text-[13px] leading-5 text-ivory">
-              <Flag className="size-3.5 shrink-0" aria-hidden />
+            <motion.li
+              key={i}
+              {...rise(i)}
+              className="flex h-9 min-w-0 items-center gap-2.5 rounded-xl bg-signal/45 px-3 text-[13px] font-semibold text-lime-ink"
+            >
+              <Flag className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
               <OneLine text={flagText(f)} className="min-w-0 flex-1" />
-            </li>
+            </motion.li>
           ))}
         </ul>
       ) : null}
@@ -123,23 +158,31 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
     return <EmptyState title="No checks recorded" reason="The run sent an empty checklist for this patch." />;
   }
   return (
-    <ul className="flex flex-col">
+    <ul className="flex flex-col rounded-xl bg-sage/70 px-3 py-0.5">
       {items.map((c, i) => (
-        <li key={i} className="flex h-7 items-center gap-2.5 text-[13px]">
-          {c.passed ? (
-            <Check className="size-3.5 shrink-0 text-signal" strokeWidth={3} aria-hidden />
-          ) : (
-            <X className="size-3.5 shrink-0 text-satellite" strokeWidth={2.5} aria-hidden />
-          )}
+        <motion.li
+          key={i}
+          {...rise(i)}
+          className="flex h-8 min-w-0 items-center gap-2.5 border-t border-ink/[0.07] text-[13px] first:border-t-0"
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-[18px] shrink-0 place-items-center rounded-full',
+              c.passed ? 'bg-forest text-ivory' : 'border border-ink/25 text-ink-3',
+            )}
+          >
+            {c.passed ? <Check className="size-3" strokeWidth={3.25} /> : <X className="size-2.5" strokeWidth={3} />}
+          </span>
           <span className="sr-only">{c.passed ? 'Met:' : 'Not met:'}</span>
           <OneLine
             text={typographicMinus(String(c.rule ?? ''))}
-            className={cn('min-w-0 flex-1', c.passed ? 'text-ivory' : 'text-satellite')}
+            className={cn('min-w-0 flex-1', c.passed ? 'text-ink' : 'text-ink-3')}
           />
-          <span className={cn('num shrink-0 text-[12.5px]', c.passed ? 'text-ivory' : 'text-satellite')}>
+          <span className={cn('num shrink-0 text-[12.5px]', c.passed ? 'text-ink' : 'text-ink-3')}>
             {typographicMinus(String(c.value ?? '—'))}
           </span>
-        </li>
+        </motion.li>
       ))}
     </ul>
   );
@@ -181,7 +224,7 @@ export function HansenSection({ p }: { p: PatchProps }) {
               value: (
                 <>
                   <span className="num">{formatPercent(share)}</span>
-                  <span className="text-satellite"> of </span>
+                  <span className="mx-1.5 text-ink-3">of</span>
                   <span className="num">{formatArea(p.area)}</span>
                 </>
               ),
@@ -190,7 +233,7 @@ export function HansenSection({ p }: { p: PatchProps }) {
           ]}
         />
       ) : (
-        <p className="text-[13px] leading-5 text-ivory">No Hansen loss here</p>
+        <p className="flex h-8 items-center text-[13px] leading-5 text-ink-2">No Hansen loss here</p>
       )}
     </Section>
   );

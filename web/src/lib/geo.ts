@@ -92,6 +92,34 @@ export function polygonCentroid(g: AreaGeometry): [number, number] {
   return [X / (6 * A), Y / (6 * A)];
 }
 
+const EARTH_RADIUS_M = 6378137;
+const RAD = Math.PI / 180;
+
+/** Spherical area of a closed lon/lat ring in m² (same formula as @turf/area). */
+function ringAreaM2(ring: GeoJSON.Position[]): number {
+  const n = ring.length - 1; // the ring is closed: last point = first point
+  if (n <= 2) return 0;
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const lower = ring[i];
+    const middle = ring[(i + 1) % n];
+    const upper = ring[(i + 2) % n];
+    total += (upper[0] * RAD - lower[0] * RAD) * Math.sin(middle[1] * RAD);
+  }
+  return Math.abs((total * EARTH_RADIUS_M * EARTH_RADIUS_M) / 2);
+}
+
+/** Area of a polygon in hectares (outer ring minus holes); for showing the size of a drawn area. */
+export function polygonAreaHa(g: AreaGeometry): number {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  let m2 = 0;
+  for (const p of polys) {
+    m2 += ringAreaM2(p[0]);
+    for (let k = 1; k < p.length; k++) m2 -= ringAreaM2(p[k]);
+  }
+  return m2 / 10_000;
+}
+
 /** Human name of an OSM boundary feature: prefers an explicit short name, then English, then local. */
 export function featureName(f: GeoJSON.Feature): string | null {
   const p = (f.properties ?? {}) as Record<string, unknown>;

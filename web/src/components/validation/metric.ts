@@ -16,20 +16,56 @@ export function asList<T>(x: T[] | null | undefined): T[] {
   return Array.isArray(x) ? x.filter((row) => row !== null && row !== undefined) : [];
 }
 
-const VERSIONS: Record<string, { label: string; rank: number }> = {
-  baseline: { label: 'Baseline (ΔNDVI threshold)', rank: 0 },
-  improved: { label: 'Archa (improved)', rank: 1 },
-  hansen: { label: 'Hansen GFC', rank: 2 },
+/** `plain` is the deck's word for each method (the "X of 10" sentences); `detail` names it technically. */
+const VERSIONS: Record<string, { plain: string; detail: string; rank: number }> = {
+  baseline: { plain: 'Simple method', detail: 'ΔNDVI threshold', rank: 0 },
+  improved: { plain: 'Archa', detail: 'improved', rank: 1 },
+  hansen: { plain: 'Hansen world map', detail: 'Hansen GFC', rank: 2 },
 };
 
+function versionKey(version: string | null | undefined): string {
+  return typeof version === 'string' ? version.trim() : '';
+}
+
+/** "Simple method (ΔNDVI threshold)": one line, for tooltips and captions. */
 export function versionLabel(version: string | null | undefined): string {
-  const v = typeof version === 'string' ? version.trim() : '';
-  return VERSIONS[v]?.label ?? (v || 'Unnamed method');
+  const v = versionKey(version);
+  const known = VERSIONS[v];
+  return known ? `${known.plain} (${known.detail})` : v || 'Unnamed method';
+}
+
+export function versionPlain(version: string | null | undefined): string {
+  const v = versionKey(version);
+  return VERSIONS[v]?.plain ?? (v || 'Unnamed method');
+}
+
+/** The technical name under the plain one, or null for a method the screen does not know. */
+export function versionDetail(version: string | null | undefined): string | null {
+  return VERSIONS[versionKey(version)]?.detail ?? null;
 }
 
 /** Our method gets the accent mark; the comparison methods stay neutral. */
 export function isOurs(version: string | null | undefined): boolean {
   return version === 'improved';
+}
+
+/** Products the run names as Archa's own (the forest mask table): "Archa forest mask". */
+export function isOurProduct(product: string | null | undefined): boolean {
+  return typeof product === 'string' && /^\s*archa\b/i.test(product);
+}
+
+/** The row of one method, when the run reports it. */
+export function rowOf<T extends { version: string }>(rows: readonly T[], version: string): T | undefined {
+  return rows.find((r) => r.version === version);
+}
+
+/**
+ * "X of 10" for the pictogram rows: a measured share rounded to the nearest tenth (0.83 → 8).
+ * Null when the metric is not measured or n is too small, so it never turns into "0 of 10".
+ */
+export function outOfTen(m: Metric | null | undefined): number | null {
+  if (!isMeasured(m)) return null;
+  return Math.min(10, Math.max(0, Math.round(m.value * 10)));
 }
 
 /** Baseline, Archa, Hansen; unknown versions keep their order after them. */

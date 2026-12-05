@@ -19,7 +19,7 @@ export default defineConfig(async ({ command, mode }) => {
 
   const plugins: PluginOption[] = [react(), tailwindcss()];
   if (command === 'serve' && useMock) {
-    const { mockApi } = await import('./mock/plugin');
+    const { mockApi } = await import('./mock/plugin.ts');
     plugins.push(mockApi());
   }
 

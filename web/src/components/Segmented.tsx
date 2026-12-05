@@ -1,5 +1,6 @@
-// Small radio switch with a sliding active background (same motion as the district switch).
-import type { KeyboardEvent } from 'react';
+// Small radio switch with a sliding active background (ink pill, ivory text).
+// `shape="pill"` is the rounded glass version used on top of the map.
+import type { KeyboardEvent, ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,8 @@ export interface SegmentedOption<T extends string> {
   label: string;
   /** spoken name when the visible label is short, e.g. "True colour 2018" for "2018" */
   ariaLabel?: string;
+  /** tooltip text */
+  title?: string;
 }
 
 export function Segmented<T extends string>({
@@ -18,6 +21,8 @@ export function Segmented<T extends string>({
   label,
   layoutId,
   className,
+  shape = 'box',
+  prefix,
 }: {
   value: T;
   options: readonly SegmentedOption<T>[];
@@ -27,7 +32,11 @@ export function Segmented<T extends string>({
   /** unique per instance: drives the sliding background */
   layoutId: string;
   className?: string;
+  shape?: 'box' | 'pill';
+  /** decorative content before the options (an icon) */
+  prefix?: ReactNode;
 }) {
+  const pill = shape === 'pill';
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = options.findIndex((o) => o.value === value);
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -44,8 +53,13 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn('flex h-8 shrink-0 items-center rounded-lg border bg-panel p-0.5', className)}
+      className={cn(
+        'flex shrink-0 items-center border bg-paper',
+        pill ? 'h-9 gap-0.5 rounded-full p-1' : 'h-8 rounded-lg p-0.5',
+        className,
+      )}
     >
+      {prefix}
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -55,18 +69,20 @@ export function Segmented<T extends string>({
             role="radio"
             aria-checked={active}
             aria-label={o.ariaLabel}
+            title={o.title}
             data-value={o.value}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn(
-              'relative h-full rounded-md px-2.5 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
-              active ? 'text-obsidian' : 'text-satellite hover:text-ivory',
+              'relative h-full font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+              pill ? 'rounded-full px-3 text-[13px]' : 'rounded-md px-2.5 text-[12.5px]',
+              active ? 'text-ivory' : 'text-ink-2 hover:text-ink',
             )}
           >
             {active ? (
               <motion.span
                 layoutId={layoutId}
-                className="absolute inset-0 rounded-md bg-ivory"
+                className={cn('absolute inset-0 bg-ink', pill ? 'rounded-full' : 'rounded-md')}
                 transition={{ duration: DUR.panel, ease: EASE_OUT }}
               />
             ) : null}

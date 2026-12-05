@@ -18,12 +18,15 @@ export function OneLine({
 }) {
   const ref = useRef<HTMLElement | null>(null);
   const [cut, setCut] = useState(false);
+  // Always controlled (switching `open` between false and undefined makes Radix warn): Radix asks to open,
+  // and it opens only while the text is actually cut.
+  const [open, setOpen] = useState(false);
   const check = () => {
     const el = ref.current;
     if (el) setCut(el.scrollWidth > el.clientWidth + 1);
   };
   return (
-    <Tooltip open={cut ? undefined : false}>
+    <Tooltip open={cut && open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <Tag ref={ref} onPointerEnter={check} onFocus={check} className={cn('line block', className)}>
           {text}

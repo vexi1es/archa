@@ -24,7 +24,7 @@ export function MetricStrip({
   className,
 }: {
   metric: Metric | null | undefined;
-  /** our method: Signal Lime; the comparison methods stay neutral */
+  /** our method: a Signal Lime dot ringed in ink on an ink whisker; the comparison methods stay grey */
   emphasis?: boolean;
   className?: string;
 }) {
@@ -38,7 +38,7 @@ export function MetricStrip({
       <svg width="100%" height={H} focusable="false" className="block overflow-visible">
         {m ? (
           <>
-            <line x1="0%" x2="100%" y1={MID} y2={MID} strokeWidth={1} shapeRendering="crispEdges" className="stroke-ivory/10" />
+            <line x1="0%" x2="100%" y1={MID} y2={MID} strokeWidth={1} shapeRendering="crispEdges" className="stroke-ink/10" />
             {TICKS.map((t) => (
               <line
                 key={t}
@@ -48,7 +48,7 @@ export function MetricStrip({
                 y2={MID + 3}
                 strokeWidth={1}
                 shapeRendering="crispEdges"
-                className="stroke-ivory/20"
+                className="stroke-ink/20"
               />
             ))}
             {lo !== null && hi !== null ? (
@@ -57,23 +57,35 @@ export function MetricStrip({
                 x2={at(hi)}
                 y1={MID}
                 y2={MID}
-                strokeWidth={2}
+                strokeWidth={emphasis ? 2.5 : 2}
                 strokeLinecap="round"
-                className={emphasis ? 'stroke-signal/60' : 'stroke-mist/45'}
+                className={emphasis ? 'stroke-ink/70' : 'stroke-satellite/55'}
               />
             ) : null}
-            {/* the 2px ring in the page colour keeps the dot legible where it crosses the whisker */}
-            <circle
-              cx={at(m.value)}
-              cy={MID}
-              r={5}
-              strokeWidth={2}
-              className={cn('stroke-background', emphasis ? 'fill-signal' : 'fill-mist')}
-            />
+            {emphasis ? (
+              <circle cx={at(m.value)} cy={MID} r={5.5} strokeWidth={1.5} className="fill-signal stroke-ink" />
+            ) : (
+              // the ring in the page colour keeps the dot legible where it crosses the whisker
+              <circle cx={at(m.value)} cy={MID} r={5} strokeWidth={2} className="fill-satellite stroke-background" />
+            )}
           </>
         ) : null}
       </svg>
     </div>
+  );
+}
+
+/** The key to the strips: Archa's lime dot and the grey of the comparison methods. */
+export function StripKey({ ours, className }: { ours: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-block size-2.5 shrink-0 rounded-full',
+        ours ? 'bg-signal ring-[1.5px] ring-ink' : 'bg-satellite',
+        className,
+      )}
+    />
   );
 }
 
@@ -85,7 +97,7 @@ export function StripAxis({ className }: { className?: string }) {
         {AXIS.map((a) => (
           <span
             key={a.t}
-            className="num absolute top-0 -translate-x-1/2 text-[11px] leading-4 text-satellite"
+            className="num absolute top-0 -translate-x-1/2 text-[11px] leading-4 text-ink-3"
             style={{ left: `${a.t * 100}%` }}
           >
             {a.label}

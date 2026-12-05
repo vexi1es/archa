@@ -1,14 +1,14 @@
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
-// Archa is dark-only, so the theme is fixed (no next-themes).
+// Archa has one theme, the light deck look, so it is fixed (no next-themes).
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      theme="light"
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4 text-signal" />,
+        success: <CircleCheckIcon className="size-4 text-forest" />,
         info: <InfoIcon className="size-4" />,
         warning: <TriangleAlertIcon className="size-4" />,
         error: <OctagonXIcon className="size-4 text-destructive" />,

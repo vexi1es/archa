@@ -1,9 +1,8 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMeta } from '@/api/client';
-import { Header } from '@/components/Header';
-import { MockBadge } from '@/components/MockBadge';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { Sidebar } from '@/components/Sidebar';
+import { EASE_OUT } from '@/lib/motion';
 import { useRoute } from '@/lib/route';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
@@ -24,9 +23,9 @@ export default function App() {
   const onMap = route === 'map';
 
   return (
-    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background max-lg:h-auto max-lg:min-h-dvh max-lg:overflow-visible">
-      <Header />
-      <main className="relative min-h-0 flex-1">
+    <div className="flex h-dvh min-h-0 overflow-hidden bg-background max-lg:h-auto max-lg:min-h-dvh max-lg:flex-col max-lg:overflow-visible">
+      <Sidebar />
+      <main className="relative min-h-0 min-w-0 flex-1">
         {/* The map stays mounted (and sized) under the other screens, so the camera and tiles survive.
             `inert` keeps it out of the tab order and away from screen readers meanwhile. */}
         <div inert={!onMap} className={cn('contents', !onMap && 'max-lg:hidden')}>
@@ -36,10 +35,10 @@ export default function App() {
           {!onMap ? (
             <motion.div
               key={route}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: DUR.panel, ease: EASE_OUT }}
+              transition={{ duration: 0.24, ease: EASE_OUT }}
               className="absolute inset-0 z-20 overflow-y-auto bg-background max-lg:static max-lg:overflow-visible"
             >
               {route === 'validation' ? <ValidationPage /> : <AboutPage />}
@@ -47,7 +46,6 @@ export default function App() {
           ) : null}
         </AnimatePresence>
       </main>
-      <MockBadge />
     </div>
   );
 }

@@ -88,15 +88,21 @@ export function formatPeriod(p: Period): string {
   return p.from === p.to ? String(p.from) : `${p.from}–${p.to}`;
 }
 
+/** The summers a period of loss years compares: loss years 2021–2025 → "2020→2025" (brief v1.1 §3.1). */
+export function formatSummers(p: Period): string {
+  return `${p.from - 1}→${p.to}`;
+}
+
 /**
- * Validation metric, brief §3.4: "k/n = 0.xx [lo, hi]".
- * Never prints a bare zero for a missing number: "not measured" / "n too small".
+ * Validation metric, brief v1.1 §3.4 / §5.5: precision, recall, UA, PA "k/n = 0.xx [lo, hi]"; F1 has no k and n,
+ * "0.xx [lo, hi]" (`counts: false`). A metric that is not measured reads "not measured" or "n too small", with no
+ * numbers at all, never a bare zero.
  */
-export function formatMetric(m: Metric | null | undefined): string {
+export function formatMetric(m: Metric | null | undefined, { counts = true }: { counts?: boolean } = {}): string {
   if (!m || m.status === 'not_measured') return 'not measured';
-  if (m.status === 'n_too_small') return ok(m.n) ? `n too small (n = ${m.n})` : 'n too small';
-  if (!ok(m.value)) return 'not measured';
-  const head = ok(m.k) && ok(m.n) ? `${m.k}/${m.n} = ` : '';
+  if (m.status === 'n_too_small') return 'n too small';
+  if (m.status !== 'measured' || !ok(m.value)) return 'not measured';
+  const head = counts && ok(m.k) && ok(m.n) ? `${m.k}/${m.n} = ` : '';
   const ci = ok(m.lo) && ok(m.hi) ? ` [${m.lo.toFixed(2)}, ${m.hi.toFixed(2)}]` : '';
   return `${head}${m.value.toFixed(2)}${ci}`;
 }

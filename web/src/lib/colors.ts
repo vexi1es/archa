@@ -1,7 +1,8 @@
 // Data colours. MapLibre paint needs literal colours, so they live here (CSS twins in index.css).
-// Cause and year palettes were checked with the dataviz validator against the dark panel (#141816):
-//   causes — all-pairs CVD ΔE ≥ 12.8, normal-vision ΔE ≥ 19.4, contrast ≥ 3:1;
-//   years  — one hue, monotone lightness, adjacent ΔL ≥ 0.06, darkest step 2.37:1.
+// The UI is the light deck look (ivory page, paper cards). Cause colours were checked with the dataviz validator
+// on the light surface: lightness band, chroma floor, adjacent CVD ΔE ≥ 11.6, normal-vision ΔE ≥ 25.9, contrast ≥ 3:1.
+// Year colours come from the server's loss_year legend when meta has one (patches and raster must agree);
+// YEAR_RAMP is only the fallback.
 // Cause colours are placeholders until Azamat picks the final three; keep them validated.
 import { Axe, Construction, Flame, Leaf, type LucideIcon } from 'lucide-react';
 import type { Cause, Level, Meta } from '@/api/types';
@@ -10,12 +11,17 @@ export { CAUSE_ORDER } from '@/lib/select';
 
 export const BRAND = {
   obsidian: '#0b0d0c',
+  ink: '#0b0d0c',
+  ink3: '#5c6761',
   ivory: '#f2f3ee',
+  paper: '#fafaf6',
+  sage: '#e3e9e0',
   deepForest: '#1d4738',
   signal: '#c8f36a',
   satellite: '#87938b',
   mist: '#dce3da',
-  panel: '#141816',
+  /** card surface behind charts and legends */
+  panel: '#fafaf6',
 } as const;
 
 export interface CauseStyle {
@@ -25,9 +31,9 @@ export interface CauseStyle {
 }
 
 export const CAUSES: Record<Cause, CauseStyle> = {
-  logging: { label: 'Logging', color: '#338ced', icon: Axe },
-  fire: { label: 'Fire', color: '#e76624', icon: Flame },
-  natural_degradation: { label: 'Natural degradation', color: '#00a888', icon: Leaf },
+  logging: { label: 'Logging', color: '#2f7fd8', icon: Axe },
+  fire: { label: 'Fire', color: '#d9601f', icon: Flame },
+  natural_degradation: { label: 'Natural degradation', color: '#00967a', icon: Leaf },
 };
 
 /** cause_detail = "construction": an icon on top of the logging colour. */
@@ -37,12 +43,14 @@ export const CONSTRUCTION = { label: 'Clearing for construction', icon: Construc
 export const YEAR_RAMP = ['#9a2068', '#b1387b', '#c84e8f', '#df63a4', '#e984b6', '#f2a3c8', '#f9c2db'] as const;
 
 /**
- * Colour per loss year. Uses the `loss_year` raster legend from meta when it has one entry per year,
- * so patches and the raster agree; otherwise spreads YEAR_RAMP over the years.
+ * Colour per loss year. Uses a loss raster legend from meta (`loss_year`, or any layer whose legend has one
+ * entry per year) when there is one, so patches and the raster agree; otherwise spreads YEAR_RAMP over the years.
  */
 export function yearPalette(years: readonly number[], meta?: Meta | null): Record<number, string> {
   const out: Record<number, string> = {};
-  const legend = meta?.layers.find((l) => l.id === 'loss_year')?.legend ?? [];
+  const layers = meta?.layers ?? [];
+  const byYear = (l: Meta['layers'][number]) => l.legend?.length >= 3 && l.legend.every((i) => /^\d{4}$/.test(i.value));
+  const legend = (layers.find((l) => l.id === 'loss_year') ?? layers.find(byYear))?.legend ?? [];
   for (const item of legend) {
     const y = Number(item.value);
     if (Number.isInteger(y) && years.includes(y)) out[y] = item.color;

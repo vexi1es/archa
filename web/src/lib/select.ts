@@ -7,7 +7,7 @@
 import { booleanIntersects } from '@turf/boolean-intersects';
 import type * as GeoJSON from 'geojson';
 import type { Cause, ExportArea, ExportRequest, Meta, PatchFeature } from '../api/types';
-import { bboxIntersects, bboxPolygon, featureName, geometryBBox, type AreaGeometry, type BBox } from './geo';
+import { bboxIntersects, bboxPolygon, featureName, geometryBBox, type AreaGeometry, type BBox } from './geo.ts';
 
 export const CAUSE_ORDER: readonly Cause[] = ['logging', 'fire', 'natural_degradation'];
 
@@ -105,9 +105,12 @@ export function selectPatches(
   return out;
 }
 
-/** Inspection order of the Loss sites list: priority score, then area, then id. */
+/** Inspection order of the Loss sites list, the server's default order (meta.priority_rule):
+ *  flagged patches last, then priority score, then area, then id. */
 export function byPriority(a: PatchFeature, b: PatchFeature): number {
+  const flagged = (f: PatchFeature) => (f.properties.flags?.length ? 1 : 0);
   return (
+    flagged(a) - flagged(b) ||
     b.properties.priority_score - a.properties.priority_score ||
     b.properties.area - a.properties.area ||
     a.properties.id.localeCompare(b.properties.id)

@@ -1,33 +1,51 @@
-// NDVI and NBR by year, 2018–2025 (brief §3.2 item 5), drawn with uPlot.
-// - One y axis, fixed at −0.2…1.0 for every patch, so patches compare by eye.
+// NDVI and NBR by year, 2018–2025 (brief v1.1 §3.2 item 5), drawn with uPlot on the card's paper surface.
+// - NDVI on the left axis, always −0.2…1.0; NBR on the right axis, always −0.6…1.0 (the brief asks for both
+//   fixed ranges, so every patch compares by eye). The ticks of both axes sit on the same five grid lines
+//   (NDVI every 0.3, NBR every 0.4), so there is one hairline grid. Axis text is quiet ink; the legend says
+//   which axis is which.
 // - Integer year ticks. A null value (too few clear summer scenes) or a missing year is a gap.
-// - NDVI: solid Ivory line with filled points. NBR: dashed Satellite Gray line with hollow points.
+// - NDVI: solid green line with filled points. NBR: dashed violet line with hollow points.
 //   Line style and point shape carry identity too, not colour alone.
 // - The loss window (summer before the break year → summer of the break year, i.e. the patch's
-//   year_window) is a translucent Signal Lime band painted in a uPlot hook under the lines.
-// - A value beyond the fixed axis is drawn as a small triangle on its edge; the tooltip gives the value.
+//   year_window) is drawn the way the deck draws a patch: a Signal Lime wash between dashed ink edges,
+//   painted in a uPlot hook under the lines.
+// - A value beyond its fixed axis is drawn as a small triangle on the edge; the tooltip gives the value.
 // One uPlot instance per mounted chart: new data goes through setData, a new width through setSize.
 import { useEffect, useMemo, useRef } from 'react';
 import uPlot from 'uplot';
 import 'uplot/dist/uPlot.min.css';
 import type { SeriesPoint } from '@/api/types';
 import { EmptyState } from '@/components/States';
-import { BRAND } from '@/lib/colors';
 import { formatFixed, formatInt } from '@/lib/format';
 
-const Y_MIN = -0.2;
-const Y_MAX = 1.0;
-const Y_SPLITS: readonly number[] = [-0.2, 0, 0.5, 1];
+interface AxisRange {
+  scale: 'ndvi' | 'nbr';
+  min: number;
+  max: number;
+  splits: readonly number[];
+}
+const NDVI_AXIS: AxisRange = { scale: 'ndvi', min: -0.2, max: 1.0, splits: [-0.2, 0.1, 0.4, 0.7, 1.0] };
+const NBR_AXIS: AxisRange = { scale: 'nbr', min: -0.6, max: 1.0, splits: [-0.6, -0.2, 0.2, 0.6, 1.0] };
 const FIRST_YEAR = 2018;
 const LAST_YEAR = 2025;
 const HEIGHT = 150;
 const FONT = '11px "IBM Plex Mono", ui-monospace, monospace';
-const GRID = 'rgba(242, 243, 238, 0.08)';
-const BAND_FILL = 'rgba(200, 243, 106, 0.14)';
-const BAND_EDGE = 'rgba(200, 243, 106, 0.42)';
-const CURSOR_LINE = '1px solid rgba(242, 243, 238, 0.32)';
+
+/**
+ * Series colours, checked with the dataviz validator on the card surface #FAFAF6 (light mode): inside the
+ * lightness band, above the chroma floor, CVD ΔE 19.6 (deutan), normal-vision ΔE 26.9, both ≥ 3:1 contrast.
+ */
+const NDVI_COLOR = '#2b7a4b';
+const NBR_COLOR = '#8a63d2';
+/** Literal palette for canvas paint (twins of the index.css tokens paper, ink-3, ink, Signal Lime). */
+const PAPER = '#fafaf6';
+const INK_3 = '#5c6761';
+const GRID = 'rgba(11, 13, 12, 0.08)';
+const BAND_FILL = 'rgba(200, 243, 106, 0.45)';
+const BAND_EDGE = 'rgba(11, 13, 12, 0.4)';
+const CURSOR_LINE = '1px solid rgba(11, 13, 12, 0.32)';
 const TIP_CLASS =
-  'pointer-events-none absolute top-1 left-0 z-10 min-w-[8.5rem] rounded-md border bg-raised px-2 py-1.5 text-[11px] leading-4 text-ivory shadow-lg shadow-black/40';
+  'pointer-events-none absolute top-1 left-0 z-10 min-w-[9rem] rounded-lg border border-ink/10 bg-paper/95 px-2.5 py-2 text-[11px] leading-4 text-ink shadow-[0_6px_20px_rgb(11_13_12/0.12)] backdrop-blur-sm';
 
 /** uPlot series index → line. */
 const S_NDVI = 1;
@@ -42,8 +60,8 @@ export interface PreparedSeries {
 }
 
 const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const offScale = (v: number | null): boolean => v !== null && (v < Y_MIN || v > Y_MAX);
-const clampY = (v: number | null): number | null => (v === null ? null : Math.min(Y_MAX, Math.max(Y_MIN, v)));
+const offScale = (v: number | null, a: AxisRange): boolean => v !== null && (v < a.min || v > a.max);
+const clampTo = (v: number | null, a: AxisRange): number | null => (v === null ? null : Math.min(a.max, Math.max(a.min, v)));
 const fmtValue = (v: number | null): string => (v === null ? '—' : formatFixed(v, 2));
 
 /** Puts the points on a continuous year axis; missing years become nulls (gaps). */
@@ -71,8 +89,8 @@ export function prepareSeries(series: readonly SeriesPoint[] | null | undefined)
 }
 
 function aligned(d: PreparedSeries): uPlot.AlignedData {
-  // Drawn values are clamped to the axis; the raw ones stay in PreparedSeries for the tooltip.
-  return [d.years, d.ndvi.map(clampY), d.nbr.map(clampY)];
+  // Drawn values are clamped to their axis; the raw ones stay in PreparedSeries for the tooltip.
+  return [d.years, d.ndvi.map((v) => clampTo(v, NDVI_AXIS)), d.nbr.map((v) => clampTo(v, NBR_AXIS))];
 }
 
 export function SeriesChart({
@@ -88,10 +106,14 @@ export function SeriesChart({
   const band = breakYear !== null && Number.isFinite(breakYear) ? breakYear : null;
 
   if (!series?.length) {
-    return <EmptyState title="No yearly series" reason="The run sent no NDVI or NBR values for this patch." />;
+    return (
+      <EmptyState sketch="spectral" title="No yearly series" reason="The run sent no NDVI or NBR values for this patch." />
+    );
   }
   if (!hasValues) {
-    return <EmptyState title="No yearly values" reason="Every summer had too few clear scenes at this patch." />;
+    return (
+      <EmptyState sketch="snow" title="No yearly values" reason="Every summer had too few clear scenes at this patch." />
+    );
   }
   return (
     <div>
@@ -104,25 +126,25 @@ export function SeriesChart({
 
 function Legend({ band }: { band: boolean }) {
   return (
-    <div className="mb-1.5 flex items-center gap-4 text-xs leading-4 text-ivory" aria-hidden>
-      <span className="flex items-center gap-1.5">
-        <svg width="22" height="10" viewBox="0 0 22 10">
-          <line x1="1" y1="5" x2="21" y2="5" stroke={BRAND.ivory} strokeWidth="2" />
-          <circle cx="11" cy="5" r="3.25" fill={BRAND.ivory} />
+    <div className="mb-2 flex h-4 min-w-0 items-center gap-3.5 text-[12px] leading-4 font-semibold text-ink" aria-hidden>
+      <span className="flex shrink-0 items-center gap-1.5">
+        <svg width="22" height="10" viewBox="0 0 22 10" className="shrink-0">
+          <line x1="1" y1="5" x2="21" y2="5" stroke={NDVI_COLOR} strokeWidth="2" strokeLinecap="round" />
+          <circle cx="11" cy="5" r="3.5" fill={NDVI_COLOR} stroke={PAPER} strokeWidth="1.5" />
         </svg>
-        NDVI
+        NDVI <span className="font-normal text-ink-3">(left)</span>
       </span>
-      <span className="flex items-center gap-1.5">
-        <svg width="22" height="10" viewBox="0 0 22 10">
-          <line x1="1" y1="5" x2="21" y2="5" stroke={BRAND.satellite} strokeWidth="2" strokeDasharray="5 4" />
-          <circle cx="11" cy="5" r="3" fill={BRAND.panel} stroke={BRAND.satellite} strokeWidth="1.75" />
+      <span className="flex shrink-0 items-center gap-1.5">
+        <svg width="22" height="10" viewBox="0 0 22 10" className="shrink-0">
+          <line x1="1" y1="5" x2="21" y2="5" stroke={NBR_COLOR} strokeWidth="2" strokeDasharray="5 4" />
+          <circle cx="11" cy="5" r="3" fill={PAPER} stroke={NBR_COLOR} strokeWidth="1.75" />
         </svg>
-        NBR
+        NBR <span className="font-normal text-ink-3">(right)</span>
       </span>
       {band ? (
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-3.5 rounded-[2px] border border-signal/50 bg-signal/15" />
-          Loss window
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="h-3 w-3.5 shrink-0 rounded-[3px] border border-dashed border-ink/45 bg-signal/50" />
+          <span className="line">Loss window</span>
         </span>
       ) : null}
     </div>
@@ -227,20 +249,33 @@ function Plot({ data, breakYear }: { data: PreparedSeries; breakYear: number | n
 }
 
 function makeOptions(width: number, live: { current: Live }, tip: HTMLDivElement): uPlot.Options {
-  // Regular points only where the value is on the axis; off-axis values get a triangle (draw hook).
+  // Regular points only where the value is on its axis; off-axis values get a triangle (draw hook).
   const pointsOn = (si: number) => (): number[] => {
     const raw = si === S_NDVI ? live.current.data.ndvi : live.current.data.nbr;
+    const axis = si === S_NDVI ? NDVI_AXIS : NBR_AXIS;
     const idx: number[] = [];
     raw.forEach((v, i) => {
-      if (v !== null && !offScale(v)) idx.push(i);
+      if (v !== null && !offScale(v, axis)) idx.push(i);
     });
     return idx;
   };
+  const yAxis = (a: AxisRange, side: 1 | 3, grid: boolean): uPlot.Axis => ({
+    scale: a.scale,
+    side,
+    stroke: INK_3,
+    font: FONT,
+    size: 38,
+    gap: 6,
+    grid: { show: grid, stroke: GRID, width: 1 },
+    ticks: { show: false },
+    splits: () => [...a.splits],
+    values: (_u, splits) => splits.map((v) => formatFixed(v, 1)),
+  });
 
   return {
     width,
     height: HEIGHT,
-    padding: [10, 8, 0, 0],
+    padding: [10, 0, 0, 0],
     legend: { show: false },
     select: { show: false, left: 0, top: 0, width: 0, height: 0 },
     cursor: {
@@ -255,10 +290,11 @@ function makeOptions(width: number, live: { current: Live }, tip: HTMLDivElement
         return typeof x === 'number' ? [Math.round(u.valToPos(x, 'x')), top] : [left, top];
       },
       points: {
-        size: 10,
+        size: 11,
         width: 2,
-        stroke: (_u, si) => (si === S_NDVI ? BRAND.ivory : BRAND.satellite),
-        fill: (_u, si) => (si === S_NDVI ? BRAND.ivory : BRAND.panel),
+        // NDVI: a filled dot in a paper ring; NBR: a hollow ring, as on the lines
+        stroke: (_u, si) => (si === S_NDVI ? PAPER : NBR_COLOR),
+        fill: (_u, si) => (si === S_NDVI ? NDVI_COLOR : PAPER),
       },
     },
     scales: {
@@ -266,11 +302,12 @@ function makeOptions(width: number, live: { current: Live }, tip: HTMLDivElement
         time: false,
         range: (_u, min, max) => [Math.min(min, FIRST_YEAR) - 0.5, Math.max(max, LAST_YEAR) + 0.5],
       },
-      y: { auto: false, range: [Y_MIN, Y_MAX] },
+      ndvi: { auto: false, range: [NDVI_AXIS.min, NDVI_AXIS.max] },
+      nbr: { auto: false, range: [NBR_AXIS.min, NBR_AXIS.max] },
     },
     axes: [
       {
-        stroke: BRAND.satellite,
+        stroke: INK_3,
         font: FONT,
         size: 22,
         gap: 5,
@@ -283,43 +320,39 @@ function makeOptions(width: number, live: { current: Live }, tip: HTMLDivElement
         },
         // every year when there is room for "2018", every other year otherwise
         values: (u, splits) => {
-          const perYear = (u.width - 46) / Math.max(1, splits.length);
+          const perYear = (u.width - 2 * 38) / Math.max(1, splits.length); // minus both y axes
           const step = perYear < 31 ? 2 : 1;
           return splits.map((v) => (v % step === 0 ? String(v) : null));
         },
       },
-      {
-        stroke: BRAND.satellite,
-        font: FONT,
-        size: 38,
-        gap: 6,
-        grid: { show: true, stroke: GRID, width: 1 },
-        ticks: { show: false },
-        splits: () => [...Y_SPLITS],
-        values: (_u, splits) => splits.map((v) => formatFixed(v, 1)),
-      },
+      // the two y axes share grid lines (see the header), so only the left one draws them
+      yAxis(NDVI_AXIS, 3, true),
+      yAxis(NBR_AXIS, 1, false),
     ],
     series: [
       {},
       {
         label: 'NDVI',
-        stroke: BRAND.ivory,
+        scale: NDVI_AXIS.scale,
+        stroke: NDVI_COLOR,
         width: 2,
         spanGaps: false,
-        points: { show: true, size: 7, width: 1, stroke: BRAND.ivory, fill: BRAND.ivory, filter: pointsOn(S_NDVI) },
+        // a filled dot with a 2 px paper ring, so it stays legible where the lines cross
+        points: { show: true, size: 9, width: 2, stroke: PAPER, fill: NDVI_COLOR, filter: pointsOn(S_NDVI) },
       },
       {
         label: 'NBR',
-        stroke: BRAND.satellite,
+        scale: NBR_AXIS.scale,
+        stroke: NBR_COLOR,
         width: 2,
         dash: [5, 4],
         spanGaps: false,
         points: {
           show: true,
-          size: 7,
+          size: 8,
           width: 1.75,
-          stroke: BRAND.satellite,
-          fill: BRAND.panel,
+          stroke: NBR_COLOR,
+          fill: PAPER,
           dash: [],
           filter: pointsOn(S_NBR),
         },
@@ -333,7 +366,7 @@ function makeOptions(width: number, live: { current: Live }, tip: HTMLDivElement
   };
 }
 
-/** Translucent Signal Lime band from the summer before the break year to the break year. */
+/** Signal Lime wash between dashed ink edges, from the summer before the break year to the break year. */
 function drawLossWindow(u: uPlot, breakYear: number | null) {
   if (breakYear === null) return;
   const { left, top, width, height } = u.bbox; // canvas pixels
@@ -345,22 +378,28 @@ function drawLossWindow(u: uPlot, breakYear: number | null) {
   ctx.save();
   ctx.fillStyle = BAND_FILL;
   ctx.fillRect(a, top, b - a, height);
-  ctx.fillStyle = BAND_EDGE;
-  ctx.fillRect(Math.round(a), top, px, height);
-  ctx.fillRect(Math.round(b) - px, top, px, height);
+  ctx.strokeStyle = BAND_EDGE;
+  ctx.lineWidth = px;
+  ctx.setLineDash([3 * px, 3 * px]);
+  ctx.beginPath();
+  for (const x of [Math.round(a) + px / 2, Math.round(b) - px / 2]) {
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, top + height);
+  }
+  ctx.stroke();
   ctx.restore();
 }
 
-/** A small triangle on the axis edge for a value the fixed axis cannot show (e.g. NBR after a fire). */
+/** A small triangle on the plot edge for a value its fixed axis cannot show (e.g. NBR after a hot fire). */
 function drawOffScale(u: uPlot, d: PreparedSeries) {
   const ctx = u.ctx;
   const r = 4 * uPlot.pxRatio;
-  const mark = (raw: (number | null)[], color: string) => {
+  const mark = (raw: (number | null)[], axis: AxisRange, color: string) => {
     raw.forEach((v, i) => {
-      if (v === null || !offScale(v)) return;
-      const below = v < Y_MIN;
+      if (v === null || !offScale(v, axis)) return;
+      const below = v < axis.min;
       const x = u.valToPos(d.years[i], 'x', true);
-      const y = u.valToPos(below ? Y_MIN : Y_MAX, 'y', true);
+      const y = u.valToPos(below ? axis.min : axis.max, axis.scale, true);
       const base = below ? y - 1.7 * r : y + 1.7 * r;
       ctx.beginPath();
       ctx.moveTo(x - r, base);
@@ -372,8 +411,8 @@ function drawOffScale(u: uPlot, d: PreparedSeries) {
     });
   };
   ctx.save();
-  mark(d.nbr, BRAND.satellite);
-  mark(d.ndvi, BRAND.ivory);
+  mark(d.nbr, NBR_AXIS, NBR_COLOR);
+  mark(d.ndvi, NDVI_AXIS, NDVI_COLOR);
   ctx.restore();
 }
 
@@ -384,26 +423,41 @@ function el(tag: string, className: string, text?: string): HTMLElement {
   return e;
 }
 
+/** The series' mark in the tooltip: a filled dot for NDVI, a ring for NBR; an empty slot keeps rows aligned. */
+function key(kind: 'ndvi' | 'nbr' | 'none'): HTMLElement {
+  const k = el('span', 'inline-block size-2 shrink-0 rounded-full');
+  if (kind === 'ndvi') k.style.backgroundColor = NDVI_COLOR;
+  if (kind === 'nbr') k.style.boxShadow = `inset 0 0 0 1.5px ${NBR_COLOR}`;
+  return k;
+}
+
 function renderTip(tip: HTMLElement, live: Live, i: number) {
   const { data, breakYear } = live;
   const year = data.years[i];
   const ndvi = data.ndvi[i];
   const nbr = data.nbr[i];
 
-  const head = el('div', 'mb-1 flex items-baseline justify-between gap-3');
-  head.append(el('span', 'num font-semibold text-ivory', String(year)));
-  if (year === breakYear) head.append(el('span', 'font-semibold text-signal', 'Loss year'));
+  const head = el('div', 'mb-1.5 flex items-center justify-between gap-3');
+  head.append(el('span', 'num text-[12px] font-semibold text-ink', String(year)));
+  if (year === breakYear) {
+    head.append(el('span', 'rounded-full bg-signal px-1.5 text-[10.5px] leading-4 font-bold whitespace-nowrap text-ink', 'Loss year'));
+  }
 
-  const grid = el('div', 'grid grid-cols-[auto_auto] items-baseline gap-x-3 gap-y-px');
-  const row = (label: string, value: string) =>
-    grid.append(el('span', 'text-satellite', label), el('span', 'num text-right text-ivory', value));
-  row('NDVI', fmtValue(ndvi));
-  row('NBR', fmtValue(nbr));
-  row('Clear scenes', data.nObs[i] === null ? '—' : formatInt(data.nObs[i]));
+  const grid = el('div', 'grid grid-cols-[auto_auto] items-baseline gap-x-4 gap-y-0.5');
+  const row = (k: HTMLElement, label: string, value: string) => {
+    const l = el('span', 'flex items-center gap-1.5 whitespace-nowrap text-ink-3');
+    l.append(k, label);
+    grid.append(l, el('span', 'num text-right text-ink', value));
+  };
+  row(key('ndvi'), 'NDVI', fmtValue(ndvi));
+  row(key('nbr'), 'NBR', fmtValue(nbr));
+  row(key('none'), 'Clear scenes', data.nObs[i] === null ? '—' : formatInt(data.nObs[i]));
 
   const notes: HTMLElement[] = [];
-  if (ndvi === null || nbr === null) notes.push(el('p', 'mt-1 text-satellite', 'Too few clear scenes'));
-  if (offScale(ndvi) || offScale(nbr)) notes.push(el('p', 'mt-1 text-satellite', 'Beyond the axis'));
+  if (ndvi === null || nbr === null) notes.push(el('p', 'mt-1.5 whitespace-nowrap text-ink-3', 'Too few clear scenes'));
+  if (offScale(ndvi, NDVI_AXIS) || offScale(nbr, NBR_AXIS)) {
+    notes.push(el('p', 'mt-1.5 whitespace-nowrap text-ink-3', 'Beyond the axis'));
+  }
   tip.replaceChildren(head, grid, ...notes);
 }
 
@@ -422,6 +476,20 @@ function moveTip(u: uPlot, tip: HTMLDivElement, live: Live) {
   const x = u.valToPos(live.data.years[i], 'x');
   const w = tip.offsetWidth;
   const plotWidth = u.over.clientWidth;
-  const tx = x + 12 + w <= plotWidth ? x + 12 : Math.max(0, x - 12 - w);
+  // Beside the hovered year, never over it: inside the plot if it fits, else reaching over an axis's labels.
+  const gutterL = u.over.offsetLeft;
+  const gutterR = Math.max(0, u.width - gutterL - plotWidth);
+  const right = x + 12;
+  const left = x - 12 - w;
+  const tx =
+    right + w <= plotWidth
+      ? right
+      : left >= 0
+        ? left
+        : right + w <= plotWidth + gutterR
+          ? right
+          : left >= -gutterL
+            ? left
+            : Math.max(-gutterL, plotWidth + gutterR - w);
   tip.style.transform = `translateX(${Math.round(tx)}px)`;
 }

@@ -1,5 +1,6 @@
-// API contract with the FastAPI server (FRONTEND_BRIEF §5, SPEC §12.2).
+// API contract with the FastAPI server (FRONTEND_BRIEF v1.1 §5, SPEC §12.2, server/app.py).
 // Patch field names match the server exactly. Change a field only together with vexi1es.
+// Fields typed `| null` can arrive as null from the pipeline: the UI shows "not available" for them.
 // Relative imports only: web/mock/plugin.ts imports this file under Node.
 import type * as GeoJSON from 'geojson';
 
@@ -14,13 +15,13 @@ export interface PatchProps {
   year: number; // 2019–2025: loss became visible between summer year-1 and summer year
   area: number; // hectares (computed in UTM 42N)
   presumed_cause: Cause;
-  district: string;
+  district: string | null;
   protected_area: string | null;
-  dist_road_m: number;
-  dist_water_m: number;
-  elev_m: number;
-  slope_deg: number;
-  northness: number;
+  dist_road_m: number | null;
+  dist_water_m: number | null;
+  elev_m: number | null;
+  slope_deg: number | null;
+  northness: number | null;
   priority_score: number;
   priority_level: Level;
   priority_reasons: string; // ready-made string, shown as is
@@ -31,23 +32,24 @@ export interface PatchProps {
   cause_detail: 'construction' | null; // UI: "Clearing for construction"
   cause_conf: Conf;
   ndvi_before: number;
-  ndvi_after: number;
+  ndvi_after: number | null;
   d_ndvi: number;
-  d_nbr: number;
-  d_ndbi: number;
-  d_brightness: number;
+  d_nbr: number | null;
+  d_ndbi: number | null;
+  d_brightness: number | null;
   firms_count: number;
   firms_nearest_date: string | null; // ISO date
   hansen_overlap: number; // 0–1
   hansen_year: number | null;
   n_obs_min: number;
   method_version: string;
-  // May arrive later (P2); the UI must not break without them:
+  /** Possible false alarms, e.g. "possible_grass_drought". Flagged patches sort last. */
+  flags?: string[];
+  // May arrive later (P2, §3.7); the UI must not break without them:
   lost_type?: number;
   lost_type_share?: number;
   lost_type_p?: number;
   type_2025?: number;
-  flags?: string[]; // pitch-simulation proposal, e.g. "possible_grass_drought"
 }
 
 export type PatchFeature = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon, PatchProps>;
@@ -57,9 +59,9 @@ export type PatchCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSO
 
 export interface SeriesPoint {
   year: number; // 2018–2025
-  ndvi: number | null; // null = too few clear scenes that summer
+  ndvi: number | null; // null = too few clear scenes that summer (a gap in the line)
   nbr: number | null;
-  n_obs: number;
+  n_obs: number | null;
 }
 
 export interface ChecklistItem {
@@ -71,7 +73,7 @@ export interface ChecklistItem {
 export interface PatchDetail {
   feature: PatchFeature;
   series: SeriesPoint[];
-  break_year: number; // highlighted on the chart
+  break_year: number; // always equals feature.properties.year
   checklist: ChecklistItem[];
 }
 
@@ -81,21 +83,43 @@ export interface LegendItem {
   value: string;
   color: string;
   label: string;
+  pattern?: 'hatch';
 }
 
 export interface LayerInfo {
-  id: string; // 'truecolor_2018' | 'forest_2018' | 'loss_year' | ...
+  id: string; // 'truecolor_2018' | 'forest_2018' | 'loss_2018_2025' | ...
   title: string;
-  tiles: string; // "/tiles/loss_year/{z}/{x}/{y}.png"
+  tiles: string; // "/tiles/forest_2018/{z}/{x}/{y}.png"
+  tileSize: 256 | 512;
+  minzoom: number;
+  maxzoom: number;
+  bounds: [number, number, number, number]; // [W, S, E, N]
+  legend_kind: 'categorical' | 'gradient';
+  /** Colours and hatching are baked into the tiles; this only describes them. May be empty. */
   legend: LegendItem[];
   attribution: string;
 }
 
+export interface UnitProps {
+  name: string; // canonical English name: same as PatchProps.district / protected_area, Stats and ExportArea.name
+  kind: 'district' | 'protected_area';
+  osm_id: string; // "R2120216"
+  name_local: string; // name from OSM
+}
+
+export type UnitCollection = GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, UnitProps>;
+
 export interface Meta {
-  districts: GeoJSON.FeatureCollection; // OSM boundaries (approximate)
-  protected_areas: GeoJSON.FeatureCollection; // OSM outlines
+  districts: UnitCollection; // OSM boundaries (approximate)
+  protected_areas: UnitCollection; // OSM outlines
   years: { base: number; loss: number[] }; // { base: 2018, loss: [2019, ..., 2025] }
-  sensor: { name: string; level: 'L1C' | 'L2A'; window: string; area_crs: string };
+  sensor: {
+    name: string;
+    level: 'L1C' | 'L2A';
+    window: string;
+    area_crs: string;
+    caption: string; // "Sentinel-2 L1C, Jul–Aug 2018 and 2025, areas in EPSG:32642"
+  };
   layers: LayerInfo[];
   priority_rule: string; // one line above the Loss sites list
   method_version: string;
@@ -105,15 +129,25 @@ export interface Meta {
 
 // ---------------------------------------------------------------- 5.4 Stats
 
+export interface StatsUnit {
+  unit: string;
+  unit_type: 'district' | 'protected_area';
+  forest_2018_ha: number | null;
+  forest_2025_ha: number | null;
+  analysed_share: number | null; // 0–1
+}
+
 export interface Stats {
+  /** null until the pipeline has written stats.json */
   summary: {
-    forest_2018_ha: number;
-    forest_2025_ha: number;
+    forest_2018_ha: number | null;
+    forest_2025_ha: number | null;
     loss_ha: number;
-    loss_pct_forest_2018: number;
+    loss_pct_forest_2018: number | null;
     patches: number;
-    analysed_share: number; // share of the area with enough clear scenes
-  };
+    analysed_share: number | null; // share of the area with enough clear scenes
+  } | null;
+  units: StatsUnit[];
   by_year: { year: number; loss_ha: number; patches: number }[];
   by_cause: { cause: Cause; loss_ha: number; patches: number }[];
   by_unit: { unit: string; unit_type: 'district' | 'protected_area'; year: number; loss_ha: number }[];
@@ -122,9 +156,10 @@ export interface Stats {
 // ---------------------------------------------------------------- 5.5 Validation
 
 export interface Metric {
-  value: number | null;
+  value: number | null; // 0–1
   lo: number | null;
   hi: number | null;
+  /** present for precision, recall, ua, pa and missed_share when measured; never for F1 */
   k?: number;
   n?: number;
   status: 'measured' | 'not_measured' | 'n_too_small';
@@ -145,6 +180,7 @@ export interface Validation {
   labels_csv: string; // link to the labels CSV
   limitations: string[];
   command: string; // command that reproduces these numbers
+  types?: Record<string, unknown>; // P2 (§3.7): format to agree with vexi1es; no block without it
 }
 
 // ---------------------------------------------------------------- 5.6 Export
@@ -160,4 +196,4 @@ export interface ExportRequest {
   period: { from: number; to: number }; // loss years, e.g. { from: 2021, to: 2025 }
   causes?: Cause[];
 }
-// POST /api/export -> application/zip
+// POST /api/export -> 200 application/zip (file name in Content-Disposition) or 422 { detail: string }

@@ -49,6 +49,8 @@ export interface UiState {
   setShowPatches(on: boolean): void;
   setBasemap(id: string): void;
   setOverlay(id: string, on: boolean): void;
+  /** Map tabs: show this one overlay (null = only the true-colour background). */
+  setOverlayOnly(id: string | null): void;
   /** Enter polygon drawing (closes the export dialog; reopens it after when asked). */
   startDrawing(returnToExport?: boolean): void;
   /** Leave drawing. A polygon becomes the area; null means cancelled (area unchanged). */
@@ -97,6 +99,7 @@ export const useUi = create<UiState>()((set, get) => ({
   setShowPatches: (showPatches) => set({ showPatches }),
   setBasemap: (basemap) => set({ basemap }),
   setOverlay: (id, on) => set((s) => ({ overlays: { ...s.overlays, [id]: on } })),
+  setOverlayOnly: (id) => set({ overlays: id ? { [id]: true } : {} }),
   startDrawing: (returnToExport = false) =>
     set({ drawing: true, drawReturnToExport: returnToExport, exportOpen: false }),
   finishDrawing: (geometry) => {
@@ -108,6 +111,8 @@ export const useUi = create<UiState>()((set, get) => ({
       exportOpen: reopen,
     });
   },
-  setExportOpen: (exportOpen) => set({ exportOpen }),
+  // Opening the export dialog ends any drawing in progress (the polygon would be lost behind the dialog).
+  setExportOpen: (exportOpen) =>
+    set(exportOpen ? { exportOpen, drawing: false, drawReturnToExport: false } : { exportOpen }),
   resetFilters: (years) => set({ period: fullPeriod(years), causes: [...CAUSE_ORDER], area: null }),
 }));

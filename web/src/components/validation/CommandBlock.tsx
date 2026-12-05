@@ -1,4 +1,5 @@
-// Reproduce: the command that regenerates these numbers, in mono, with Copy (toast "Command copied").
+// Reproduce: the command that regenerates these numbers, as the deck's terminal (slide 09): an ink window with
+// three dots, a lime prompt and the command in mono, with a lime Copy button (toast "Command copied").
 import { useEffect, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { toast } from 'sonner';
@@ -53,9 +54,25 @@ export function CommandBlock({ command }: { command: string }) {
   const parts = command.split(/(\s+)/);
 
   return (
-    <div className="flex items-start gap-3 rounded-xl border bg-panel py-2 pr-2 pl-4">
-      <pre className="min-w-0 flex-1 overflow-x-auto py-1 font-mono text-[13px] leading-6 whitespace-pre-wrap text-ivory 2xl:text-sm">
-        <span aria-hidden className="text-satellite select-none">
+    <div className="flex h-full min-w-0 flex-col rounded-3xl bg-ink">
+      <div className="flex items-center justify-between gap-4 pt-4 pr-4 pl-6">
+        <span aria-hidden className="flex items-center gap-2">
+          <span className="size-3 rounded-full bg-ivory/25" />
+          <span className="size-3 rounded-full bg-ivory/25" />
+          <span className="size-3 rounded-full bg-signal" />
+        </span>
+        <Button
+          type="button"
+          onClick={() => void onCopy()}
+          aria-label={copied ? 'Command copied' : 'Copy command'}
+          className="h-9 rounded-full px-4 font-semibold transition-[background-color,transform] duration-(--duration-hover) hover:-translate-y-px focus-visible:border-signal focus-visible:ring-signal/40"
+        >
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
+      </div>
+      <pre className="min-w-0 overflow-x-auto px-6 pt-6 pb-8 font-mono text-[14px] leading-7 whitespace-pre-wrap text-ivory sm:pt-8 2xl:text-[15px]">
+        <span aria-hidden className="text-signal select-none">
           {'$ '}
         </span>
         <code>
@@ -70,16 +87,6 @@ export function CommandBlock({ command }: { command: string }) {
           )}
         </code>
       </pre>
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => void onCopy()}
-        aria-label={copied ? 'Command copied' : 'Copy command'}
-        className="shrink-0"
-      >
-        {copied ? <Check aria-hidden className="text-signal" /> : <Copy aria-hidden />}
-        {copied ? 'Copied' : 'Copy'}
-      </Button>
     </div>
   );
 }

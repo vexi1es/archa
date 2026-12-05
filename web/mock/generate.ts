@@ -15,13 +15,12 @@ import type {
   LayerInfo,
   LegendItem,
   Level,
-  Meta,
+  Meta as ApiMeta,
   Metric,
   PatchDetail,
-  PatchFeature,
-  PatchProps,
+  PatchProps as ApiPatchProps,
   SeriesPoint,
-  Stats,
+  Stats as ApiStats,
   Validation,
 } from '../src/api/types.ts';
 import {
@@ -49,6 +48,29 @@ import {
   type RasterModel,
   type Ring,
 } from './shared.ts';
+
+// The API allows null for these patch fields and for the stats summary; the generator always fills them.
+type Filled<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> };
+type PatchProps = Filled<
+  ApiPatchProps,
+  | 'district'
+  | 'dist_road_m'
+  | 'dist_water_m'
+  | 'elev_m'
+  | 'slope_deg'
+  | 'northness'
+  | 'ndvi_after'
+  | 'd_nbr'
+  | 'd_ndbi'
+  | 'd_brightness'
+>;
+type PatchFeature = GeoJSON.Feature<GeoJSON.Polygon | GeoJSON.MultiPolygon, PatchProps>;
+type ApiSummary = NonNullable<ApiStats['summary']>;
+type Stats = Omit<ApiStats, 'summary' | 'units'> & { summary: { [P in keyof ApiSummary]: NonNullable<ApiSummary[P]> } };
+type Meta = Omit<ApiMeta, 'districts' | 'protected_areas'> & {
+  districts: GeoJSON.FeatureCollection<AreaGeom>;
+  protected_areas: GeoJSON.FeatureCollection<AreaGeom>;
+};
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, 'data');
@@ -1208,8 +1230,8 @@ async function yearRamp(): Promise<string[]> {
   return FALLBACK_YEAR_RAMP;
 }
 
-const EOX_ATTRIBUTION =
-  'Mock basemap: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data)';
+// The true-colour mock tiles are procedural (mock/tiles.ts): no third-party imagery in dev either.
+const EOX_ATTRIBUTION = 'Mock true-colour layer generated for development (not Sentinel-2 imagery)';
 const MOCK_ATTRIBUTION = 'Mock layer generated for development';
 
 function buildMeta(world: World, ramp: string[]): MetaOut {
@@ -1253,23 +1275,23 @@ function buildMeta(world: World, ramp: string[]): MetaOut {
     sensor: {
       name: 'Sentinel-2',
       level: 'L1C',
-      window: 'Jul–Aug 2018 and 2025',
+      window: 'Jul–Aug', // as `archa serve` sends it; the years are in the caption
       area_crs: 'EPSG:32642',
       caption: 'Sentinel-2 L1C, Jul–Aug 2018 and 2025, areas in EPSG:32642',
     },
     layers: [
-      layer('truecolor_2018', 'True colour 2018', [], 'categorical', EOX_ATTRIBUTION, 0, 15),
-      layer('truecolor_2025', 'True colour 2025', [], 'categorical', EOX_ATTRIBUTION, 0, 15),
-      layer('forest_2018', 'Forest 2018', forestLegend, 'categorical', MOCK_ATTRIBUTION, 8, 18),
-      layer('forest_2025', 'Forest 2025', forestLegend, 'categorical', MOCK_ATTRIBUTION, 8, 18),
+      layer('truecolor_2018', 'True colour 2018', [], 'categorical', EOX_ATTRIBUTION, 5, 16),
+      layer('truecolor_2025', 'True colour 2025', [], 'categorical', EOX_ATTRIBUTION, 5, 16),
+      layer('forest_2018', 'Forest 2018', forestLegend, 'categorical', MOCK_ATTRIBUTION, 5, 16),
+      layer('forest_2025', 'Forest 2025', forestLegend, 'categorical', MOCK_ATTRIBUTION, 5, 16),
       layer(
         'loss_year',
         'Loss by year',
         YEARS.map((y, i) => ({ value: String(y), color: ramp[i], label: String(y) })),
         'categorical',
         MOCK_ATTRIBUTION,
-        8,
-        18,
+        5,
+        16,
       ),
       layer(
         'dndvi_2018_2025',
@@ -1283,8 +1305,8 @@ function buildMeta(world: World, ramp: string[]): MetaOut {
         ],
         'gradient',
         MOCK_ATTRIBUTION,
-        8,
-        18,
+        5,
+        16,
       ),
       layer(
         'hansen_loss',
@@ -1292,8 +1314,8 @@ function buildMeta(world: World, ramp: string[]): MetaOut {
         [{ value: '1', color: '#f2f3ee', label: 'Hansen GFC loss' }],
         'categorical',
         MOCK_ATTRIBUTION,
-        8,
-        18,
+        5,
+        16,
       ),
     ],
     priority_rule: PRIORITY_RULE,

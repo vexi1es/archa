@@ -76,7 +76,7 @@
   "sensor": {
     "name": "Sentinel-2",
     "level": "L1C",
-    "window": "Jul–Aug 2018 and 2025",
+    "window": "Jul–Aug",
     "area_crs": "EPSG:32642",
     "caption": "Sentinel-2 L1C, Jul–Aug 2018 and 2025, areas in EPSG:32642"
   },
@@ -86,10 +86,10 @@
       "title": "True colour 2018",
       "tiles": "/tiles/truecolor_2018/{z}/{x}/{y}.png",
       "legend": [],
-      "attribution": "Mock basemap: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data)",
+      "attribution": "Mock true-colour layer generated for development (not Sentinel-2 imagery)",
       "tileSize": 256,
-      "minzoom": 0,
-      "maxzoom": 15,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "categorical"
     },
@@ -98,10 +98,10 @@
       "title": "True colour 2025",
       "tiles": "/tiles/truecolor_2025/{z}/{x}/{y}.png",
       "legend": [],
-      "attribution": "Mock basemap: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data)",
+      "attribution": "Mock true-colour layer generated for development (not Sentinel-2 imagery)",
       "tileSize": 256,
-      "minzoom": 0,
-      "maxzoom": 15,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "categorical"
     },
@@ -116,8 +116,8 @@
       ],
       "attribution": "Mock layer generated for development",
       "tileSize": 256,
-      "minzoom": 8,
-      "maxzoom": 18,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "categorical"
     },
@@ -132,8 +132,8 @@
       ],
       "attribution": "Mock layer generated for development",
       "tileSize": 256,
-      "minzoom": 8,
-      "maxzoom": 18,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "categorical"
     },
@@ -152,8 +152,8 @@
       ],
       "attribution": "Mock layer generated for development",
       "tileSize": 256,
-      "minzoom": 8,
-      "maxzoom": 18,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "categorical"
     },
@@ -170,8 +170,8 @@
       ],
       "attribution": "Mock layer generated for development",
       "tileSize": 256,
-      "minzoom": 8,
-      "maxzoom": 18,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "gradient"
     },
@@ -184,14 +184,14 @@
       ],
       "attribution": "Mock layer generated for development",
       "tileSize": 256,
-      "minzoom": 8,
-      "maxzoom": 18,
+      "minzoom": 5,
+      "maxzoom": 16,
       "bounds": [67.9,39.52,71.27,42.3],
       "legend_kind": "categorical"
     }
   ],
   "priority_rule": "Priority: protected area +2, slope ≥ 25° +1, near water +1, 2023 or later +1, area ≥ 1 ha +1, high confidence +1",
   "method_version": "0.1.0",
-  "build": { "commit": "mock", "built_at": "2026-12-05T13:05:53.011Z" },
-  "attribution": ["Copernicus Sentinel-2 data (mock: layers generated for development)","Boundaries © OpenStreetMap contributors, ODbL 1.0","Hansen/UMD/Google/USGS/NASA Global Forest Change (mock layer)","Mock basemap: Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data)"]
+  "build": { "commit": "mock", "built_at": "2026-12-05T14:03:12.545Z" },
+  "attribution": ["Copernicus Sentinel-2 data (mock: layers generated for development)","Boundaries © OpenStreetMap contributors, ODbL 1.0","Hansen/UMD/Google/USGS/NASA Global Forest Change (mock layer)","Mock true-colour layer generated for development (not Sentinel-2 imagery)"]
 }

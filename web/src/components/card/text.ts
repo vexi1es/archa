@@ -10,6 +10,9 @@ export const CONF_LABEL: Record<Conf, string> = {
   low: 'Low confidence',
 };
 
+/** Under the presumed cause, as on the deck: the cause is a guess until someone checks on the ground. */
+export const CAUSE_CAPTION = 'Causes are presumed · field check needed';
+
 /** A hyphen used as a minus sign becomes a true minus: "-0.37" → "−0.37". Other text is left alone. */
 export function typographicMinus(s: string): string {
   return s.replace(/(^|[\s(=≤≥<>])-(?=\.?\d)/g, `$1${MINUS}`);
@@ -54,24 +57,24 @@ function monthWindow(w: string): string {
   return a === b ? a : `${a}–${b}`;
 }
 
-function joinYears(years: readonly number[]): string {
-  if (years.length <= 1) return years.map(String).join('');
-  return `${years.slice(0, -1).join(', ')} and ${years[years.length - 1]}`;
-}
-
 /**
- * Sensor, dates and CRS under the snapshots (jury rule, brief §3.1 / §10), as comma-joined parts:
- * ["Sentinel-2 L1C", "Jul–Aug 2018 and 2025", "EPSG:32642"]. Built from meta.sensor; a window that
- * already names years is used as is. Empty when meta has no sensor.
+ * Caption under the snapshot pair, brief v1.1 §3.2: "Sentinel-2 {level}, Jul–Aug 2018 / 2025", as comma-joined
+ * parts ["Sentinel-2 L1C", "Jul–Aug 2018 / 2025"]. The months come from meta.sensor.window ("Jul–Aug" from
+ * `archa serve`; years in it are ignored), the years from the two true-colour layers. Empty without a sensor.
  */
 export function snapshotCaption(sensor: Meta['sensor'] | null | undefined, years: readonly number[]): string[] {
   if (!sensor) return [];
   const name = (sensor.name ?? '').trim();
   const level = (sensor.level ?? '').trim();
   const instrument = level && !name.includes(level) ? `${name} ${level}`.trim() : name;
-  const w = (sensor.window ?? '').trim();
-  const when = /\b(19|20)\d{2}\b/.test(w) ? w : [monthWindow(w), joinYears(years)].filter(Boolean).join(' ');
-  return [instrument, when, (sensor.area_crs ?? '').trim()].filter(Boolean);
+  const months = monthWindow(
+    (sensor.window ?? '')
+      .replace(/\b(19|20)\d{2}\b/g, ' ')
+      .replace(/\b(and|to)\b|[,/]/g, ' ')
+      .replace(/\s+/g, ' '),
+  );
+  const when = [months, years.join(' / ')].filter(Boolean).join(' ');
+  return [instrument, when].filter(Boolean);
 }
 
 /** Google Earth on the patch centre (view only: nothing is sent back to Archa). */

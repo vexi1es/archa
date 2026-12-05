@@ -1,15 +1,16 @@
-// Three screens (decision D33) on the URL hash, so FastAPI only has to serve index.html.
+// Three screens (decision D33) on the URL hash: #/map, #/validation, #/about (brief v1.1 §2), so FastAPI only
+// has to serve index.html. No hash, "#/" or anything unknown is the map.
 import { useSyncExternalStore } from 'react';
 
 export type Route = 'map' | 'validation' | 'about';
 export const ROUTES: { id: Route; label: string; hash: string }[] = [
-  { id: 'map', label: 'Map', hash: '#/' },
+  { id: 'map', label: 'Map', hash: '#/map' },
   { id: 'validation', label: 'Validation', hash: '#/validation' },
   { id: 'about', label: 'About', hash: '#/about' },
 ];
 
 function current(): Route {
-  const h = window.location.hash.replace(/^#\/?/, '');
+  const h = window.location.hash.replace(/^#\/?/, '').replace(/[/?].*$/, '');
   return h === 'validation' || h === 'about' ? h : 'map';
 }
 
