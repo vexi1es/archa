@@ -2,7 +2,7 @@
 
 Tool: Claude Code (Anthropic; model Claude Opus 5.5, `claude-opus-5-5`), used on 5 and 6 December 2026.
 
-In short: the AI assistant drafted the code of every module and the first drafts of the documents in this repository, and gave a blind AI reading of 100 sample points on the evening of 5 December. People decided what to build and what counts as a pass, ran the pipeline, read its outputs and label the validation points by hand. No AI model runs inside the product. No accuracy number in the README is taken from an AI label: AI labels appear only in a paragraph marked "AI reviewer (experiment, not validation)".
+In short: the AI assistant drafted the code of every module and the first drafts of the documents in this repository, and gave a blind AI reading of 100 sample points on the evening of 5 December. People decided what to build and what counts as a pass, ran the pipeline, read its outputs and label the validation points by hand. Three pretrained AI models made by Google run inside the data path (Cloud Score+, Dynamic World, AlphaEarth embeddings; see "AI models inside the product" below); the detection rule itself is not a trained model. No accuracy number in the README is taken from an AI label: AI labels appear only in a paragraph marked "AI reviewer (experiment, not validation)".
 
 Every fact below can be traced to the git history (`git log`), `docs/runs.md` or the files named. Where only the team can say what happened, the line starts with `TEAM-CONFIRM:`.
 
@@ -21,6 +21,8 @@ Every fact below can be traced to the git history (`git log`), `docs/runs.md` or
 | `server/`, `web/` | API, map, list, patch card, export, validation and about views | Design choices (palette, fonts, layout) | Screenshots at 1440 px and 390 px |
 | `tools/wayback_chips.py`, `tools/ai_label_report.py`, `tools/osm_roads.py`, `tools/make_blind_batch.py`, `tools/tally_blind_batch.py` | Image chips for the AI labeller, AI label summary, OSM roads, blind batch for people and its tally | Ran them | Blind batch reproducible byte for byte; key SHA-256 in `docs/runs.md` 22:28 |
 | Release files of the night of 5–6 December: `pipeline/archa/causes.py`, `tools/export_products.py`, `tools/make_geotiff.py`, `tools/rasterize_loss.py`, `tools/headline.py`, `tests/test_products.py`, `tests/test_headline.py`, `requirements.txt`, `README.md`, `LICENSE`, `docs/data_licences.md`, this file | Written by an AI agent working on its own overnight, from rules the team set (no new detection logic, AI labels never shown as validation) | TEAM-CONFIRM: who read the README and this file before submission, and what was corrected | Tests (`python -m pytest tests`), products re-opened with GDAL, a clean clone run from the README |
+| Night of 5–6 December, later files: `tools/embedding_change.py`, `tools/add_ai_evidence.py`, `tools/dw_trees_drop.py`, `tools/point_ai_tier.py`, `tools/accuracy_report.py`, `tools/morning_update.py`, `tools/make_geotiff.py`, `tools/demo_bundle.py`, `pipeline/archa/alerts.py`, `tools/watch_new_scenes.py`, `notebooks/archa_results.ipynb`, their tests, `docs/ACCURACY_REPORT.md` (generated), `docs/alerts.md` | Written by AI agents from rules the team set; the AI tier rule was committed before any human label inside v3 was read (amendment 17, commit 6f25ab0, 22:49) | TEAM-CONFIRM: who read these files | Tests; the tier and Dynamic World counts reproduced from `results/patch_ai_evidence.csv` |
+| Web app after the night merge (`server/`, `web/`, branch `night/app`) | Server, map, card, tour, validation, data and about pages; the Tailwind/shadcn redesign of `web/` is by a team member (commits by `zerosky1221`), later changes by AI agents | TEAM-CONFIRM: what the team member wrote by hand | Typecheck and build; screenshots at 1440 px and 390 px |
 | `docs/runs.md`, `docs/scoring_plan.md` | Text and tables from the session's commands and results | The decisions recorded there are the team's | Numbers traced to files in `results/` and `labels/` |
 
 TEAM-CONFIRM: which modules a person read line by line (name, file, what was checked or fixed). The core modules `gee/masks.py`, `gee/composites.py`, `sampling.py` and `baseline.py` have no recorded human line-by-line review yet.
@@ -37,6 +39,20 @@ TEAM-CONFIRM: which modules a person read line by line (name, file, what was che
 - The chips were downloaded by a script; Esri documents World Imagery for people collecting data, not for automated reading. This is why these labels are disclosed and not used as validation. The chips are not in this repository.
 - TEAM-CONFIRM: the chips were deleted and never published.
 - TEAM-CONFIRM: whether the AI's review of the calibration sheet and its tips for labellers reached the people before they labelled.
+
+## AI models inside the product
+
+| Model | Where | Output | Use | Not used for |
+|---|---|---|---|---|
+| Cloud Score+ S2_HARMONIZED V1 (Google) | `pipeline/archa/gee/masks.py` | `cs_cdf` per Sentinel-2 pixel | Pixels below 0.60 are masked before compositing | Deciding loss |
+| Dynamic World V1 (Google, WRI, National Geographic Society) | `pipeline/archa/improved.py`, `tools/dw_trees_drop.py` | P(trees), P(crops), P(built) per 10 m pixel | Tree, crop and settlement priors of the v3 rule (2018); per site `dw_trees_drop` (2018 minus 2025), shown only | Any accuracy number |
+| AlphaEarth Foundations Satellite Embedding V1 Annual (Google, Google DeepMind) | `tools/embedding_change.py`, `tools/add_ai_evidence.py` | `ai_change`, `ai_tier` per site | A second opinion shown with each site; people's precision by tier is a pre-registered secondary analysis (`docs/scoring_plan.md` amendment 17, commit 6f25ab0, 5 Dec 22:49) | Changing, filtering or ranking the map; validation |
+
+The tier means that an independent model also sees a change at a site. It does not mean the loss is real. 122 of 226 sites (72.37 ha) are "high", all in Bostanlyk (`results/patch_ai_evidence.csv`); in Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin site reaches "high", which does not mean those sites are wrong. Amendment 17 discloses that its author had seen how other cut-offs split the AI-read labels of S7 before choosing the rule; the AUC of 0.71 against those AI labels is AI against AI, not validation.
+
+## AI in the alert replay
+
+In the near-real-time alert replay of 19 July 2025 an AI model (Claude) looked at the before/after thumbnails of the 8 candidate sites and wrote a short note for each (`results/alerts/replay_2025-07-19/ai_preview.json`, `docs/alerts.md`). The notes are labelled as not validation and are used in no number.
 
 ## What people decided and did
 
