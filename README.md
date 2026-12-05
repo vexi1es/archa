@@ -4,7 +4,7 @@
 
 Archa turns Sentinel-2 summer images of Bostanlyk and Zaamin districts (Uzbekistan) into a short, ranked review queue of tree-cover loss sites for 2018–2025. Every site from 0.1 ha gets a year, a presumed cause and a field-check priority, and can be exported as GeoJSON, Shapefile, GeoPackage, GeoTIFF or CSV.
 
-**Result.** Plain NDVI differencing flags 34,305 ha as loss. Our rules cut that to 2,299 ha (v2) and then to **93.2 ha in 226 patches** (v3, the product): Bostanlyk 201 patches (88.3 ha), Zaamin 25 patches (4.9 ha). 73 % of the mapped area has the footprint of clearing for construction next to roads, which the task predicts for the Chimgan–Beldersay–Charvak zone. Every cause is presumed from satellite evidence and every site requires a field check.
+**Result.** Plain NDVI differencing flags 34,305 ha as loss. Our rules cut that to 2,299 ha (v2) and then to **93.2 ha in 226 patches** (v3, the product): Bostanlyk 201 patches (88.3 ha), Zaamin 25 patches (4.9 ha). This answers the brief, which names recreational construction among the threats and describes its footprint (tree cover → bare soil → built-up, falling NDVI, rising NDBI, close to OSM roads): 73 % of the mapped area (139 patches, 68.2 ha) carries exactly that evidence (`cause_group = construction`). Every cause is presumed from satellite evidence and every site requires a field check.
 
 > Screenshot: `docs/img/map.png` (added with the final app build).
 
@@ -117,7 +117,7 @@ Every rule was written in `docs/runs.md` before its own check points were drawn,
 ### How we differ from the task's data list
 
 - **Sentinel-2 L1C, not L2A.** In the Earth Engine collection `COPERNICUS/S2_SR_HARMONIZED`, July–August 2018 has too few L2A scenes for a 2018 baseline (see the table). Reprocessed L2A for 2018 is published on Copernicus Data Space; we did not download it. This is a deviation from the listed source.
-- **Landsat** enters only through Hansen Global Forest Change. **Sentinel-1** is not used; terrain shadow is masked with the Copernicus DEM, as the task allows. **GLAD and RADD** alerts are not used (no coverage at these latitudes).
+- **Landsat** enters only through Hansen Global Forest Change. **Sentinel-1** is not used; terrain shadow is masked with the Copernicus DEM, as the task allows. **GLAD and RADD** alerts are not used.
 - **Month of loss** is not estimated: with July–August composites only, the finest date is "between two summers" (`year_window`).
 
 ### Data sources and licences
