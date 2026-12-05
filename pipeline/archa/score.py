@@ -1,4 +1,4 @@
-"""Accuracy scoring after the labels are committed (docs/scoring_plan.md; SPEC §10.3, §11).
+"""Accuracy scoring after the labels are committed (docs/scoring_plan.md).
 
     PYTHONPATH=pipeline python -m archa.cli score            # uses the frozen labels/map_values.csv
     PYTHONPATH=pipeline python -m archa.cli score --resample # re-reads map values from Earth Engine first

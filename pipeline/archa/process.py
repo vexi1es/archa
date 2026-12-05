@@ -1,4 +1,4 @@
-"""Local processing of loss patches (SPEC §9.4 dating, §9.5 causes, §9.11 priority, §12.2 fields).
+"""Local processing of loss patches (README, Method step 5 and Patch attributes).
 
 Input: the per-patch table exported from Earth Engine (`archa patches`), one feature per
 patch with yearly means (ndvi_YYYY, nbr_YYYY, ndbi_YYYY, bsi_YYYY, bright_YYYY, nobs_YYYY),
@@ -55,7 +55,7 @@ def series(props, band):
 # ---------- dating ----------
 
 def date_patch(ndvi):
-    """Break year t*, its confidence and persistence (SPEC §9.4).
+    """Break year t*, its confidence and persistence (README, Patch attributes).
 
     t* is the summer with the largest NDVI drop after which NDVI stays below the
     pre-break mean by DELTA. year = t* means the change became visible between
@@ -98,7 +98,7 @@ def sens_slope(values):
 # ---------- causes and flags ----------
 
 def cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright):
-    """presumed_cause, cause_conf, cause_detail and the checklist of tested conditions (SPEC §9.5)."""
+    """presumed_cause, cause_conf, cause_detail and the checklist of tested conditions."""
     t = dating["year"]
 
     t0 = dating["prev"]  # last valid summer before the break
@@ -143,7 +143,7 @@ def cause_patch(p, dating, ndvi, nbr, ndbi, bsi, bright):
         cause, conf = "logging", "low"
     else:
         cause, conf = "natural_degradation", "low"
-    # Construction also needs an OSM road within 200 m (SPEC §9.5); without the road layer the rule does not fire.
+    # Construction also needs an OSM road within 200 m; without the road layer the rule does not fire.
     if cause == "logging" and c["Built-up rise (ΔNDBI >= 0.1 or ΔDynamic World built >= 0.2)"] and p.get("dist_road_m") is not None and p["dist_road_m"] <= 200:
         detail = "construction"
     if t == config.END_YEAR and conf == "high":
@@ -175,7 +175,7 @@ def flags_patch(p, dating, ndvi, evidence):
 # ---------- priority ----------
 
 def priority(patches):
-    """Points of SPEC §9.11, levels by rank (top 20 % High, next 30 % Medium), reasons as text."""
+    """Priority points (listed in priority_reasons), levels by rank (top 20 % High, next 30 % Medium), reasons as text."""
     for p in patches:
         pts, why = 0, []
         if p["protected_area"]:

@@ -1,6 +1,6 @@
 """Download OpenStreetMap roads (highway=*) for both districts from the Overpass API into data/osm/roads.geojson.
 
-OpenStreetMap data (c) OpenStreetMap contributors, ODbL. Used only for the construction hint of a patch (SPEC §9.5).
+OpenStreetMap data (c) OpenStreetMap contributors, ODbL. Used only for the construction hint of a patch.
 """
 import json
 import sys

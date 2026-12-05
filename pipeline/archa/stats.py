@@ -1,4 +1,4 @@
-"""Statistics (SPEC §9.8): forest area and analysed share per unit from the P0 assets, loss tables from the patches.
+"""Statistics: forest area and analysed share per unit from the P0 assets, loss tables from the patches.
 
 Net-area rule: every loss pixel belongs to exactly one patch with one year, so sums
 over units and years equal the raster total. Areas are reported "within the analysed territory".

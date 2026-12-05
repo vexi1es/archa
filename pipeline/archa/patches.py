@@ -1,4 +1,4 @@
-"""Loss patches and their yearly series (SPEC §9.4 "Dating, per patch", §9.5, §12.2).
+"""Loss patches and their yearly series (README, Method step 5 and Patch attributes).
 
 Two steps, so the free Earth Engine quota (150 EECU-hours a month) is enough:
 
