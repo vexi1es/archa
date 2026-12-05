@@ -110,7 +110,7 @@ export function ExportDialog() {
               Export loss sites
             </DialogTitle>
             <DialogDescription className="text-[13.5px] leading-5 text-ink-2">
-              One zip: the sites as GeoJSON, Shapefile and CSV, with a summary, attribution and metadata.
+              One zip: GeoJSON, Shapefile, CSV, KML for Google Earth, GPX for a GPS or phone.
             </DialogDescription>
           </div>
         </DialogHeader>
