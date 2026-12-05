@@ -6,6 +6,7 @@ Environment: ARCHA_OFFLINE=1 never calls Earth Engine; ARCHA_TILE_CACHE moves th
 import csv
 import io
 import json
+import mimetypes
 import os
 import subprocess
 import threading
@@ -31,6 +32,11 @@ TILE_CACHE = Path(os.environ.get("ARCHA_TILE_CACHE") or config.DATA / "tiles")  
 WEB_DIST = ROOT / "web" / "dist"
 OFFLINE = os.environ.get("ARCHA_OFFLINE") == "1"  # serve cached tiles only, never call Earth Engine
 EE_RETRY_AFTER_S = 60  # after an Earth Engine failure, do not try again for this long
+
+# Windows registries often map .mjs (the MapLibre worker) and even .js to text/plain; browsers then refuse the worker
+for _ext in (".js", ".mjs"):
+    mimetypes.add_type("text/javascript", _ext)
+mimetypes.add_type("image/svg+xml", ".svg")
 
 app = FastAPI(title="Archa API")
 
