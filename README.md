@@ -277,8 +277,8 @@ Per component: [`docs/ai_usage.md`](docs/ai_usage.md).
 |---|---|
 | `pipeline/archa/` | Earth Engine pipeline (`baseline`, `improved`, `patches`, `process`), scoring (`score.py`), cause groups (`causes.py`), CLI (`cli.py`) |
 | `server/`, `web/` | Local web app: FastAPI and React/MapLibre |
-| `tools/` | Offline tools: exports, GeoTIFFs, headline numbers, blind batch and tally, OSM roads |
-| `tests/` | Scorer, products and headline tests |
+| `tools/` | Exports, GeoTIFFs, headline numbers, accuracy report, blind batch and tally, morning update, AI evidence (Earth Engine), alerts, demo tile bundle, OSM roads |
+| `tests/` | Offline tests: scorer, products, headline, accuracy report, AI tier, alerts, morning update, statistics, demo bundle |
 | `notebooks/` | `archa_results.ipynb`: offline results notebook, committed with its outputs |
 | `labels/` | Sample designs, labels (people and AI, kept apart), map values at the points, blind batch |
 | `results/` | Every product and report |
