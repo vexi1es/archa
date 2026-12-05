@@ -438,8 +438,8 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
                 { label: 'Yes, loss', value: five?.yes ?? v3?.counts.correct, tone: 'yes' },
                 { label: 'No loss', value: five?.no ?? v3?.counts.false_alarms, tone: 'no' },
                 { label: 'Unclear', value: five?.unclear ?? v3?.counts.uncertain, tone: 'unclear' },
-                { label: 'Yes, read once', value: five?.yes_once ?? null },
-                { label: 'Yes, read twice', value: five?.yes_twice ?? null },
+                { label: 'Read once', value: five?.yes_once ?? null },
+                { label: 'Read twice', value: five?.yes_twice ?? null },
               ]}
             />
             <p className="text-[13px] leading-5 text-ink-3">
