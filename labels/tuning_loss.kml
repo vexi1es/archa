@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Archa tuning points</name>
+    <Placemark><name>T-001</name><Point><coordinates>70.096754,41.511464,0</coordinates></Point></Placemark>
+    <Placemark><name>T-002</name><Point><coordinates>69.978087,41.501672,0</coordinates></Point></Placemark>
+    <Placemark><name>T-003</name><Point><coordinates>70.07771,41.505355,0</coordinates></Point></Placemark>
+    <Placemark><name>T-004</name><Point><coordinates>70.003599,41.539222,0</coordinates></Point></Placemark>
+    <Placemark><name>T-005</name><Point><coordinates>70.037466,41.495923,0</coordinates></Point></Placemark>
+    <Placemark><name>T-006</name><Point><coordinates>69.876038,41.541557,0</coordinates></Point></Placemark>
+    <Placemark><name>T-007</name><Point><coordinates>70.143646,41.562308,0</coordinates></Point></Placemark>
+    <Placemark><name>T-008</name><Point><coordinates>70.023901,41.536886,0</coordinates></Point></Placemark>
+    <Placemark><name>T-009</name><Point><coordinates>70.038184,41.610997,0</coordinates></Point></Placemark>
+    <Placemark><name>T-010</name><Point><coordinates>69.894813,41.541647,0</coordinates></Point></Placemark>
+    <Placemark><name>T-011</name><Point><coordinates>70.073668,41.516494,0</coordinates></Point></Placemark>
+    <Placemark><name>T-012</name><Point><coordinates>69.930027,41.55611,0</coordinates></Point></Placemark>
+    <Placemark><name>T-013</name><Point><coordinates>69.96578,41.684749,0</coordinates></Point></Placemark>
+    <Placemark><name>T-014</name><Point><coordinates>70.066301,41.524579,0</coordinates></Point></Placemark>
+    <Placemark><name>T-015</name><Point><coordinates>69.925446,41.455948,0</coordinates></Point></Placemark>
+    <Placemark><name>T-016</name><Point><coordinates>70.099449,41.509847,0</coordinates></Point></Placemark>
+    <Placemark><name>T-017</name><Point><coordinates>70.089658,41.513081,0</coordinates></Point></Placemark>
+    <Placemark><name>T-018</name><Point><coordinates>70.088041,41.64666,0</coordinates></Point></Placemark>
+    <Placemark><name>T-019</name><Point><coordinates>70.098641,41.514967,0</coordinates></Point></Placemark>
+    <Placemark><name>T-020</name><Point><coordinates>70.136999,41.658159,0</coordinates></Point></Placemark>
+    <Placemark><name>T-021</name><Point><coordinates>69.94422,41.613782,0</coordinates></Point></Placemark>
+    <Placemark><name>T-022</name><Point><coordinates>70.144096,41.610997,0</coordinates></Point></Placemark>
+    <Placemark><name>T-023</name><Point><coordinates>70.100437,41.488467,0</coordinates></Point></Placemark>
+    <Placemark><name>T-024</name><Point><coordinates>70.035938,41.699301,0</coordinates></Point></Placemark>
+    <Placemark><name>T-025</name><Point><coordinates>69.889783,41.603361,0</coordinates></Point></Placemark>
+    <Placemark><name>T-026</name><Point><coordinates>70.055701,41.690318,0</coordinates></Point></Placemark>
+    <Placemark><name>T-027</name><Point><coordinates>70.030459,41.540569,0</coordinates></Point></Placemark>
+    <Placemark><name>T-028</name><Point><coordinates>70.126399,41.588809,0</coordinates></Point></Placemark>
+    <Placemark><name>T-029</name><Point><coordinates>70.12577,41.664357,0</coordinates></Point></Placemark>
+    <Placemark><name>T-030</name><Point><coordinates>69.950958,41.652948,0</coordinates></Point></Placemark>
+    <Placemark><name>T-031</name><Point><coordinates>70.084537,41.610368,0</coordinates></Point></Placemark>
+    <Placemark><name>T-032</name><Point><coordinates>70.142479,41.678461,0</coordinates></Point></Placemark>
+    <Placemark><name>T-033</name><Point><coordinates>70.082741,41.479663,0</coordinates></Point></Placemark>
+    <Placemark><name>T-034</name><Point><coordinates>69.853401,41.586922,0</coordinates></Point></Placemark>
+    <Placemark><name>T-035</name><Point><coordinates>70.106366,41.487748,0</coordinates></Point></Placemark>
+    <Placemark><name>T-036</name><Point><coordinates>70.092532,41.490892,0</coordinates></Point></Placemark>
+    <Placemark><name>T-037</name><Point><coordinates>70.018242,41.557996,0</coordinates></Point></Placemark>
+    <Placemark><name>T-038</name><Point><coordinates>69.973416,41.498528,0</coordinates></Point></Placemark>
+    <Placemark><name>T-039</name><Point><coordinates>69.937483,41.631119,0</coordinates></Point></Placemark>
+    <Placemark><name>T-040</name><Point><coordinates>69.951227,41.651421,0</coordinates></Point></Placemark>
+  </Document>
+</kml>

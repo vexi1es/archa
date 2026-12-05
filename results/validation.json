@@ -1,0 +1,1047 @@
+{
+ "loss": [
+  {
+   "version": "baseline",
+   "precision": {
+    "value": 0.0102,
+    "lo": 0.0061,
+    "hi": 0.2711,
+    "status": "n_too_small",
+    "k": 10,
+    "n": 38,
+    "worst": 0.0071,
+    "best": 0.3646,
+    "labels": {
+     "ai": 38
+    },
+    "unchecked": [
+     "Bostanlyk S1 rest",
+     "Bostanlyk TZ S1 v3",
+     "Zaamin S1 rest"
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 10,
+    "n": 10,
+    "floor": 0.0001,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.0202,
+    "lo": 0.0108,
+    "hi": 0.0287,
+    "status": "n_too_small",
+    "n": 10
+   },
+   "counts": {
+    "correct": 10,
+    "false_alarms": 28,
+    "misses": 0,
+    "correct_negatives": 0,
+    "uncertain": 14,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.2632,
+     "recall": 1.0,
+     "f1": 0.4167
+    }
+   }
+  },
+  {
+   "version": "v2",
+   "precision": {
+    "value": 0.0102,
+    "lo": 0.0061,
+    "hi": 0.2711,
+    "status": "n_too_small",
+    "k": 10,
+    "n": 38,
+    "worst": 0.0071,
+    "best": 0.3646,
+    "labels": {
+     "ai": 38
+    },
+    "unchecked": [
+     "Bostanlyk TZ S1 v3"
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 10,
+    "n": 10,
+    "floor": 0.0001,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.0202,
+    "lo": 0.0108,
+    "hi": 0.0287,
+    "status": "n_too_small",
+    "n": 10
+   },
+   "counts": {
+    "correct": 10,
+    "false_alarms": 28,
+    "misses": 0,
+    "correct_negatives": 0,
+    "uncertain": 14,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.2632,
+     "recall": 1.0,
+     "f1": 0.4167
+    }
+   }
+  },
+  {
+   "version": "v3",
+   "precision": {
+    "value": 0.4851,
+    "lo": 0.2914,
+    "hi": 0.6748,
+    "status": "n_too_small",
+    "k": 10,
+    "n": 23,
+    "worst": 0.3364,
+    "best": 0.6172,
+    "labels": {
+     "ai": 23
+    },
+    "unchecked": [
+     "Bostanlyk TZ S1 v3"
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 10,
+    "n": 10,
+    "floor": 0.0001,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.6532,
+    "lo": 0.4104,
+    "hi": 0.8177,
+    "status": "n_too_small",
+    "n": 10
+   },
+   "counts": {
+    "correct": 10,
+    "false_alarms": 13,
+    "misses": 0,
+    "correct_negatives": 15,
+    "uncertain": 8,
+    "uncertain_outside": 6,
+    "sample": {
+     "precision": 0.4348,
+     "recall": 1.0,
+     "f1": 0.6061
+    }
+   }
+  },
+  {
+   "version": "hansen",
+   "precision": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 1,
+    "worst": 1.0,
+    "best": 1.0,
+    "labels": {
+     "ai": 1
+    },
+    "unchecked": [
+     "Bostanlyk S2",
+     "Bostanlyk TZ S1 v3",
+     "Zaamin S2"
+    ]
+   },
+   "recall": {
+    "value": 0.1064,
+    "lo": 0.0,
+    "hi": 0.351,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 10,
+    "floor": 0.0,
+    "misses": 9
+   },
+   "f1": {
+    "value": 0.1924,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "n": 1
+   },
+   "counts": {
+    "correct": 1,
+    "false_alarms": 0,
+    "misses": 9,
+    "correct_negatives": 28,
+    "uncertain": 0,
+    "uncertain_outside": 14,
+    "sample": {
+     "precision": 1.0,
+     "recall": 0.1,
+     "f1": 0.1818
+    }
+   }
+  }
+ ],
+ "loss_by_district": [
+  {
+   "district": "Bostanlyk",
+   "version": "baseline",
+   "precision": {
+    "value": 0.0102,
+    "lo": 0.006,
+    "hi": 0.2824,
+    "status": "n_too_small",
+    "k": 9,
+    "n": 27,
+    "worst": 0.0069,
+    "best": 0.3809,
+    "labels": {
+     "ai": 27
+    },
+    "unchecked": [
+     "Bostanlyk S1 rest"
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 9,
+    "n": 9,
+    "floor": 0.0001,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.0202,
+    "lo": 0.0113,
+    "hi": 0.0291,
+    "status": "n_too_small",
+    "n": 9
+   },
+   "counts": {
+    "correct": 9,
+    "false_alarms": 18,
+    "misses": 0,
+    "correct_negatives": 0,
+    "uncertain": 14,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.3333,
+     "recall": 1.0,
+     "f1": 0.5
+    }
+   }
+  },
+  {
+   "district": "Zaamin",
+   "version": "baseline",
+   "precision": {
+    "value": 0.0098,
+    "lo": 0.0018,
+    "hi": 0.4194,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 11,
+    "worst": 0.0098,
+    "best": 0.0098,
+    "labels": {
+     "ai": 11
+    },
+    "unchecked": [
+     "Zaamin S1 rest"
+    ]
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 1,
+    "floor": 0.0,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.0194,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "n": 1
+   },
+   "counts": {
+    "correct": 1,
+    "false_alarms": 10,
+    "misses": 0,
+    "correct_negatives": 0,
+    "uncertain": 0,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.0909,
+     "recall": 1.0,
+     "f1": 0.1667
+    }
+   }
+  },
+  {
+   "district": "Bostanlyk",
+   "version": "v2",
+   "precision": {
+    "value": 0.0102,
+    "lo": 0.006,
+    "hi": 0.2824,
+    "status": "measured",
+    "k": 9,
+    "n": 27,
+    "worst": 0.0069,
+    "best": 0.3809,
+    "labels": {
+     "ai": 27
+    }
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 9,
+    "n": 9,
+    "floor": 0.0001,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.0202,
+    "lo": 0.0113,
+    "hi": 0.0291,
+    "status": "n_too_small",
+    "n": 9
+   },
+   "counts": {
+    "correct": 9,
+    "false_alarms": 18,
+    "misses": 0,
+    "correct_negatives": 0,
+    "uncertain": 14,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.3333,
+     "recall": 1.0,
+     "f1": 0.5
+    }
+   }
+  },
+  {
+   "district": "Zaamin",
+   "version": "v2",
+   "precision": {
+    "value": 0.0098,
+    "lo": 0.0018,
+    "hi": 0.4194,
+    "status": "measured",
+    "k": 1,
+    "n": 11,
+    "worst": 0.0098,
+    "best": 0.0098,
+    "labels": {
+     "ai": 11
+    }
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 1,
+    "floor": 0.0,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.0194,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "n": 1
+   },
+   "counts": {
+    "correct": 1,
+    "false_alarms": 10,
+    "misses": 0,
+    "correct_negatives": 0,
+    "uncertain": 0,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.0909,
+     "recall": 1.0,
+     "f1": 0.1667
+    }
+   }
+  },
+  {
+   "district": "Bostanlyk",
+   "version": "v3",
+   "precision": {
+    "value": 0.5294,
+    "lo": 0.3096,
+    "hi": 0.7384,
+    "status": "measured",
+    "k": 9,
+    "n": 17,
+    "worst": 0.36,
+    "best": 0.68,
+    "labels": {
+     "ai": 17
+    }
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 9,
+    "n": 9,
+    "floor": 0.0001,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.6923,
+    "lo": 0.4545,
+    "hi": 0.8667,
+    "status": "n_too_small",
+    "n": 9
+   },
+   "counts": {
+    "correct": 9,
+    "false_alarms": 8,
+    "misses": 0,
+    "correct_negatives": 10,
+    "uncertain": 8,
+    "uncertain_outside": 6,
+    "sample": {
+     "precision": 0.5294,
+     "recall": 1.0,
+     "f1": 0.6923
+    }
+   }
+  },
+  {
+   "district": "Zaamin",
+   "version": "v3",
+   "precision": {
+    "value": 0.1667,
+    "lo": 0.0301,
+    "hi": 0.5635,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 6,
+    "worst": 0.1667,
+    "best": 0.1667,
+    "labels": {
+     "ai": 6
+    }
+   },
+   "recall": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 1,
+    "floor": 0.0,
+    "misses": 0
+   },
+   "f1": {
+    "value": 0.2857,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "n": 1
+   },
+   "counts": {
+    "correct": 1,
+    "false_alarms": 5,
+    "misses": 0,
+    "correct_negatives": 5,
+    "uncertain": 0,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": 0.1667,
+     "recall": 1.0,
+     "f1": 0.2857
+    }
+   }
+  },
+  {
+   "district": "Bostanlyk",
+   "version": "hansen",
+   "precision": {
+    "value": 1.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 1,
+    "worst": 1.0,
+    "best": 1.0,
+    "labels": {
+     "ai": 1
+    },
+    "unchecked": [
+     "Bostanlyk S2"
+    ]
+   },
+   "recall": {
+    "value": 0.1111,
+    "lo": 0.0,
+    "hi": 0.375,
+    "status": "n_too_small",
+    "k": 1,
+    "n": 9,
+    "floor": 0.0,
+    "misses": 8
+   },
+   "f1": {
+    "value": 0.2,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "n": 1
+   },
+   "counts": {
+    "correct": 1,
+    "false_alarms": 0,
+    "misses": 8,
+    "correct_negatives": 18,
+    "uncertain": 0,
+    "uncertain_outside": 14,
+    "sample": {
+     "precision": 1.0,
+     "recall": 0.1111,
+     "f1": 0.2
+    }
+   }
+  },
+  {
+   "district": "Zaamin",
+   "version": "hansen",
+   "precision": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0,
+    "worst": null,
+    "best": null,
+    "labels": {}
+   },
+   "recall": {
+    "value": 0.0,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "k": 0,
+    "n": 1,
+    "floor": 0.0,
+    "misses": 1
+   },
+   "f1": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "n_too_small",
+    "n": 0
+   },
+   "counts": {
+    "correct": 0,
+    "false_alarms": 0,
+    "misses": 1,
+    "correct_negatives": 10,
+    "uncertain": 0,
+    "uncertain_outside": 0,
+    "sample": {
+     "precision": null,
+     "recall": 0.0,
+     "f1": 0.0
+    }
+   }
+  }
+ ],
+ "forest_mask": [
+  {
+   "product": "Stage A (NDVI ≥ 0.45)",
+   "ua": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "pa": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "f1": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "n": 0
+   },
+   "counts": {
+    "correct": 0,
+    "false_alarms": 0,
+    "misses": 0,
+    "correct_negatives": 0,
+    "sample": {
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "uncertain": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 10 %",
+   "ua": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "pa": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "f1": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "n": 0
+   },
+   "counts": {
+    "correct": 0,
+    "false_alarms": 0,
+    "misses": 0,
+    "correct_negatives": 0,
+    "sample": {
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "uncertain": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 30 %",
+   "ua": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "pa": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "f1": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "n": 0
+   },
+   "counts": {
+    "correct": 0,
+    "false_alarms": 0,
+    "misses": 0,
+    "correct_negatives": 0,
+    "sample": {
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "uncertain": 0
+   }
+  },
+  {
+   "product": "WorldCover 2020 trees",
+   "ua": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "pa": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "f1": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "n": 0
+   },
+   "counts": {
+    "correct": 0,
+    "false_alarms": 0,
+    "misses": 0,
+    "correct_negatives": 0,
+    "sample": {
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "uncertain": 0
+   }
+  },
+  {
+   "product": "Dynamic World 2018 trees > 0.3",
+   "ua": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "pa": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   },
+   "f1": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "n": 0
+   },
+   "counts": {
+    "correct": 0,
+    "false_alarms": 0,
+    "misses": 0,
+    "correct_negatives": 0,
+    "sample": {
+     "precision": null,
+     "recall": null,
+     "f1": null
+    },
+    "uncertain": 0
+   }
+  }
+ ],
+ "sparse_canopy": [
+  {
+   "product": "Stage A (NDVI ≥ 0.45)",
+   "district": "Zaamin",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 10 %",
+   "district": "Zaamin",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 30 %",
+   "district": "Zaamin",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "WorldCover 2020 trees",
+   "district": "Zaamin",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Dynamic World 2018 trees > 0.3",
+   "district": "Zaamin",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Stage A (NDVI ≥ 0.45)",
+   "district": "Bostanlyk",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 10 %",
+   "district": "Bostanlyk",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 30 %",
+   "district": "Bostanlyk",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "WorldCover 2020 trees",
+   "district": "Bostanlyk",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Dynamic World 2018 trees > 0.3",
+   "district": "Bostanlyk",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Stage A (NDVI ≥ 0.45)",
+   "district": "both",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 10 %",
+   "district": "both",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Hansen tree cover ≥ 30 %",
+   "district": "both",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "WorldCover 2020 trees",
+   "district": "both",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  },
+  {
+   "product": "Dynamic World 2018 trees > 0.3",
+   "district": "both",
+   "missed_share": {
+    "value": null,
+    "lo": null,
+    "hi": null,
+    "status": "not_measured",
+    "k": 0,
+    "n": 0
+   }
+  }
+ ],
+ "sparse_canopy_by_cover": [],
+ "year_agreement": {
+  "value": null,
+  "lo": null,
+  "hi": null,
+  "status": "not_measured",
+  "k": 0,
+  "n": 0
+ },
+ "cause_agreement": {
+  "value": 0.6667,
+  "lo": 0.3542,
+  "hi": 0.8794,
+  "status": "indicative",
+  "k": 6,
+  "n": 9
+ },
+ "label_source": {
+  "person": 0,
+  "ai": 38
+ },
+ "s7_labelled_by_people": {
+  "k": 0,
+  "n": 30
+ },
+ "agreement": {
+  "people_loss": {
+   "kappa": null,
+   "raw": null,
+   "n": 0
+  },
+  "people_forest_2018": {
+   "kappa": null,
+   "raw": null,
+   "n": 0
+  },
+  "ai_vs_people_loss": {
+   "kappa": 0.0,
+   "raw": 0.55,
+   "n": 20
+  },
+  "ai_vs_people_forest_2018": {
+   "kappa": 0.694,
+   "raw": 0.85,
+   "n": 20
+  },
+  "note": "Pairs of labels of the same point by different labellers; the calibration points (CAL-*) are included."
+ },
+ "n_points": 38,
+ "n_loss_uncertain": 14,
+ "n_types_points": 0,
+ "labels_csv": "labels/labels_*.csv",
+ "map_values_sha256": "98ee83607044c5f8",
+ "limitations": [
+  "No person label yet for 83 points assigned to asad (P-052…P-218)",
+  "No person label yet for 84 points assigned to azamat (P-103…P-251)",
+  "No person label yet for 84 points assigned to imran (P-001…P-186)",
+  "Strata with no decided point (their area is left out of the totals; a map with sample points there is only partly checked and its precision is marked n_too_small): Bostanlyk S1 rest, Bostanlyk S2, Bostanlyk S3, Bostanlyk S4, Bostanlyk S5, Bostanlyk TZ S1 v3, Zaamin S1 rest, Zaamin S2, Zaamin S3, Zaamin S4, Zaamin S5",
+  "8 S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); they are not a random sample of any cell and are not scored: {'no': 7, 'unclear': 1}",
+  "10 loss points have a reference window of four or more years (dates of the images); they cannot test the mapped year and are left out of the year agreement",
+  "Recall and F1 are area-weighted estimates over the validation frame. recall.floor is the 95 % lower limit that allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate. counts.sample holds the plain shares of the checked points.",
+  "Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.",
+  "38 of 38 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement."
+ ],
+ "command": "PYTHONPATH=pipeline python -m archa.cli score",
+ "sizes": {
+  "Bostanlyk S1 rest": 1782560,
+  "Bostanlyk S1 v2 only": 178334,
+  "Bostanlyk S1 v3": 3510,
+  "Bostanlyk S2": 668,
+  "Bostanlyk S3": 4166740,
+  "Bostanlyk S4": 2891712,
+  "Bostanlyk S5": 4441782,
+  "Bostanlyk TZ S1 rest": 0,
+  "Bostanlyk TZ S1 v2 only": 0,
+  "Bostanlyk TZ S1 v3": 5322,
+  "Zaamin S1 rest": 1315822,
+  "Zaamin S1 v2 only": 7836,
+  "Zaamin S1 v3": 489,
+  "Zaamin S2": 297,
+  "Zaamin S3": 672296,
+  "Zaamin S4": 1863669,
+  "Zaamin S5": 3357564
+ }
+}

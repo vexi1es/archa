@@ -76,22 +76,66 @@ def cmd_sample_loss(args):
     print("tuning points:", len(tune))
 
 
+def cmd_sample_improved(args):
+    """S6: extra loss points inside the improved version (v2), so its precision can be estimated."""
+    import csv
+    from . import sampling
+
+    existing = []
+    for fname in ("validation_loss_strata.csv", "validation_loss_extra_strata.csv"):
+        if (config.LABELS / fname).exists():
+            with open(config.LABELS / fname, encoding="utf-8") as f:
+                existing += [{"lon": float(r["lon"]), "lat": float(r["lat"])} for r in csv.DictReader(f)]
+    stratum = 7 if args.version == "v3" else 6
+    points, counts = [], {}
+    for name, n in (("bostanlyk", args.bostanlyk), ("zaamin", args.zaamin)):
+        picked, counts[name.capitalize()] = sampling.draw_improved(name, sampling.frame(name.capitalize()), n, existing, seed=args.seed,
+                                                                   version=args.version, stratum=stratum)
+        points += picked
+        print(name, f"S{stratum} points:", len(picked), "pixels:", counts[name.capitalize()])
+    stem = "validation_loss_v3" if args.version == "v3" else "validation_loss_extra"
+    sampling.write_outputs(points, counts, config.LABELS / f"{stem}.kml", config.LABELS / f"{stem}_strata.csv",
+                           start_id=args.start_id, seed=args.seed, title=f"Archa validation points (S{stratum})")
+
+
 def cmd_patches(args):
+    """Step 1 (raster): yearly composites at 20 m stored once per district. Step 2 (table): means per patch.
+
+    The tuning zone lies in Bostanlyk, so its table reads the Bostanlyk raster.
+    """
     from . import aoi, patches
 
     for name in args.areas:
         region = aoi.tuning_zone() if name == "tuning" else aoi.district(name.capitalize())
-        print(name, "task:", patches.export_series(name, region, config.LEVEL))
+        if args.stage == "raster":
+            if name == "tuning":
+                print("tuning: no raster of its own, it uses series_bostanlyk")
+                continue
+            print(name, "raster task:", patches.export_series_raster(name, region, config.LEVEL))
+        else:
+            source = "bostanlyk" if name == "tuning" else name
+            print(name, "table task:", patches.export_series(name, region, source))
+
+
+def cmd_v3_export(args):
+    """Queue the v3 loss raster and the v3 patch tables for both districts."""
+    from . import aoi, patches
+
+    for name in ("bostanlyk", "zaamin"):
+        region = aoi.district(name.capitalize())
+        print(name, "v3 raster:", patches.export_v3_raster(name, region),
+              "v3 table:", patches.export_series(name, region, name, kind="v3", suffix="_v3"))
 
 
 def cmd_process(args):
     from . import process
 
     items = []
+    suffix = "_v3" if args.version == "v3" else ""
     for name, code in (("bostanlyk", "BOS"), ("zaamin", "ZAA"), ("tuning", "TUN")):
         if name not in args.areas:
             continue
-        feats = process.download(f"{config.ASSET_ROOT}/patches_{name}")
+        feats = process.download(f"{config.ASSET_ROOT}/patches{suffix}_{name}")
         built = process.build(feats, code)
         print(name, len(feats), "patches in,", len(built), "dated")
         items += built
@@ -106,6 +150,26 @@ def cmd_process(args):
           "fit": {"a": a, "b": b}}
     stats.write(config.ROOT / "results", stats.loss_tables(fc, units_rows), th)
     print("stats written; units:", len(units_rows))
+
+
+def cmd_score(args):
+    from . import score
+
+    out = score.score(resample=args.resample, out_path=args.out)
+    for row in out["loss"]:
+        p, r, c = row["precision"], row["recall"], row["counts"]
+        print(f"{row['version']:9s} precision {p['value']} [{p['lo']}, {p['hi']}] ({p.get('k')} of {p.get('n')} points; "
+              f"if unclear = no {p.get('worst')}, if unclear = yes {p.get('best')}; {p['status']}; labels {p.get('labels')})")
+        if p.get("unchecked"):
+            print(f"{'':9s} no label yet in: {', '.join(p['unchecked'])}")
+        print(f"{'':9s} recall {r['value']} ({r['status']}; 95 % floor {r.get('floor')}; loss points outside the map {r.get('misses')})  "
+              f"sample {c.get('sample')}")
+        print(f"{'':9s} points: correct {c['correct']}, false alarms {c['false_alarms']}, misses {c['misses']}, "
+              f"correct negatives {c.get('correct_negatives')}, unclear inside the map {c.get('uncertain')}, unclear outside {c.get('uncertain_outside')}")
+    print("agreement:", out["agreement"])
+    print("labels:", out["label_source"], "S7 by people:", out["s7_labelled_by_people"], "year:", out["year_agreement"], "cause:", out["cause_agreement"])
+    for line in out["limitations"]:
+        print("limit:", line)
 
 
 def cmd_serve(args):
@@ -129,23 +193,37 @@ def main():
     sl.add_argument("--start-id", type=int, default=154)
     sl.add_argument("--seed", type=int, default=7)
     sl.set_defaults(func=cmd_sample_loss)
-    pa = sub.add_parser("patches", help="vectorise loss patches and sample their yearly series (EE table asset)")
+    si = sub.add_parser("sample-improved", help="extra loss points inside the improved version (stratum 6)")
+    si.add_argument("--start-id", type=int, default=252)
+    si.add_argument("--bostanlyk", type=int, default=20)
+    si.add_argument("--zaamin", type=int, default=10)
+    si.add_argument("--seed", type=int, default=11)
+    si.add_argument("--version", choices=["v2", "v3"], default="v2")
+    si.set_defaults(func=cmd_sample_improved)
+    pa = sub.add_parser("patches", help="yearly series: --stage raster (20 m image asset), then --stage table (per-patch means)")
+    pa.add_argument("--stage", choices=["raster", "table"], required=True)
     pa.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
     pa.set_defaults(func=cmd_patches)
     pr = sub.add_parser("process", help="download patch tables and compute year, cause, flags, priority")
     pr.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
     pr.add_argument("--forest", action="store_true", help="also compute forest areas per unit from the P0 assets")
+    pr.add_argument("--version", choices=["v2", "v3"], default="v3", help="which patch tables to read")
+    sub.add_parser("v3-export", help="queue the v3 loss raster and v3 patch tables").set_defaults(func=cmd_v3_export)
     pr.set_defaults(func=cmd_process)
     s = sub.add_parser("sample-types", help="map-independent validation KML")
     s.add_argument("--zaamin", type=int, default=6, help="points per stratum in Zaamin")
     s.add_argument("--bostanlyk", type=int, default=11, help="points per stratum in Bostanlyk")
     s.add_argument("--seed", type=int, default=42)
     s.set_defaults(func=cmd_sample_types)
+    sc = sub.add_parser("score", help="accuracy report from the committed labels (results/validation.json)")
+    sc.add_argument("--resample", action="store_true", help="re-read the map values at the points from Earth Engine first")
+    sc.add_argument("--out", type=__import__("pathlib").Path, default=None, help="write here instead of results/validation.json")
+    sc.set_defaults(func=cmd_score)
     sv = sub.add_parser("serve", help="start the local web app on 127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
     sv.set_defaults(func=cmd_serve)
     args = p.parse_args()
-    if args.cmd != "serve":
+    if args.cmd not in ("serve", "score"):
         init_ee()
     args.func(args)
 

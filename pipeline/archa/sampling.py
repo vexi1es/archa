@@ -164,3 +164,28 @@ def write_outputs(points, counts_by_district, kml_path, csv_path, start_id=1, se
         w.writeheader()
         w.writerows(ordered)
     return ordered
+
+
+def draw_improved(name, region, n, existing=(), seed=11, min_dist_m=100, version="v2", stratum=6):
+    """Supplementary sample S6 = improved loss (v2), a sub-stratum of S1 (pixel count at 10 m as N_h).
+
+    The original S1 points that fall inside S6 stay random within it, so S1 splits into
+    S1 ∩ S6 and S1 \ S6 at scoring time with known sizes.
+    """
+    from . import improved
+
+    img = (improved.mask_v3(name) if version == "v3" else improved.mask(name)).selfMask().toInt()
+    fc = img.stratifiedSample(
+        numPoints=0, classBand="improved", region=region, scale=config.SCALE, seed=seed,
+        classValues=[1], classPoints=[n * 3], geometries=True, tileScale=16,
+    ).getInfo()
+    total = img.reduceRegion(ee.Reducer.count(), region, config.SCALE, maxPixels=1e12, tileScale=16).get("improved")
+    count = int(ee.Number(total).getInfo())
+    picked = []
+    for f in fc["features"]:
+        lon, lat = f["geometry"]["coordinates"]
+        if len(picked) >= n:
+            break
+        if all(_distance_m((lon, lat), (p["lon"], p["lat"])) >= min_dist_m for p in list(existing) + picked):
+            picked.append({"district": name.capitalize(), "stratum": stratum, "lon": round(lon, 6), "lat": round(lat, 6)})
+    return picked, {stratum: count}
