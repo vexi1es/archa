@@ -14,7 +14,9 @@ import { CardActions } from '@/components/card/CardActions';
 import { Persistence, Section } from '@/components/card/parts';
 import { AiEvidenceSection, CauseSection, GroundSection, HansenSection, PrioritySection, WithDetail } from '@/components/card/sections';
 import { OneLine } from '@/components/OneLine';
-import { SeriesChart } from '@/components/SeriesChart';
+import { lazy, Suspense } from 'react';
+// uPlot loads with the first card, not with the app
+const SeriesChart = lazy(() => import('@/components/SeriesChart').then((m) => ({ default: m.SeriesChart })));
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -142,10 +144,12 @@ export function PatchCard({ id, onClose, nav }: { id: string; onClose: () => voi
                 <div className="min-h-[178px]">
                   <WithDetail q={detail} what="series" rows={4}>
                     {(d) => (
-                      <SeriesChart
-                        series={d.series}
-                        breakYear={Number.isFinite(d.break_year) ? d.break_year : Number.isFinite(p.year) ? p.year : null}
-                      />
+                      <Suspense fallback={<LoadingState label="Loading the chart" rows={4} />}>
+                        <SeriesChart
+                          series={d.series}
+                          breakYear={Number.isFinite(d.break_year) ? d.break_year : Number.isFinite(p.year) ? p.year : null}
+                        />
+                      </Suspense>
                     )}
                   </WithDetail>
                 </div>
@@ -188,11 +192,11 @@ function CardHeader({
           variant="ghost"
           onClick={onClose}
           data-card-back=""
-          aria-label="Back to Loss sites (Esc)"
+          aria-label="Back to the sites (Esc)"
           className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-ink-2 hover:bg-sage hover:text-ink"
         >
           <ArrowLeft aria-hidden />
-          Loss sites
+          Sites
         </Button>
         {nav ? (
           <div className="ml-auto flex items-center gap-0.5">

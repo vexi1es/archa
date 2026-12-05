@@ -25,7 +25,7 @@ import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { resolveArea } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
-import { linkOwnsCamera, SITE_PITCH } from '@/lib/permalink';
+import { consumeLinkArea, linkOwnsCamera, SITE_PITCH } from '@/lib/permalink';
 import { useView } from '@/map/viewStore';
 import { useTerrain } from '@/map/terrain';
 import { MissingTiles } from '@/map/MissingTiles';
@@ -532,7 +532,7 @@ export function MapView({ active }: { active: boolean }) {
     let b: BBox | null = null;
     if (r && (area?.type === 'district' || area?.type === 'protected_area')) b = r.bbox;
     if (!area) b = districtsBBox(meta.data);
-    if (b && !linkOwnsCamera()) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: flyMs(), essential: true });
+    if (b && !consumeLinkArea(area) && !linkOwnsCamera()) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: flyMs(), essential: true });
   }, [map, ready, meta.data, area]);
 
   // ---- Esc closes the card (not while drawing or in a dialog)

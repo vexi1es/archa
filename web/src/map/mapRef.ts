@@ -18,7 +18,10 @@ export const useMapStore = create<MapStore>()((set) => ({
   map: null,
   ready: false,
   patchGeometry: null,
-  setMap: (map) => set({ map, ready: false }),
+  setMap: (map) => {
+    if (import.meta.env.DEV) (window as unknown as { __map?: MlMap | null }).__map = map; // for debugging only
+    set({ map, ready: false });
+  },
   setReady: (ready) => set({ ready }),
 }));
 

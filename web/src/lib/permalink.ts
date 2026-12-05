@@ -130,6 +130,13 @@ export function parseLink(hash: string, meta: Meta): Link {
 /** The moment the link last moved the camera: MapView's own framing (area, selection) stands back meanwhile. */
 let linkCameraUntil = 0;
 export const linkOwnsCamera = () => performance.now() < linkCameraUntil;
+/** The area a link just set: MapView must not frame it again (the link placed the camera). Consumed once. */
+let linkArea: ExportArea | null | undefined;
+export function consumeLinkArea(area: ExportArea | null): boolean {
+  if (linkArea === undefined || linkArea !== area) return false;
+  linkArea = undefined;
+  return true;
+}
 
 function frameBox(meta: Meta, link: Link): BBox | null {
   if (link.patch) {
@@ -148,11 +155,14 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
   const ui = useUi.getState();
   const view = useView.getState();
   const map = useMapStore.getState().map;
-  linkCameraUntil = performance.now() + ms + 400;
+  linkCameraUntil = performance.now() + ms + 1500;
 
   if (link.page !== 'map') return;
   // `area` absent means both districts (a tour step must be able to go back to the overview)
-  if (JSON.stringify(ui.area) !== JSON.stringify(link.area)) ui.setArea(link.area);
+  if (JSON.stringify(ui.area) !== JSON.stringify(link.area)) {
+    linkArea = link.area;
+    ui.setArea(link.area);
+  }
   if (link.years && (link.years.from !== ui.period.from || link.years.to !== ui.period.to)) ui.setPeriod(link.years);
   if (link.pic) ui.setBasemap(link.pic);
   if (link.layer) ui.setOverlayOnly(link.layer === 'none' ? null : link.layer);
@@ -175,7 +185,19 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
             [b[0], b[1]],
             [b[2], b[3]],
           ],
-          { padding: link.patch ? 110 : FRAME_PADDING, maxZoom: link.patch ? 15.5 : 13 },
+          {
+            // the tour's caption covers the bottom of the map: keep the framed thing above it
+            padding: view.touring
+              ? link.patch
+                ? { top: 90, right: 90, bottom: 170, left: 90 }
+                : { ...FRAME_PADDING, bottom: FRAME_PADDING.bottom + 110 }
+              : link.patch
+                ? 110
+                : FRAME_PADDING,
+            maxZoom: link.patch ? 15.5 : 13,
+            pitch,
+            bearing,
+          },
         )
       : null;
     if (cam?.center && typeof cam.zoom === 'number') {

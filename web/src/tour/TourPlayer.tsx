@@ -2,7 +2,7 @@
 // site, camera incl. pitch, bearing and 3D) with a caption shown as a lower third. The clock is the tour's own:
 // step k starts exactly at the sum of the earlier steps' ms and a camera flight always takes fly_ms, so a screen
 // recording of the same tour is repeatable. Space pauses, ← → step, Esc exits. Start: the Tour button or ?tour=1.
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { useMeta, usePatches, useStats } from '@/api/client';
@@ -175,6 +175,7 @@ export function TourPlayer() {
   }, [active]);
 
   const n = tour?.steps.length ?? 0;
+  const place = useMapFramePlace(!!step);
   return (
     <AnimatePresence>
       {step ? (
@@ -187,8 +188,8 @@ export function TourPlayer() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 24 }}
           transition={{ duration: 0.4, ease: EASE_OUT }}
-          className="fixed bottom-5 left-1/2 z-[60] w-[min(880px,calc(100vw-24px))] -translate-x-1/2 overflow-hidden rounded-[22px] bg-deep-forest text-ivory shadow-[0_24px_60px_-20px_rgb(11_13_12/0.7)] ring-1 ring-ivory/10 max-sm:bottom-3"
-          style={{ backgroundColor: '#1d4738' }}
+          className="fixed z-[60] overflow-hidden rounded-[22px] text-ivory shadow-[0_24px_60px_-20px_rgb(11_13_12/0.7)] ring-1 ring-ivory/10"
+          style={{ backgroundColor: '#1d4738', ...place }}
         >
           <div className="flex min-w-0 items-center gap-4 px-5 py-4 max-sm:gap-3 max-sm:px-4 max-sm:py-3">
             <span className="num grid size-10 shrink-0 place-items-center rounded-full bg-signal text-[15px] font-extrabold text-ink max-sm:size-8 max-sm:text-[13px]">
@@ -237,6 +238,38 @@ export function TourPlayer() {
       ) : null}
     </AnimatePresence>
   );
+}
+
+/** Over the bottom of the map card when the map is on screen; else centred at the bottom of the window. */
+function useMapFramePlace(on: boolean): React.CSSProperties {
+  const [place, setPlace] = useState<React.CSSProperties>({});
+  useLayoutEffect(() => {
+    if (!on) return;
+    let raf = 0;
+    const measure = () => {
+      const el = document.querySelector<HTMLElement>('section[aria-label="Map and layers"]');
+      const r = el?.getBoundingClientRect();
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const visible = r && r.width > 200 && r.height > 200 && r.bottom > 0 && r.top < H && el?.closest('[inert]') === null;
+      const m = W < 640 ? 8 : 14;
+      const next: React.CSSProperties = visible
+        ? { left: r.left + m, width: Math.min(r.width - 2 * m, 900), bottom: Math.max(m, H - r.bottom + m) }
+        : { left: (W - Math.min(880, W - 24)) / 2, width: Math.min(880, W - 24), bottom: W < 640 ? 12 : 20 };
+      setPlace((p) => (JSON.stringify(p) === JSON.stringify(next) ? p : next));
+    };
+    const loop = () => {
+      measure();
+      raf = window.setTimeout(loop, 250) as unknown as number;
+    };
+    loop();
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearTimeout(raf);
+      window.removeEventListener('resize', measure);
+    };
+  }, [on]);
+  return place;
 }
 
 function TourButton({

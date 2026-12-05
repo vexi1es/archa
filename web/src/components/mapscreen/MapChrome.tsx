@@ -56,6 +56,8 @@ const GLASS = 'border bg-paper/92 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] b
 export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null> }) {
   const meta = useMeta();
   const drawing = useUi((s) => s.drawing);
+  // during the tour the caption sits at the bottom of the map: the legend and the small print step aside
+  const touring = useView((s) => s.touring);
   if (!meta.data) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
@@ -66,9 +68,9 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
       <div className="absolute top-[60px] right-3">
         <MapButtons meta={meta.data} frameRef={frameRef} />
       </div>
-      <Caption meta={meta.data} />
+      {touring ? null : <Caption meta={meta.data} />}
       <AnimatePresence>
-        {!drawing ? (
+        {!drawing && !touring ? (
           <motion.div
             key="legend"
             className="absolute right-3 bottom-[42px]"
@@ -81,7 +83,7 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
           </motion.div>
         ) : null}
       </AnimatePresence>
-      <Coordinates />
+      {touring ? null : <Coordinates />}
     </div>
   );
 }

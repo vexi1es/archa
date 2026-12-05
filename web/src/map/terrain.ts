@@ -99,6 +99,7 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
       map.touchZoomRotate.disableRotation();
     }
     if (linkOwnsCamera()) return; // a link or the tour sets the camera itself
+    if (linkOwnsCamera()) return; // a link or the tour sets the camera itself
     const selected = useUi.getState().selectedId;
     if (on && selected) {
       useUi.getState().focusPatch(selected); // MapView flies to the open site, pitched

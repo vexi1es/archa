@@ -107,10 +107,9 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pt-3 pb-2.5">
-        <p className="caps text-forest">Check these first</p>
-        <div className="mt-0.5 flex items-baseline gap-2">
+        <div className="flex items-baseline gap-2">
           <h2 id="sites-title" className="text-[19px] leading-7 font-extrabold tracking-[-0.01em] text-ink">
-            Loss sites
+            Sites to check
           </h2>
           {!sel.isLoading && !sel.error ? <span className="num text-[13px] text-ink-3">{formatInt(total)}</span> : null}
         </div>

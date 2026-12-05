@@ -3,14 +3,16 @@
 //   left   — the map card (layer tabs, picture year, zoom, legend, caption) and, under it, forest 2018 → 2025
 //            with loss by year (the period filter);
 //   right  — presumed causes (the cause filter) and "Check these first" (Loss sites); a patch card slides over them.
-import { useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ExportDialog } from '@/components/ExportDialog';
 import { ForestTimeline } from '@/components/mapscreen/ForestTimeline';
 import { MapChrome } from '@/components/mapscreen/MapChrome';
 import { MapHeader } from '@/components/mapscreen/MapHeader';
 import { SidePanel } from '@/components/mapscreen/SidePanel';
-import { DrawController } from '@/map/DrawController';
+import { useUi } from '@/store/ui';
+// terra-draw loads the first time someone draws an area
+const DrawController = lazy(() => import('@/map/DrawController').then((m) => ({ default: m.DrawController })));
 import { MapView } from '@/map/MapView';
 import { EASE_OUT } from '@/lib/motion';
 
@@ -39,7 +41,7 @@ export default function MapPage({ active }: { active: boolean }) {
           >
             <MapView active={active} />
             <MapChrome frameRef={frameRef} />
-            <DrawController />
+            <LazyDraw />
           </motion.section>
           <motion.div {...rise(0.12)}>
             <ForestTimeline />
@@ -54,4 +56,18 @@ export default function MapPage({ active }: { active: boolean }) {
       <ExportDialog />
     </div>
   );
+}
+
+/** Mounts the drawing tool once drawing has started (and keeps it, so the drawn area stays editable). */
+function LazyDraw() {
+  const drawing = useUi((s) => s.drawing);
+  const [used, setUsed] = useState(false);
+  useEffect(() => {
+    if (drawing) setUsed(true);
+  }, [drawing]);
+  return used || drawing ? (
+    <Suspense fallback={null}>
+      <DrawController />
+    </Suspense>
+  ) : null;
 }
