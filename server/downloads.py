@@ -109,8 +109,11 @@ def downloads():
 
 
 @router.get("/api/downloads/{file_id}")
-def download(file_id: str):
+def download(file_id: str, inline: int = 0):
     e = next((x for x in _entries() if x["id"] == file_id), None)
+    if e is not None and inline and e["files"][0].suffix in (".md", ".csv", ".json") and file_id not in ZIPPED:
+        # documents open in the browser tab as plain text instead of downloading
+        return Response(e["files"][0].read_text(encoding="utf-8"), media_type="text/plain; charset=utf-8")
     if e is None:
         raise HTTPException(404, "no such file")
     if file_id in ZIPPED:
@@ -134,6 +137,21 @@ def _json(path, default):
 @router.get("/api/headline")
 def headline():
     return _json(RESULTS / "headline.json", {})
+
+
+@router.get("/api/ai_evidence")
+def ai_evidence():
+    """The AI components for the About screen: AlphaEarth tier (reference) and the Dynamic World cross-check."""
+    ref = _json(RESULTS / "ai_evidence_reference.json", None)
+    dw = _json(RESULTS / "dw_crosscheck.json", None)
+    tier = None
+    if ref:
+        tier = {"high": ref.get("high_tier"), "all": ref.get("patches"), "computed": ref.get("computed"),
+                "thresholds": {d: v.get("threshold_p99") for d, v in (ref.get("districts") or {}).items()},
+                "dataset": ref.get("dataset"), "licence": ref.get("licence"), "citation": ref.get("citation")}
+    if dw:
+        dw = {k: dw.get(k) for k in ("dataset", "licence", "threshold", "patches", "area_ha", "drop", "drop_by_district")}
+    return {"tier": tier, "dynamic_world": dw, "committed": _rules_committed()}
 
 
 # ---------- people's blind check ----------

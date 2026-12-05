@@ -11,6 +11,7 @@ import MapPage from '@/views/MapPage';
 import { TourPlayer } from '@/tour/TourPlayer';
 import ValidationPage from '@/views/ValidationPage';
 import AboutPage from '@/views/AboutPage';
+import DataPage from '@/views/DataPage';
 
 export default function App() {
   const route = useRoute();
@@ -45,7 +46,7 @@ export default function App() {
               transition={{ duration: 0.24, ease: EASE_OUT }}
               className="absolute inset-0 z-20 overflow-y-auto bg-background max-lg:static max-lg:overflow-visible"
             >
-              {route === 'validation' ? <ValidationPage /> : <AboutPage />}
+              {route === 'validation' ? <ValidationPage /> : route === 'data' ? <DataPage /> : <AboutPage />}
             </motion.div>
           ) : null}
         </AnimatePresence>

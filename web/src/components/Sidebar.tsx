@@ -2,7 +2,7 @@
 // and the deck's hero drawing (satellite over the juniper slope) at the bottom, on Deep Forest like slide 01.
 // Below lg it turns into a top bar. Names come from the brief: Map, Validation, About. No "Alerts", no "Live".
 import { motion } from 'motion/react';
-import { BadgeCheck, Info, Map as MapIcon, type LucideIcon } from 'lucide-react';
+import { BadgeCheck, Download, Info, Map as MapIcon, type LucideIcon } from 'lucide-react';
 import logoUrl from '@/assets/archa-lockup-white.svg';
 import { useMeta } from '@/api/client';
 import { MockBadge } from '@/components/MockBadge';
@@ -11,10 +11,11 @@ import { DUR, EASE_OUT } from '@/lib/motion';
 import { ROUTES, useRoute, type Route } from '@/lib/route';
 import { cn } from '@/lib/utils';
 
-const ICONS: Record<Route, LucideIcon> = { map: MapIcon, validation: BadgeCheck, about: Info };
+const ICONS: Record<Route, LucideIcon> = { map: MapIcon, validation: BadgeCheck, data: Download, about: Info };
 const HINT: Record<Route, string> = {
   map: 'Where forest was lost',
   validation: 'How often Archa is right',
+  data: 'Every file, with its licence',
   about: 'How it works, data, licences',
 };
 
