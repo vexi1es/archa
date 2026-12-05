@@ -35,17 +35,24 @@ export function addHillshade(map: MlMap): void {
       id: 'hillshade',
       type: 'hillshade',
       source: 'dem-shade',
-      minzoom: 8.5, // zoomed out the relief would shade the whole region around the districts
       paint: {
-        // always on, faint over the flat map (the relief reads under the picture), stronger in 3D
-        'hillshade-exaggeration': 0.16,
-        'hillshade-shadow-color': '#0b0d0c',
+        // the ground of the whole map: relief everywhere, under the pictures (which cover it inside the districts)
+        'hillshade-exaggeration': RELIEF_2D,
+        'hillshade-shadow-color': '#1d4738',
         'hillshade-highlight-color': '#fafaf6',
-        'hillshade-accent-color': '#1d4738',
+        'hillshade-accent-color': '#2e5a48',
       },
     },
-    map.getLayer(BEFORE) ? BEFORE : undefined,
+    firstRaster(map),
   );
+}
+
+const RELIEF_2D = 0.4;
+const RELIEF_3D = 0.3;
+
+/** The first raster layer (pictures, overlays): the 2D relief goes under it. */
+function firstRaster(map: MlMap): string | undefined {
+  return map.getStyle().layers.find((l) => l.type === 'raster')?.id ?? (map.getLayer(BEFORE) ? BEFORE : undefined);
 }
 
 export function addHires(map: MlMap, meta: Meta): void {
@@ -73,7 +80,11 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
   useEffect(() => {
     if (!map || !ready || !map.getSource('dem')) return;
     map.setTerrain(on ? { source: 'dem', exaggeration: TERRAIN_EXAGGERATION } : null);
-    if (map.getLayer('hillshade')) map.setPaintProperty('hillshade', 'hillshade-exaggeration', on ? 0.3 : 0.16);
+    if (map.getLayer('hillshade')) {
+      // 2D: under the pictures (the ground around the districts); 3D: over them, to model the slopes
+      map.moveLayer('hillshade', on ? (map.getLayer(BEFORE) ? BEFORE : undefined) : firstRaster(map));
+      map.setPaintProperty('hillshade', 'hillshade-exaggeration', on ? RELIEF_3D : RELIEF_2D);
+    }
     try {
       map.setSky(
         on

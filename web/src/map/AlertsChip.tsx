@@ -41,7 +41,7 @@ export function AlertsChip() {
     .join(': ');
   return (
     <div
-      className="pointer-events-auto absolute top-[60px] left-3 z-10 flex h-8 max-w-[min(420px,calc(100%-5rem))] items-center gap-2 rounded-full border bg-paper/92 px-3 text-[12.5px] text-ink-2 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md"
+      className="pointer-events-auto absolute top-[112px] left-3 z-10 flex h-8 max-w-[min(420px,calc(100%-5rem))] items-center gap-2 rounded-full border bg-paper/92 px-3 text-[12.5px] text-ink-2 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md"
       title={text ?? line}
     >
       <BellDot className="size-3.5 shrink-0 text-forest" aria-hidden />

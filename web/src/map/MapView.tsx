@@ -33,6 +33,7 @@ import { CompareSwipe } from '@/map/CompareSwipe';
 import { ValidationPoints } from '@/map/ValidationPoints';
 import { AlertsChip } from '@/map/AlertsChip';
 import { PlaceLabels } from '@/map/PlaceLabels';
+import { DistrictJump } from '@/map/DistrictJump';
 import { defaultBasemap, isBasemap, overlayOpacity, rasterSource, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING, moveCamera, patchPadding } from '@/map/view';
@@ -195,6 +196,30 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       source: 'protected',
       paint: { 'line-color': BRAND.ivory, 'line-width': 1.3, 'line-opacity': 0.95, 'line-dasharray': [2.5, 2] },
     });
+  }
+  if (!map.getSource('outside')) {
+    // the world outside the two districts, dimmed: the districts read as lit islands on the relief
+    const holes = meta.districts.features.flatMap((f) =>
+      !f.geometry ? [] : f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map((p) => p[0]) : [],
+    );
+    map.addSource('outside', {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
+            ...holes.map((r) => (signedArea(r) > 0 ? [...r].reverse() : r)),
+          ],
+        },
+      },
+    });
+    map.addLayer(
+      { id: 'outside-dim', type: 'fill', source: 'outside', paint: { 'fill-color': BRAND.ink, 'fill-opacity': 0.28 } },
+      map.getLayer('protected-fill') ? 'protected-fill' : undefined,
+    );
   }
   if (!map.getSource('districts')) {
     map.addSource('districts', { type: 'geojson', data: meta.districts });
@@ -441,14 +466,17 @@ export function MapView({ active }: { active: boolean }) {
     };
   }, []);
 
+  const areaSeen = useRef(false);
+
   // ---- add sources and layers once meta is here
   useEffect(() => {
     if (!map || !loaded || !meta.data || ready) return;
     addStaticLayers(map, meta.data, colorExpr(colorBy, yearColors));
     setReady(true);
     useMapStore.getState().setReady(true);
-    // frame both districts on first load (padding keeps them clear of the tabs, buttons and legend)
-    const b = districtsBBox(meta.data);
+    // first camera on Bostanlyk, where 201 of the 226 sites are; Zaamin is one tap away (DistrictJump)
+    const bost = meta.data.districts.features.find((f) => f.properties?.name === 'Bostanlyk' && f.geometry);
+    const b = bost?.geometry ? geometryBBox(bost.geometry) : districtsBBox(meta.data);
     if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
   }, [map, loaded, meta.data, ready, colorBy, yearColors]);
 
@@ -734,6 +762,10 @@ export function MapView({ active }: { active: boolean }) {
     let b: BBox | null = null;
     if (r && (area?.type === 'district' || area?.type === 'protected_area')) b = r.bbox;
     if (!area) b = districtsBBox(meta.data);
+    // the first run (no area chosen yet) keeps the opening camera on Bostanlyk
+    const first = !areaSeen.current;
+    areaSeen.current = true;
+    if (first && !area) return;
     if (!b || consumeLinkArea(area) || linkOwnsCamera()) return;
     const box = b;
     // the same move as "Show the whole area", started after the menu's click has painted
@@ -774,6 +806,7 @@ export function MapView({ active }: { active: boolean }) {
       <ValidationPoints />
       <AlertsChip />
       <PlaceLabels />
+      <DistrictJump />
 
       <AnimatePresence>
         {noPatches && !drawing ? (

@@ -311,7 +311,11 @@ export function usePermalink(meta: Meta | undefined): void {
       const h = window.location.hash;
       if (m && onMap() && h !== lastWritten && h.includes('?')) {
         lastWritten = h;
-        applyLink(parseLink(h, m), m);
+        const link = parseLink(h, m);
+        // a link is a whole view: one without 3d or compare turns them off (no 3D or swipe leaking in)
+        link.d3 ??= false;
+        if (link.compare === undefined) link.compare = null;
+        applyLink(link, m);
       }
       later();
     };
