@@ -23,6 +23,8 @@ import { PatchThumb } from './mapscreen/PatchThumb';
 
 /** Rows rendered at once; the selected patch is always added when it is further down. */
 const MAX_ROWS = 200;
+/** Up to this many rows slide on a filter change; motion measures every layout row on each update. */
+const SLIDE_ROWS = 40;
 const rowDomId = (id: string) => `site-${id}`;
 
 const ListRoot = createContext<RefObject<HTMLUListElement | null> | null>(null);
@@ -187,6 +189,7 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
                   layer={thumbLayer}
                   active={f.properties.id === activeId}
                   hovered={f.properties.id === hoveredId}
+                  slide={rows.length <= SLIDE_ROWS}
                   onSelect={select}
                   onHover={hover}
                 />
@@ -213,9 +216,12 @@ const SiteRow = memo(function SiteRow({
   layer,
   active,
   hovered,
+  slide,
   onSelect,
   onHover,
 }: {
+  /** rows slide to their new place (motion layout); off for long lists, where measuring every row froze clicks */
+  slide: boolean;
   f: PatchFeature;
   n: number;
   index: number;
@@ -236,7 +242,7 @@ const SiteRow = memo(function SiteRow({
 
   return (
     <motion.li
-      layout="position"
+      layout={slide ? 'position' : false}
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0, transition: { duration: DUR.panel, ease: EASE_OUT, delay: firstShow ? stagger(index) : 0 } }}
       exit={{ opacity: 0, transition: { duration: exitDur(DUR.panel), ease: EASE_EXIT } }}

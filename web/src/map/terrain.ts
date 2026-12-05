@@ -35,6 +35,9 @@ export function addHillshade(map: MlMap): void {
       id: 'hillshade',
       type: 'hillshade',
       source: 'dem-shade',
+      // 2D: only where the relief shows (around the districts at overview zooms; close in the pictures cover it
+      // and preparing many DEM tiles at once cost long frames during flights); 3D lifts the limit
+      maxzoom: RELIEF_2D_MAXZOOM,
       paint: {
         // the ground of the whole map: relief everywhere, under the pictures (which cover it inside the districts)
         'hillshade-exaggeration': RELIEF_2D,
@@ -48,6 +51,7 @@ export function addHillshade(map: MlMap): void {
 }
 
 const RELIEF_2D = 0.4;
+const RELIEF_2D_MAXZOOM = 12.5;
 const RELIEF_3D = 0.3;
 
 /** The first raster layer (pictures, overlays): the 2D relief goes under it. */
@@ -84,6 +88,7 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
       // 2D: under the pictures (the ground around the districts); 3D: over them, to model the slopes
       map.moveLayer('hillshade', on ? (map.getLayer(BEFORE) ? BEFORE : undefined) : firstRaster(map));
       map.setPaintProperty('hillshade', 'hillshade-exaggeration', on ? RELIEF_3D : RELIEF_2D);
+      map.setLayerZoomRange('hillshade', 0, on ? 24 : RELIEF_2D_MAXZOOM);
     }
     try {
       map.setSky(

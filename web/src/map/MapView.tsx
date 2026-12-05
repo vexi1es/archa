@@ -11,6 +11,7 @@ import {
   type ExpressionSpecification,
   type FilterSpecification,
   type GeoJSONSource,
+  type LayerSpecification,
   type StyleSpecification,
 } from 'maplibre-gl';
 import type * as GeoJSON from 'geojson';
@@ -479,6 +480,33 @@ export function MapView({ active }: { active: boolean }) {
     const b = bost?.geometry ? geometryBBox(bost.geometry) : districtsBBox(meta.data);
     if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
   }, [map, loaded, meta.data, ready, colorBy, yearColors]);
+
+  // ---- compile the site layers' WebGL programs while the overview loads. They are drawn only from z10 (and the
+  // selected outline only for a selection), so their shaders used to compile on the first zoom-in, inside the
+  // card's flight: a single 350 ms frame. Copies drawn once under the pictures (hidden by them) build the
+  // programs at load, then go.
+  const hasSites = selection.inArea.length > 0;
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (!map || !ready || !hasSites || warmed.current) return;
+    warmed.current = true;
+    const ids = PATCH_LAYERS.filter((id) => !id.startsWith('points'));
+    const under = map.getStyle().layers.find((l) => l.type === 'raster')?.id;
+    const added: string[] = [];
+    for (const id of ids) {
+      const l = map.getStyle().layers.find((x) => x.id === id) as (LayerSpecification & { filter?: unknown }) | undefined;
+      if (!l || map.getLayer(`warm-${id}`)) continue;
+      const { filter: _f, minzoom: _a, maxzoom: _b, ...rest } = l as LayerSpecification & { filter?: unknown; minzoom?: number; maxzoom?: number };
+      map.addLayer({ ...(rest as LayerSpecification), id: `warm-${id}`, layout: { visibility: 'visible' } } as LayerSpecification, under);
+      added.push(`warm-${id}`);
+    }
+    // once everything is drawn (the copies included), they go
+    const drop = () => {
+      for (const id of added) if (map.getLayer(id)) map.removeLayer(id);
+    };
+    const t = window.setTimeout(() => map.once('idle', drop), 300);
+    return () => window.clearTimeout(t);
+  }, [map, ready, hasSites]);
 
   // ---- pointer: hover, tooltip, click to select
   useEffect(() => {
