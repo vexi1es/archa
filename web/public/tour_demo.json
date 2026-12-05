@@ -70,9 +70,17 @@
     {
       "id": "validation",
       "url": "#/validation",
-      "caption": "[k] of [n] random points inside the map, read blind by people: real loss",
+      "caption": "People are checking random points inside the map, blind",
       "ms": 5000,
-      "fly_ms": 500
+      "fly_ms": 500,
+      "variants": {
+        "pending": {
+          "caption": "People are checking random points inside the map, blind"
+        },
+        "result": {
+          "caption": "{human.k} of {human.n} random points inside the map, read blind by people: real loss"
+        }
+      }
     },
     {
       "id": "export",

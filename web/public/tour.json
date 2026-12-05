@@ -58,7 +58,7 @@
     },
     {
       "id": "forest",
-      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=69.94,41.49,12.5",
+      "url": "#/map?years=2019-2025&layer=forest&pic=2018&cam=69.7147,41.5729,13",
       "caption": "The task's forest / non-forest map: where trees stood in 2018",
       "ms": 5000,
       "fly_ms": 0,
@@ -153,6 +153,15 @@
       "ms": 11000,
       "fly_ms": 2500,
       "drift": 0.04,
+      "variants": {
+        "pending": {
+          "skip": true
+        },
+        "result": {
+          "caption": "An honest false alarm: it passes all three gates, but the person who checked it found no tree loss",
+          "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch={false_alarm}&layer=loss_v3&pic=2025"
+        }
+      },
       "spot": [
         {
           "target": "card-header",
@@ -189,9 +198,17 @@
     {
       "id": "validation",
       "url": "#/validation",
-      "caption": "{human.k} of {human.n} random points inside the map, read blind by people: real loss. Wilson 95 % {human.ci}",
+      "caption": "People are checking random points inside the map, blind",
       "ms": 13000,
       "fly_ms": 500,
+      "variants": {
+        "pending": {
+          "caption": "People are checking random points inside the map, blind"
+        },
+        "result": {
+          "caption": "{human.k} of {human.n} random points inside the map, read blind by people: real loss. Wilson 95 % {human.ci}"
+        }
+      },
       "spot": [
         {
           "target": "validation-pins",

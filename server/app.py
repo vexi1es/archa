@@ -376,6 +376,50 @@ def places():
     return json.loads(files[-1].read_text(encoding="utf-8"))
 
 
+@app.get("/api/tour/state")
+def tour_state():
+    """What the tour's variants depend on. `human`: people's labels are in (the Validation page's state B).
+    `false_alarm`: the site for the false-alarm step, chosen by rule, never by hand: among the blind-batch points a
+    PERSON labelled "no" (results/product_points.csv, column person, written by tools/tally_blind_batch.py via
+    tools/morning_update.py), the site holding such a point with the largest area (ties: the smaller id); null if none."""
+    human = False
+    try:
+        from server.downloads import people  # the same switch the Validation page uses
+
+        human = people().get("state") == "human"
+    except Exception:
+        human = False
+    best = None
+    path = RESULTS / "product_points.csv"
+    if path.exists():
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            for r in csv.DictReader(f):
+                if (r.get("person") or "").strip().lower() != "no" or not r.get("patch"):
+                    continue
+                try:
+                    ha = float(r.get("patch_ha") or 0)
+                except ValueError:
+                    ha = 0.0
+                cand = (-ha, r["patch"])
+                if best is None or cand < best:
+                    best = cand
+    values = {}
+    hp = _read_json("headline.json", {}).get("human_v3_points") or {}
+    if hp.get("k") is not None and hp.get("n"):
+        values["human.k"], values["human.n"] = str(hp["k"]), str(hp["n"])
+        if hp.get("lo") is not None and hp.get("hi") is not None:
+            values["human.ci"] = f"{float(hp['lo']) * 100:.0f}–{float(hp['hi']) * 100:.0f} %"
+    alerts = _read_json("alerts/latest.json", {})
+    n_new = sum(int(a.get("n_new") or 0) for a in alerts.get("acquisitions") or [] if a.get("district") == "Bostanlyk")
+    if alerts:
+        words = "zero one two three four five six seven eight nine ten eleven twelve".split()
+        values["alerts.n_new"] = str(n_new)
+        values["alerts.n_new_word"] = (words[n_new] if n_new < len(words) else str(n_new)).capitalize()
+    # the result variants need the people's numbers: without them the pending wording stays on
+    human = human and "human.k" in values
+    return {"human": human, "false_alarm": best[1] if best else None, "values": values}
+
+
 @app.get("/api/alerts/latest")
 def alerts_latest():
     """results/alerts/latest.json when the alerts check has run; 204 otherwise (the map hides the panel)."""

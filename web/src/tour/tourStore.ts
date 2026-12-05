@@ -28,6 +28,8 @@ interface TourState {
   tour: Tour | null;
   index: number;
   paused: boolean;
+  /** caption values from the server (/api/tour/state): people's k, n, interval; alert counts */
+  values: Record<string, string>;
   /** bumped on every (re)start of a step, so the player restarts its clock even on the same index */
   run: number;
   error: string | null;
@@ -52,6 +54,30 @@ function spotsOf(s: TourStep & { overlay?: unknown }): TourStep['spot'] {
     out.push({ target: name, at_ms: typeof o.at_ms === 'number' ? o.at_ms : 0, ms: typeof o.ms === 'number' ? o.ms : undefined });
   }
   return out.length ? out : undefined;
+}
+
+type Variant = { url?: string; caption?: string; skip?: boolean };
+/** Picks each step's variant and fills {false_alarm} (the server's rule-chosen site); unusable result -> pending. */
+function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?: string | null }): unknown[] {
+  const out: unknown[] = [];
+  for (const raw of steps) {
+    const s = { ...(raw as Record<string, unknown>) };
+    const v = s.variants as Record<string, Variant> | undefined;
+    if (v && typeof v === 'object') {
+      const pending = v.pending ?? v.pending_human;
+      let pick = state.human ? (v.result ?? v.human ?? pending) : pending;
+      const needsSite = (x?: Variant) => !!x && [x.url, x.caption].some((t) => typeof t === 'string' && t.includes('{false_alarm}'));
+      if (pick && needsSite(pick) && !state.false_alarm) pick = pending;
+      if (pick?.skip) continue;
+      if (pick?.url) s.url = pick.url;
+      if (pick?.caption !== undefined) s.caption = pick.caption;
+    }
+    for (const k of ['url', 'caption'] as const)
+      if (typeof s[k] === 'string' && state.false_alarm) s[k] = (s[k] as string).split('{false_alarm}').join(state.false_alarm);
+    if (typeof s.url === 'string' && s.url.includes('{false_alarm}')) continue; // never a link to no site
+    out.push(s);
+  }
+  return out;
 }
 
 const unit = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(0.98, Math.max(0.02, x)) : d);
@@ -92,6 +118,7 @@ export const useTour = create<TourState>()((set, get) => ({
   active: false,
   tour: null,
   index: 0,
+  values: {},
   paused: false,
   run: 0,
   error: null,
@@ -100,8 +127,19 @@ export const useTour = create<TourState>()((set, get) => ({
       const file = /^[\w-]+$/.test(name) ? name : 'tour';
       const r = await fetch(`/${file}.json`, { cache: 'no-store' });
       if (!r.ok) throw new Error(`/${file}.json: ${r.status}`);
-      const tour = clean(await r.json());
+      const raw = (await r.json()) as { steps?: unknown[] };
+      // variants: `result` once people's labels are in, else `pending`; `skip` drops a step (contract v2)
+      let state: { human?: boolean; false_alarm?: string | null; values?: Record<string, string> } = {};
+      try {
+        const sr = await fetch('/api/tour/state', { cache: 'no-store' });
+        if (sr.ok) state = await sr.json();
+      } catch {
+        // no state: the pending variants, which are true tonight
+      }
+      raw.steps = applyVariants(raw.steps ?? [], state);
+      const tour = clean(raw);
       if (!tour.steps.length) throw new Error('the tour has no steps');
+      set({ values: state.values ?? {} });
       set({ active: true, tour, index: Math.min(Math.max(0, index), tour.steps.length - 1), paused: false, run: get().run + 1, error: null });
     } catch (e) {
       set({ active: false, error: e instanceof Error ? e.message : String(e) });

@@ -48,6 +48,7 @@ function useCaption(step: TourStep | null): string {
       groups[g].sites += 1;
     }
     const values: Record<string, string> = {
+      ...useTour.getState().values,
       sites: formatInt(sel.summary.count),
       ha: ha(sel.summary.areaHa),
       all_sites: formatInt(s?.patches ?? patches?.features.length),
@@ -69,7 +70,7 @@ function useCaption(step: TourStep | null): string {
       // share of the area in view, whole percent ("73 %")
       values[`group.${g}.pct`] = sel.summary.areaHa > 0 ? `${Math.round((v.ha / sel.summary.areaHa) * 100)} %` : '';
     }
-    return step.caption.replace(/\{([\w.]+)\}/g, (m, k: string) => values[k] ?? (k.startsWith('group.') ? ha(0) : m));
+    return step.caption.replace(/\{([\w.]+)\}/g, (_m, k: string) => values[k] ?? (k.startsWith('group.') ? ha(0) : ''));
   }, [step, sel.features, sel.summary, stats, patches, selectedId]);
 }
 

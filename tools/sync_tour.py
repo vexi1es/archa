@@ -19,11 +19,54 @@ PITCH = Path("D:/Hackathon/UzSpace/TEAM/pitch/video")
 FIELDS = ("id", "url", "caption", "ms", "fly_ms", "action", "xfade_ms", "drift", "swipe")  # contract v1 + v2
 
 
+PENDING = "People are checking random points inside the map, blind"
+KNOWN = re.compile(r"^(sites|ha|ha_1|all_sites|all_ha|all_ha_1|baseline_ha|v2_ha|false_alarm|human\.(k|n|ci)|alerts\.(n_new|n_new_word)"
+                   r"|patch\.(id|area|year|cause_label|district)|group\.[a-z_]+\.(ha|sites|pct))$")
+BRACKETS = {"[k]": "{human.k}", "[n]": "{human.n}", "[lo–hi]": "{human.ci}", "[lo-hi]": "{human.ci}"}
+
+
+def problems(tour):
+    """Text that must never reach the screen: square-bracket placeholders and unknown {placeholders}."""
+    out = []
+    for st in tour["steps"]:
+        texts = [st.get("caption", ""), st.get("url", "")]
+        for v in (st.get("variants") or {}).values():
+            texts += [v.get("caption", ""), v.get("url", "")]
+        for t in texts:
+            if "[" in t or "]" in t:
+                out.append(f"{st.get('id')}: bracket text {t!r}")
+            for k in re.findall(r"\{([^}]*)\}", t):
+                if not KNOWN.match(k):
+                    out.append(f"{st.get('id')}: unknown placeholder {{{k}}}")
+            if t.count("{") != t.count("}"):
+                out.append(f"{st.get('id')}: unbalanced braces {t!r}")
+    return out
+
+
 def app_tour(src):
     out = {"version": src.get("version", 1), "title": src.get("title", "Archa tour"),
            "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again", "steps": []}
     for s in src.get("steps", []):
         step = {k: s[k] for k in FIELDS if k in s and s[k] is not None}
+        for a, b in BRACKETS.items():
+            step["caption"] = step.get("caption", "").replace(a, b)
+        variants = {k: {f: v[f] for f in ("url", "caption", "skip") if f in v}
+                    for k, v in (s.get("variants") or {}).items() if k in ("pending", "result") and isinstance(v, dict)}
+        for v in variants.values():
+            for a, b in BRACKETS.items():
+                if "caption" in v:
+                    v["caption"] = v["caption"].replace(a, b)
+        # a people's number without variants: add the pending sentence, true tonight
+        if "{human." in step.get("caption", "") and not variants:
+            variants = {"pending": {"caption": PENDING}, "result": {"caption": step["caption"]}}
+        # the false-alarm site is chosen by rule on the server (/api/tour/state), never typed in
+        if step.get("id") == "false-alarm" and "result" in variants:
+            variants["result"]["url"] = re.sub(r"patch=[^&]*", "patch={false_alarm}", variants["result"].get("url", step["url"]))
+        if variants:
+            step["variants"] = variants
+            # what is on screen before the variant is chosen must be true as well
+            if "pending" in variants and not variants["pending"].get("skip"):
+                step["caption"] = variants["pending"].get("caption", step["caption"])
         rings = [o for o in s.get("overlay") or [] if isinstance(o, dict) and o.get("type") == "ring"]
         spot = []
         for o in rings:
@@ -56,6 +99,10 @@ def main():
             continue
         tour = app_tour(json.loads(p.read_text(encoding="utf-8")))
         text = json.dumps(tour, ensure_ascii=False, indent=2) + "\n"
+        bad_text = problems(tour)
+        for b in bad_text:
+            print("  PROBLEM", dst.name, b)
+        bad += bool(bad_text)
         if a.check:
             same = dst.exists() and json.loads(dst.read_text(encoding="utf-8"))["steps"] == tour["steps"]
             print(("same      " if same else "DIFFERENT ") + f"{dst.name} <- {p.name}")
