@@ -8,7 +8,9 @@ Reads results/loss_patches.geojson (written by `archa process`) and results/patc
 2. writes results/loss_patches.gpkg       GeoPackage, layer loss_patches, EPSG:4326, MULTIPOLYGON;
 3. writes results/loss_patches_shp.zip    ESRI Shapefile (outer rings clockwise, numeric fields numeric, .prj, .cpg);
 4. writes results/loss_patches.csv        one row per patch, all attributes plus lon/lat of an inside point;
-5. writes results/loss_by_year_district_cause.csv   area and patch count by district, year and cause_group.
+5. writes results/loss_by_year_district_cause.csv   area and patch count by district, year and cause_group;
+6. if results/patch_ai_evidence.csv exists, adds ai_change, ai_tier and dw_trees_drop to every product
+   (tools/add_ai_evidence.py).
 The field names of the Shapefile are cut to 10 characters; the mapping is printed and listed in README.md.
 """
 import csv
@@ -197,6 +199,12 @@ def main():
     for name, (n, ha) in groups.items():
         print(f"  {name}: {n} patches, {ha:.2f} ha")
     print("Shapefile field names:", {n: SHP_NAMES[n] for n, _ in FIELDS if n in SHP_NAMES})
+    if (RESULTS / "patch_ai_evidence.csv").exists():  # AI evidence columns (tools/add_ai_evidence.py), so one command does it all
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import add_ai_evidence
+
+        add_ai_evidence.RES = RESULTS
+        add_ai_evidence.main()
 
 
 if __name__ == "__main__":

@@ -114,3 +114,45 @@ def test_products_carry_the_ai_evidence():
     r = shapefile.Reader(shp=io.BytesIO(z.read("loss_patches.shp")), shx=io.BytesIO(z.read("loss_patches.shx")),
                          dbf=io.BytesIO(z.read("loss_patches.dbf")), encoding="utf-8")
     assert {rec["id"]: rec["ai_tier"] for rec in r.records()} == ev
+
+
+def test_export_run_keeps_the_ai_evidence(tmp_path, monkeypatch):
+    import io
+    import json
+    import shutil
+    import sqlite3
+    import zipfile
+
+    import shapefile
+
+    sys.path.insert(0, str(config.ROOT / "tools"))
+    import export_products
+
+    res = config.ROOT / "results"
+    for name in ("loss_patches.geojson", "patch_details.json", "patch_ai_evidence.csv"):
+        shutil.copy(res / name, tmp_path / name)
+    cols = ("ai_change", "ai_tier", "dw_trees_drop")
+    # a fresh `archa process` output: no AI columns yet
+    fc = json.loads((tmp_path / "loss_patches.geojson").read_text(encoding="utf-8"))
+    for f in fc["features"]:
+        for c in cols:
+            f["properties"].pop(c, None)
+    (tmp_path / "loss_patches.geojson").write_text(json.dumps(fc), encoding="utf-8")
+    monkeypatch.setattr(export_products, "RESULTS", tmp_path)
+    export_products.main()
+
+    ev = {r["id"]: r for r in csv.DictReader(open(res / "patch_ai_evidence.csv", encoding="utf-8"))}
+    feats = json.loads((tmp_path / "loss_patches.geojson").read_text(encoding="utf-8"))["features"]
+    assert all(set(cols) <= f["properties"].keys() for f in feats)
+    assert {f["properties"]["id"]: f["properties"]["ai_tier"] for f in feats} == {k: v["ai_tier"] for k, v in ev.items()}
+    assert all(set(cols) <= d.keys() for d in json.loads((tmp_path / "patch_details.json").read_text(encoding="utf-8")).values())
+    assert set(cols) <= set(next(csv.DictReader(open(tmp_path / "loss_patches.csv", encoding="utf-8"))))
+    con = sqlite3.connect(tmp_path / "loss_patches.gpkg")
+    assert set(cols) <= {r[1] for r in con.execute("PRAGMA table_info(loss_patches)")}
+    con.close()
+    z = zipfile.ZipFile(tmp_path / "loss_patches_shp.zip")
+    r = shapefile.Reader(shp=io.BytesIO(z.read("loss_patches.shp")), shx=io.BytesIO(z.read("loss_patches.shx")),
+                         dbf=io.BytesIO(z.read("loss_patches.dbf")), encoding="utf-8")
+    assert {"ai_change", "ai_tier", "dw_drop"} <= {f[0] for f in r.fields}
+    # nothing in the repository's results/ was touched
+    assert export_products.RESULTS == tmp_path
