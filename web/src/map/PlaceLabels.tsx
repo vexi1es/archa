@@ -11,7 +11,7 @@ import './places.css';
 type Place = { name: string; kind: 'town' | 'village' | 'peak' | 'reservoir'; ele?: number };
 
 /** the zoom from which each kind is named */
-const MIN_ZOOM: Record<Place['kind'], number> = { town: 7.6, reservoir: 8.6, village: 11.4, peak: 12 };
+const MIN_ZOOM: Record<Place['kind'], number> = { town: 7, reservoir: 7, village: 11, peak: 11.6 };
 
 export function PlaceLabels() {
   const map = useMapInstance();

@@ -19,7 +19,7 @@ import type { Meta } from '@/api/types';
 import { geometryBBox, type BBox } from '@/lib/geo';
 import { flyMs } from '@/lib/motion';
 import { featureNames, resolveArea } from '@/lib/select';
-import { isBasemap } from '@/map/layers';
+import { isBasemap, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING } from '@/map/view';
 import { useView } from '@/map/viewStore';
@@ -203,7 +203,7 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
               : link.patch
                 ? 110
                 : FRAME_PADDING,
-            maxZoom: link.patch ? 15.5 : 13,
+            maxZoom: link.patch ? (d3 ? SITE_MAX_ZOOM - 0.3 : SITE_MAX_ZOOM) : 13,
             pitch,
             bearing,
           },
@@ -311,7 +311,11 @@ export function usePermalink(meta: Meta | undefined): void {
       const h = window.location.hash;
       if (m && onMap() && h !== lastWritten && h.includes('?')) {
         lastWritten = h;
-        applyLink(parseLink(h, m), m);
+        const link = parseLink(h, m);
+        // a link is a whole view: one without 3d or compare turns them off (no 3D or swipe leaking in)
+        link.d3 ??= false;
+        if (link.compare === undefined) link.compare = null;
+        applyLink(link, m);
       }
       later();
     };

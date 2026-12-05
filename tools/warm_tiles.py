@@ -147,6 +147,10 @@ def plan(cap, n_sites):
         for layer in ALL:
             add(layer, bbox_tiles(BOUNDS, z))
     groups.append(("layer bounds z6-9", len(jobs)))
+    # 2c relief for the whole map at overview zooms (the 2D hillshade under everything): terrain only, no Earth Engine
+    for z in range(5, 12):
+        add("terrain", bbox_tiles(BOUNDS, z))
+    groups.append(("terrain over the layer bounds z5-11", len(jobs)))
     # 3 largest sites: true colour z13–16, the loss map z13–15, terrain z11–15
     for c in centres:
         add_view(c.x, c.y, range(13, 17), TRUECOLOR)
@@ -246,6 +250,7 @@ def main():
     ap.add_argument("--sites", type=int, default=40)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--plan", action="store_true", help="print the plan and exit")
+    ap.add_argument("--only", default=None, help="only this layer, e.g. terrain (no Earth Engine at all)")
     ap.add_argument("--log", default=None)
     a = ap.parse_args()
     log = open(a.log, "a", encoding="utf-8") if a.log else None
@@ -263,13 +268,13 @@ def main():
     for name, upto in groups:
         say(f"  {name}: {max(0, min(upto, a.cap) - prev)}")
         prev = min(upto, a.cap)
-    todo = [j for j in jobs if not cached_path(*j).exists()]
+    todo = [j for j in jobs if not cached_path(*j).exists() and (a.only is None or j[0] == a.only)]
     say("already cached:", len(jobs) - len(todo), "| to fetch:", len(todo))
     if a.plan:
         return
     # map ids first, one layer at a time in this thread (a hanging Earth Engine call then shows here, not as a
     # silent stall of every worker waiting on the server module's lock)
-    for layer in sorted({j[0] for j in todo} - {"terrain"}):
+    for layer in sorted({j[0] for j in todo} - {"terrain"}):  # none when --only terrain
         for attempt in range(3):
             try:
                 app._ee_down_until = 0.0

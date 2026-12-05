@@ -33,7 +33,8 @@ import { CompareSwipe } from '@/map/CompareSwipe';
 import { ValidationPoints } from '@/map/ValidationPoints';
 import { AlertsChip } from '@/map/AlertsChip';
 import { PlaceLabels } from '@/map/PlaceLabels';
-import { defaultBasemap, isBasemap, overlayOpacity, rasterSource } from '@/map/layers';
+import { DistrictJump } from '@/map/DistrictJump';
+import { defaultBasemap, isBasemap, overlayOpacity, rasterSource, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
 import { districtsBBox, FRAME_PADDING, moveCamera, patchPadding } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
@@ -196,6 +197,30 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       paint: { 'line-color': BRAND.ivory, 'line-width': 1.3, 'line-opacity': 0.95, 'line-dasharray': [2.5, 2] },
     });
   }
+  if (!map.getSource('outside')) {
+    // the world outside the two districts, dimmed: the districts read as lit islands on the relief
+    const holes = meta.districts.features.flatMap((f) =>
+      !f.geometry ? [] : f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map((p) => p[0]) : [],
+    );
+    map.addSource('outside', {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
+            ...holes.map((r) => (signedArea(r) > 0 ? [...r].reverse() : r)),
+          ],
+        },
+      },
+    });
+    map.addLayer(
+      { id: 'outside-dim', type: 'fill', source: 'outside', paint: { 'fill-color': BRAND.ink, 'fill-opacity': 0.28 } },
+      map.getLayer('protected-fill') ? 'protected-fill' : undefined,
+    );
+  }
   if (!map.getSource('districts')) {
     map.addSource('districts', { type: 'geojson', data: meta.districts });
     map.addLayer({
@@ -313,7 +338,7 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       type: 'line',
       source: 'patches',
       filter: none,
-      paint: { 'line-color': BRAND.ink, 'line-width': 5.5 },
+      paint: { 'line-color': BRAND.ink, 'line-width': 5 },
     });
     map.addLayer({
       id: 'patches-selected',
@@ -441,14 +466,17 @@ export function MapView({ active }: { active: boolean }) {
     };
   }, []);
 
+  const areaSeen = useRef(false);
+
   // ---- add sources and layers once meta is here
   useEffect(() => {
     if (!map || !loaded || !meta.data || ready) return;
     addStaticLayers(map, meta.data, colorExpr(colorBy, yearColors));
     setReady(true);
     useMapStore.getState().setReady(true);
-    // frame both districts on first load (padding keeps them clear of the tabs, buttons and legend)
-    const b = districtsBBox(meta.data);
+    // first camera on Bostanlyk, where 201 of the 226 sites are; Zaamin is one tap away (DistrictJump)
+    const bost = meta.data.districts.features.find((f) => f.properties?.name === 'Bostanlyk' && f.geometry);
+    const b = bost?.geometry ? geometryBBox(bost.geometry) : districtsBBox(meta.data);
     if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
   }, [map, loaded, meta.data, ready, colorBy, yearColors]);
 
@@ -597,13 +625,53 @@ export function MapView({ active }: { active: boolean }) {
   }, [map, ready, colorBy, yearColors]);
 
   // ---- visibility of rasters and patches
+  // A change of the visible picture or overlay cross-fades (600 ms, or the tour step's xfade_ms): the old layer
+  // fades out while the new one fades in, both drawn meanwhile. The first draw and reduced motion cut.
+  const shownRasters = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (!map || !ready || !meta.data) return;
+    const target = (id: string, base: boolean) => (base ? 1 : (useUi.getState().opacity[id] ?? overlayOpacity(id)));
+    const want = new Set(
+      meta.data.layers.filter((l) => (isBasemap(l) ? l.id === basemapId : !!overlays[l.id])).map((l) => l.id),
+    );
+    const prev = shownRasters.current;
+    shownRasters.current = want;
+    const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
+    const fades: { id: string; from: number; to: number }[] = [];
     for (const l of meta.data.layers) {
-      const on = isBasemap(l) ? l.id === basemapId : !!overlays[l.id];
-      if (map.getLayer(`r-${l.id}`)) map.setLayoutProperty(`r-${l.id}`, 'visibility', on ? 'visible' : 'none');
+      const lid = `r-${l.id}`;
+      if (!map.getLayer(lid)) continue;
+      const on = want.has(l.id);
+      const was = prev ? prev.has(l.id) : on;
+      if (!prev || ms === 0 || on === was) {
+        map.setLayoutProperty(lid, 'visibility', on ? 'visible' : 'none');
+        if (on) map.setPaintProperty(lid, 'raster-opacity', target(l.id, isBasemap(l)));
+        continue;
+      }
+      map.setLayoutProperty(lid, 'visibility', 'visible');
+      const from = on ? 0 : (map.getPaintProperty(lid, 'raster-opacity') as number) ?? target(l.id, isBasemap(l));
+      fades.push({ id: l.id, from, to: on ? target(l.id, isBasemap(l)) : 0 });
     }
-    for (const id of PATCH_LAYERS) map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
+    for (const id of PATCH_LAYERS) if (id !== 'patches-fill') map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
+    if (!fades.length) return;
+    const start = performance.now();
+    let raf = 0;
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / ms);
+      for (const f of fades) map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.from + (f.to - f.from) * t);
+      if (t < 1) raf = requestAnimationFrame(frame);
+      else for (const f of fades) if (f.to === 0) map.setLayoutProperty(`r-${f.id}`, 'visibility', 'none');
+    };
+    for (const f of fades) map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.from);
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      // a newer change takes over: settle these layers at their end state
+      for (const f of fades) {
+        map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.to === 0 ? 0 : f.to);
+        if (f.to === 0 && !shownRasters.current?.has(f.id)) map.setLayoutProperty(`r-${f.id}`, 'visibility', 'none');
+      }
+    };
   }, [map, ready, meta.data, basemapId, overlays, showPatches]);
 
   // ---- overlay opacity (legend slider)
@@ -631,6 +699,14 @@ export function MapView({ active }: { active: boolean }) {
     };
   }, [map, ready, selectedId]);
 
+  // ---- while comparing, every site is outline only (the 2025 ground inside must show); the selected one keeps its
+  // 3 px lime line on a 1 px ink halo
+  const comparing = useView((st) => st.compare !== null);
+  useEffect(() => {
+    if (!map || !ready || !map.getLayer('patches-fill')) return;
+    map.setLayoutProperty('patches-fill', 'visibility', comparing || !showPatches ? 'none' : 'visible');
+  }, [map, ready, comparing, showPatches]);
+
   // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
   useEffect(() => {
     if (!map || !ready || !selectedId || selectSource === 'map' || linkOwnsCamera()) return;
@@ -644,11 +720,11 @@ export function MapView({ active }: { active: boolean }) {
       r2 = requestAnimationFrame(() => {
         if (useView.getState().terrain3d) {
           // in 3D: a slow, smooth flight that ends pitched over the site
-          const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 110, maxZoom: 15.3 });
+          const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 110, maxZoom: SITE_MAX_ZOOM - 0.3 });
           if (cam?.center) {
             map.flyTo({
               center: cam.center,
-              zoom: Math.min(cam.zoom ?? 15, 15),
+              zoom: Math.min(cam.zoom ?? SITE_MAX_ZOOM, SITE_MAX_ZOOM - 0.3),
               pitch: SITE_PITCH,
               bearing: siteBearing(f.properties.northness),
               duration: flyMs(2600),
@@ -658,7 +734,7 @@ export function MapView({ active }: { active: boolean }) {
             return;
           }
         }
-        moveCamera(map, b, patchPadding(map), 15.5);
+        moveCamera(map, b, patchPadding(map), SITE_MAX_ZOOM);
       });
     });
     return () => {
@@ -686,6 +762,10 @@ export function MapView({ active }: { active: boolean }) {
     let b: BBox | null = null;
     if (r && (area?.type === 'district' || area?.type === 'protected_area')) b = r.bbox;
     if (!area) b = districtsBBox(meta.data);
+    // the first run (no area chosen yet) keeps the opening camera on Bostanlyk
+    const first = !areaSeen.current;
+    areaSeen.current = true;
+    if (first && !area) return;
     if (!b || consumeLinkArea(area) || linkOwnsCamera()) return;
     const box = b;
     // the same move as "Show the whole area", started after the menu's click has painted
@@ -726,6 +806,7 @@ export function MapView({ active }: { active: boolean }) {
       <ValidationPoints />
       <AlertsChip />
       <PlaceLabels />
+      <DistrictJump />
 
       <AnimatePresence>
         {noPatches && !drawing ? (

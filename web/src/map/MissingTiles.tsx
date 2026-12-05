@@ -6,7 +6,7 @@ import { ImageOff } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 import { useMeta } from '@/api/client';
 import { DUR, EASE_OUT } from '@/lib/motion';
-import { defaultBasemap, isBasemap, OVERLAY_MAXZOOM } from '@/map/layers';
+import { defaultBasemap, isBasemap, OVERLAY_MAXZOOM, PICTURE_MAXZOOM } from '@/map/layers';
 import { useMapInstance } from '@/map/mapRef';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
@@ -56,7 +56,7 @@ export function MissingTiles() {
     const bounds = meta.layers[0]?.bounds as number[] | undefined;
     const layers: { id: string; maxzoom: number }[] = [];
     const base = basemapPref ?? defaultBasemap(meta);
-    if (base && !hires) layers.push({ id: base, maxzoom: 16 });
+    if (base && !hires) layers.push({ id: base, maxzoom: PICTURE_MAXZOOM });
     const ov = meta.layers.find((l) => !isBasemap(l) && overlays[l.id]);
     if (ov) layers.push({ id: ov.id, maxzoom: OVERLAY_MAXZOOM });
     if (terrain && meta.terrain) layers.push({ id: 'terrain', maxzoom: meta.terrain.maxzoom });

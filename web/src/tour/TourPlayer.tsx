@@ -20,6 +20,7 @@ import { useTour, type TourStep } from './tourStore';
 
 const ha = (x: number | null | undefined) => (typeof x === 'number' && x >= 1000 ? `${formatInt(x)} ha` : formatArea(x));
 const ORBIT_DEG_PER_S = 2.2;
+const easeInOut3 = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** Compare handle over a step: 50 % → 18 % → 82 % → 50 %, eased, after the flight. */
@@ -51,6 +52,9 @@ function useCaption(step: TourStep | null): string {
       ha: ha(sel.summary.areaHa),
       all_sites: formatInt(s?.patches ?? patches?.features.length),
       all_ha: ha(s?.loss_ha),
+      // one decimal, for spoken numbers ("93.2 ha")
+      all_ha_1: typeof s?.loss_ha === 'number' ? `${s.loss_ha.toFixed(1)} ha` : '',
+      ha_1: `${sel.summary.areaHa.toFixed(1)} ha`,
       baseline_ha: ha(s?.loss_baseline_ha),
       v2_ha: ha(s?.loss_v2_candidates_ha),
       'patch.id': patch?.properties.id ?? '',
@@ -62,6 +66,8 @@ function useCaption(step: TourStep | null): string {
     for (const [g, v] of Object.entries(groups)) {
       values[`group.${g}.ha`] = ha(v.ha);
       values[`group.${g}.sites`] = formatInt(v.sites);
+      // share of the area in view, whole percent ("73 %")
+      values[`group.${g}.pct`] = sel.summary.areaHa > 0 ? `${Math.round((v.ha / sel.summary.areaHa) * 100)} %` : '';
     }
     return step.caption.replace(/\{([\w.]+)\}/g, (m, k: string) => values[k] ?? (k.startsWith('group.') ? ha(0) : m));
   }, [step, sel.features, sel.summary, stats, patches, selectedId]);
@@ -74,6 +80,7 @@ export function TourPlayer() {
   const step = active && tour ? (tour.steps[index] ?? null) : null;
   const caption = useCaption(step);
   const bar = useRef<HTMLDivElement>(null);
+  const driftBase = useRef<number | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const spotRef = useRef<string | null>(null);
   useEffect(() => {
@@ -105,6 +112,8 @@ export function TourPlayer() {
     const view = useView.getState();
     view.setTouring(true);
     view.setPlaying(false);
+    view.setTourPlaying(step.action === 'play_years');
+    view.setXfadeMs(step.xfade_ms ?? 600);
     goToLink(step.url, meta, step.fly_ms ?? 2200);
     const link = parseLink(step.url.startsWith('#') ? step.url : `#${step.url}`, meta);
     if (step.action === 'play_years') {
@@ -112,13 +121,17 @@ export function TourPlayer() {
       useUi.getState().setPeriod({ from, to: from });
     }
     if (step.action === 'compare_sweep' && useView.getState().compare === null) view.setCompare(0.5);
+    if (step.swipe) view.setCompare(step.swipe.from);
     clock.current = { start: performance.now(), pausedAt: 0, pausedTotal: 0 };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a step restarts only on `run`
   }, [run, active, meta]);
 
   useEffect(() => {
     if (!active) {
-      useView.getState().setTouring(false);
+      const v = useView.getState();
+      v.setTouring(false);
+      v.setTourPlaying(false);
+      v.setXfadeMs(600);
       return;
     }
   }, [active]);
@@ -156,10 +169,20 @@ export function TourPlayer() {
         const p = useUi.getState().period;
         if (p.from !== from || p.to !== from + k) useUi.getState().setPeriod({ from, to: from + k });
       }
-      if (step.action === 'compare_sweep' && t > fly) useView.getState().setCompare(sweep(Math.min(1, act / span)));
-      // a 3D step that holds: the camera orbits slowly round the site (deterministic: from the step clock)
-      if (link.d3 && t > fly + 200) {
-        const m = useMapStore.getState().map;
+      if (step.swipe && t > fly) {
+        // one move from `from` to `to`, cubic ease-in-out, starting at_ms after the flight
+        const w = step.swipe;
+        const u = Math.min(1, Math.max(0, (act - w.at_ms) / w.ms));
+        useView.getState().setCompare(w.from + (w.to - w.from) * easeInOut3(u));
+      } else if (step.action === 'compare_sweep' && t > fly) useView.getState().setCompare(sweep(Math.min(1, act / span)));
+      const m = useMapStore.getState().map;
+      if (step.drift && m && t > fly) {
+        // slow linear drift over the hold, from the camera the flight ended on
+        if (driftBase.current === null) driftBase.current = m.getZoom();
+        const hold = Math.max(1, step.ms - fly);
+        m.setZoom(driftBase.current + step.drift * Math.min(1, act / hold));
+      } else if (link.d3 && t > fly + 200) {
+        // a 3D step that holds: the camera orbits slowly round the site (deterministic: from the step clock)
         const b0 = link.cam?.bearing ?? (link.patch ? siteBearing(useMapStore.getState().patchProps?.(link.patch)?.northness) : 0);
         const ramp = Math.min(1, (t - fly - 200) / 1500); // ease into the orbit, no jolt after the flight
         m?.setBearing(b0 + ORBIT_DEG_PER_S * ((t - fly - 200) / 1000) * ramp);
@@ -174,6 +197,7 @@ export function TourPlayer() {
         useTour.getState().next();
       }
     };
+    driftBase.current = null;
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [step, meta, run]);

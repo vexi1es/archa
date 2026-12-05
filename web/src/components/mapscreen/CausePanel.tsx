@@ -18,6 +18,13 @@ const SKETCH_OF: Record<CauseGroup, SketchName> = {
   natural_degradation: 'degradation',
   fire: 'fire',
 };
+/** Tour anchors (NIGHT/tour_contract.md v2): the task-class names, plus the construction row. */
+const TOUR_OF: Record<CauseGroup, string> = {
+  construction: 'cause-construction',
+  other_human_clearing: 'cause-logging',
+  natural_degradation: 'cause-natural_degradation',
+  fire: 'cause-fire',
+};
 /** People read "68.2 ha"; two decimals stay in tables and exports. */
 const formatHaShort = (ha: number) => (ha < 0.1 ? '<0.1 ha' : `${ha.toFixed(1)} ha`);
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -84,6 +91,7 @@ export function CausePanel() {
           return (
             <button
               key={r.group}
+              data-tour={TOUR_OF[r.group]}
               type="button"
               aria-pressed={on}
               title={r.group === 'construction' || r.group === 'other_human_clearing' ? 'Both clearing groups show or hide together' : undefined}

@@ -1,58 +1,85 @@
 {
-  "version": 1,
+  "version": 2,
   "title": "Archa live demo, 60 s",
   "_generated": "by tools/sync_tour.py from the video storyboard; edit the storyboard, then run it again",
   "steps": [
     {
       "id": "overview",
       "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025",
-      "caption": "{baseline_ha} of NDVI alarms narrowed to {all_sites} sites, {all_ha}",
+      "caption": "{baseline_ha} of NDVI alarms narrowed to {all_sites} sites, {all_ha_1}",
       "ms": 7000,
-      "fly_ms": 1500
+      "fly_ms": 1500,
+      "drift": 0.04
     },
     {
-      "id": "years",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2025&layer=loss_v3&pic=2025",
-      "caption": "Bostanlyk, 2019 to 2025: each year's new sites add up",
-      "ms": 9000,
-      "fly_ms": 2000,
-      "action": "play_years"
+      "id": "gate-baseline",
+      "url": "#/map?years=2019-2025&layer=loss_2018_2025&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "Gate 1, NDVI difference with our thresholds: {baseline_ha}",
+      "ms": 6500,
+      "fly_ms": 2200,
+      "xfade_ms": 600,
+      "drift": 0.04
+    },
+    {
+      "id": "gate-v2",
+      "url": "#/map?years=2019-2025&layer=loss_improved&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "Gate 2, trees in 2018: {v2_ha}",
+      "ms": 5500,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04
+    },
+    {
+      "id": "gate-v3",
+      "url": "#/map?years=2019-2025&layer=loss_v3&pic=2025&cam=69.94,41.49,12.5",
+      "caption": "Gate 3, held two summers: {all_ha_1} in {all_sites} sites",
+      "ms": 6000,
+      "fly_ms": 0,
+      "xfade_ms": 600,
+      "drift": 0.04
     },
     {
       "id": "draw",
-      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2024&layer=loss_v3&pic=2025",
+      "url": "#/map?area=poly:70.235,41.800;70.315,41.800;70.315,41.845;70.235,41.845&years=2019-2025&layer=loss_v3&pic=2025",
       "caption": "Any area: {sites} sites, {ha}",
       "ms": 8000,
-      "fly_ms": 2000
+      "fly_ms": 2000,
+      "drift": 0.04
     },
     {
       "id": "card",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&patch=BOS-2019-0006&layer=loss_v3&pic=2025&3d=1",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
       "caption": "{patch.id}: {patch.area}, {patch.cause_label}. Requires a field check",
-      "ms": 12000,
-      "fly_ms": 3000
+      "ms": 10000,
+      "fly_ms": 2500,
+      "drift": 0.04
     },
     {
       "id": "compare",
-      "url": "#/map?area=district:Bostanlyk&years=2019-2024&patch=BOS-2019-0006&layer=loss_v3&compare=1",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
       "caption": "Summer 2018 on the left, summer 2025 on the right",
-      "ms": 8000,
+      "ms": 7000,
       "fly_ms": 800,
-      "action": "compare_sweep"
+      "swipe": {
+        "from": 0.15,
+        "to": 0.85,
+        "ms": 4000,
+        "at_ms": 0
+      }
     },
     {
       "id": "validation",
       "url": "#/validation",
       "caption": "[k] of [n] random points inside the map, read blind by people: real loss",
-      "ms": 8000,
+      "ms": 5000,
       "fly_ms": 500
     },
     {
       "id": "export",
-      "url": "#/data",
+      "url": "#/map?area=district:Bostanlyk&years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
       "caption": "Export for the field: GeoJSON, Shapefile, GeoPackage, GeoTIFF, CSV",
-      "ms": 8000,
-      "fly_ms": 500
+      "ms": 5000,
+      "fly_ms": 0
     }
   ]
 }

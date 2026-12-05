@@ -7,11 +7,10 @@
 //   and on bright bare ground alike. No fill: the ground inside is the evidence (audit F-23).
 // - Tiles fade in over 150 ms instead of popping in.
 // - The year of each frame in a small black pill; sensor and dates written under the pair (jury rule).
-// The two map instances live as long as the card; a new patch only re-aims them.
+// Drawn without WebGL: each frame is a few cached tile <img>s placed by CSS plus an SVG outline. No MapLibre map
+// per card (two WebGL contexts per opened card leaked GPU memory and cost a long frame on every open).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
-import { Map as MlMap, type GeoJSONSource, type RasterSourceSpecification, type StyleSpecification } from 'maplibre-gl';
-import type * as GeoJSON from 'geojson';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Meta } from '@/api/types';
 import { snapshotCaption } from '@/components/card/text';
@@ -19,14 +18,8 @@ import { EmptyState, ErrorState } from '@/components/States';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BRAND } from '@/lib/colors';
 import { geometryBBox, polygonCentroid, type AreaGeometry } from '@/lib/geo';
-import { rasterSource } from '@/map/layers';
+import { PICTURE_MAXZOOM, tileUrl } from '@/map/layers';
 
-/** Literal palette for MapLibre paint (twins of the index.css tokens). */
-const SAGE = '#e3e9e0';
-/** No wash over the patch: the outline finds it, and the ground inside stays as the sensor saw it. */
-const PATCH_FILL_OPACITY = 0;
-/** Tiles fade in instead of popping in. */
-const RASTER_FADE_MS = 150;
 
 const MIN_ZOOM = 12;
 const MAX_ZOOM = 16;
@@ -177,55 +170,9 @@ function SnapshotFrames({
   );
 }
 
-function outline(g: AreaGeometry): GeoJSON.Feature<AreaGeometry> {
-  return { type: 'Feature', geometry: g, properties: {} };
-}
-
-function snapshotStyle(imagery: RasterSourceSpecification, g: AreaGeometry): StyleSpecification {
-  return {
-    version: 8,
-    sources: {
-      imagery, // the layer's own tileSize, zoom range and bounds, as on the main map
-      patch: { type: 'geojson', data: outline(g) },
-    },
-    layers: [
-      // light ground where there are no tiles, like the deck's map panels
-      { id: 'bg', type: 'background', paint: { 'background-color': SAGE } },
-      {
-        id: 'imagery',
-        type: 'raster',
-        source: 'imagery',
-        // no raster-brightness/contrast/saturation: one colour stretch for both years
-        paint: { 'raster-resampling': 'linear', 'raster-fade-duration': RASTER_FADE_MS },
-      },
-      {
-        id: 'patch-fill',
-        type: 'fill',
-        source: 'patch',
-        paint: { 'fill-color': BRAND.signal, 'fill-opacity': PATCH_FILL_OPACITY },
-      },
-      {
-        id: 'patch-edge',
-        type: 'line',
-        source: 'patch',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': BRAND.signal, 'line-width': 2.75 },
-      },
-      {
-        id: 'outline',
-        type: 'line',
-        source: 'patch',
-        layout: { 'line-join': 'round' },
-        paint: { 'line-color': BRAND.obsidian, 'line-width': 1.5, 'line-dasharray': [2.4, 1.8] },
-      },
-    ],
-  };
-}
-
-function aim(map: MlMap, geometry: AreaGeometry, view: SnapshotView) {
-  map.jumpTo({ center: view.center, zoom: view.zoom });
-  // undefined until the style has loaded; the 'load' handler aims again then
-  map.getSource<GeoJSONSource>('patch')?.setData(outline(geometry)).catch(() => {});
+/** Outer rings of the outline, in lon/lat. */
+function rings(g: AreaGeometry): number[][][] {
+  return g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p) => p[0]);
 }
 
 function SnapshotFrame({
@@ -240,72 +187,94 @@ function SnapshotFrame({
   patchId: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<MlMap | null>(null);
-  const target = useRef({ geometry, view });
-  const tiles = useRef({ loaded: 0, failed: 0 });
-  const [noImagery, setNoImagery] = useState(false);
-  // A string key, so a meta refetch with the same layer does not rebuild the map.
-  const sourceKey = JSON.stringify(rasterSource(layer));
+  const [size, setSize] = useState(0);
+  const [state, setState] = useState({ key: '', loaded: 0, failed: 0 });
   const year = yearOf(layer.id);
   const label = Number.isFinite(year) ? String(year) : layer.title;
 
-  // Re-aim on a new patch or frame size. Declared before the create effect,
-  // so the first map is built straight on the current target.
   useEffect(() => {
-    target.current = { geometry, view };
-    const map = mapRef.current;
-    if (!map) return;
-    tiles.current = { loaded: 0, failed: 0 };
-    aim(map, geometry, view);
-  }, [geometry, view]);
-
-  // One map per frame, created once (again only if the layer's tile source changes), removed on unmount.
-  useEffect(() => {
-    const container = boxRef.current;
-    if (!container) return;
-    const t = target.current;
-    const map = new MlMap({
-      container,
-      style: snapshotStyle(JSON.parse(sourceKey) as RasterSourceSpecification, t.geometry),
-      center: t.view.center,
-      zoom: t.view.zoom,
-      interactive: false,
-      attributionControl: false,
-      fadeDuration: 0,
-      renderWorldCopies: false,
-    });
-    mapRef.current = map;
-    tiles.current = { loaded: 0, failed: 0 };
-
-    // The patch may have changed while the style was loading.
-    map.on('load', () => aim(map, target.current.geometry, target.current.view));
-    // "No imagery here" only when every tile of the current view failed (e.g. outside the tiled area).
-    map.on('sourcedata', (e) => {
-      if (e.sourceId === 'imagery' && e.tile) tiles.current.loaded += 1;
-    });
-    map.on('error', (e) => {
-      // A listener also keeps MapLibre from printing every missing tile as a console error.
-      if ((e as unknown as { sourceId?: string }).sourceId === 'imagery') tiles.current.failed += 1;
-      else console.warn('Snapshot map:', e.error?.message);
-    });
-    map.on('idle', () => setNoImagery(tiles.current.failed > 0 && tiles.current.loaded === 0));
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setSize((x) => (x === w ? x : w));
     };
-  }, [sourceKey]);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // view.zoom counts 512-px tiles; the server's tiles are 256 px, so one level deeper, at most the picture's maxzoom
+  const plan = useMemo(() => {
+    if (!size) return null;
+    const want = view.zoom + 1;
+    const tz = Math.min(PICTURE_MAXZOOM, Math.max(0, Math.round(want)));
+    const k = 2 ** (want - tz); // > 1 when magnifying past the last tile level
+    const n = 2 ** tz;
+    const cx = mercX(view.center[0]) * n * 256;
+    const cy = mercY(view.center[1]) * n * 256;
+    const half = size / 2 / k;
+    const x0 = Math.floor((cx - half) / 256);
+    const x1 = Math.floor((cx + half) / 256);
+    const y0 = Math.floor((cy - half) / 256);
+    const y1 = Math.floor((cy + half) / 256);
+    const tpl = tileUrl(layer.tiles);
+    const tiles: { key: string; url: string; left: number; top: number }[] = [];
+    for (let x = x0; x <= x1; x++)
+      for (let y = y0; y <= y1; y++) {
+        if (x < 0 || y < 0 || x >= n || y >= n) continue;
+        tiles.push({
+          key: `${tz}/${x}/${y}`,
+          url: tpl.replace('{z}', String(tz)).replace('{x}', String(x)).replace('{y}', String(y)),
+          left: (x * 256 - cx) * k + size / 2,
+          top: (y * 256 - cy) * k + size / 2,
+        });
+      }
+    const px = (c: number[]) => [(mercX(c[0]) * n * 256 - cx) * k + size / 2, (mercY(c[1]) * n * 256 - cy) * k + size / 2];
+    const d = rings(geometry)
+      .map((r) => r.map((c, i) => `${i ? 'L' : 'M'}${px(c).map((v) => v.toFixed(1)).join(' ')}`).join('') + 'Z')
+      .join('');
+    return { tiles, tile: 256 * k, d, key: `${layer.id}|${tz}|${x0},${y0}|${patchId}` };
+  }, [size, view, layer, geometry, patchId]);
+
+  const key = plan?.key ?? '';
+  const total = plan?.tiles.length ?? 0;
+  const count = (kind: 'loaded' | 'failed') => () =>
+    setState((st) => (st.key === key ? { ...st, [kind]: st[kind] + 1 } : { key, loaded: 0, failed: 0, [kind]: 1 }));
+  const failed = state.key === key ? state.failed : 0;
+  const noImagery = total > 0 && failed >= total;
 
   return (
     <div
+      ref={boxRef}
       role="img"
       aria-label={`True-colour image ${label} around patch ${patchId}`}
       data-snapshot-map
       className="relative aspect-square overflow-hidden rounded-xl bg-sage-2"
     >
-      {/* maplibre-gl.css sets .maplibregl-map { position: relative } unlayered, which beats Tailwind's
-          layered `absolute`; inline styles win over both. */}
-      <div ref={boxRef} style={{ position: 'absolute', inset: 0 }} />
+      {plan
+        ? plan.tiles.map((t) => (
+            <img
+              key={t.key}
+              src={t.url}
+              alt=""
+              draggable={false}
+              decoding="async"
+              onLoad={count('loaded')}
+              onError={count('failed')}
+              className="pointer-events-none absolute max-w-none animate-in fade-in-0 duration-150 select-none"
+              style={{ left: t.left, top: t.top, width: plan.tile, height: plan.tile }}
+            />
+          ))
+        : null}
+      {plan ? (
+        <svg className="pointer-events-none absolute inset-0" width={size} height={size} aria-hidden>
+          {/* outline only, as on the deck: a lime edge under ink dashes; the ground inside is the evidence */}
+          <path d={plan.d} fill="none" stroke={BRAND.signal} strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={plan.d} fill="none" stroke={BRAND.obsidian} strokeWidth={1.5} strokeDasharray="2.4 1.8" strokeLinejoin="round" />
+        </svg>
+      ) : null}
       <span className="num pointer-events-none absolute top-2 left-2 rounded-full bg-ink px-2 text-[11px] leading-5 font-semibold whitespace-nowrap text-ivory">
         {label}
       </span>

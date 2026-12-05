@@ -15,12 +15,18 @@ export interface ViewState {
   hires: boolean;
   /** the tour drives the camera: user-facing flights (card "fly to") stand back */
   touring: boolean;
+  /** the tour is playing the years: the list holds still like during the play button */
+  tourPlaying: boolean;
+  /** cross-fade time for a change of the visible raster (tour step `xfade_ms`; 600 by default) */
+  xfadeMs: number;
   set3d(on: boolean): void;
   setCompare(v: number | null): void;
   setPlaying(on: boolean): void;
   setPoints(on: boolean): void;
   setHires(on: boolean): void;
   setTouring(on: boolean): void;
+  setTourPlaying(on: boolean): void;
+  setXfadeMs(ms: number): void;
 }
 
 export const useView = create<ViewState>()((set) => ({
@@ -30,10 +36,14 @@ export const useView = create<ViewState>()((set) => ({
   points: false,
   hires: false,
   touring: false,
+  tourPlaying: false,
+  xfadeMs: 600,
   set3d: (terrain3d) => set({ terrain3d }),
   setCompare: (compare) => set({ compare: compare === null ? null : Math.min(0.98, Math.max(0.02, compare)) }),
   setPlaying: (playing) => set({ playing }),
   setPoints: (points) => set({ points }),
   setHires: (hires) => set({ hires }),
   setTouring: (touring) => set({ touring }),
+  setTourPlaying: (tourPlaying) => set({ tourPlaying }),
+  setXfadeMs: (xfadeMs) => set({ xfadeMs }),
 }));
