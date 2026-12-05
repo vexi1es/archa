@@ -43,6 +43,23 @@ mimetypes.add_type("image/svg+xml", ".svg")
 
 app = FastAPI(title="Archa API")
 
+
+class _GzipText:
+    """Gzip for the app, its sketches and the JSON (first paint); map tiles are PNG already and pass through."""
+
+    def __init__(self, inner):
+        from starlette.middleware.gzip import GZipMiddleware
+
+        self.inner, self.gzip = inner, GZipMiddleware(inner, minimum_size=1024)
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope.get("type") == "http" else ""
+        plain = path.startswith(("/tiles/", "/terrain/")) or path.endswith((".png", ".jpg", ".zip", ".tif"))
+        await (self.inner if plain else self.gzip)(scope, receive, send)
+
+
+app.add_middleware(_GzipText)
+
 CAUSES = ("logging", "fire", "natural_degradation")
 ATTRIBUTION = [
     "Contains modified Copernicus Sentinel data (2018–2025)",

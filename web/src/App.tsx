@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMeta } from '@/api/client';
 import { Sidebar } from '@/components/Sidebar';
@@ -9,9 +9,10 @@ import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
 import MapPage from '@/views/MapPage';
 import { TourPlayer } from '@/tour/TourPlayer';
-import ValidationPage from '@/views/ValidationPage';
-import AboutPage from '@/views/AboutPage';
-import DataPage from '@/views/DataPage';
+// The map is the first screen; the other pages (and their sketches and charts) load when first opened.
+const ValidationPage = lazy(() => import('@/views/ValidationPage'));
+const AboutPage = lazy(() => import('@/views/AboutPage'));
+const DataPage = lazy(() => import('@/views/DataPage'));
 
 export default function App() {
   const route = useRoute();
@@ -46,7 +47,9 @@ export default function App() {
               transition={{ duration: 0.24, ease: EASE_OUT }}
               className="absolute inset-0 z-20 overflow-y-auto bg-background max-lg:static max-lg:overflow-visible"
             >
-              {route === 'validation' ? <ValidationPage /> : route === 'data' ? <DataPage /> : <AboutPage />}
+              <Suspense fallback={null}>
+                {route === 'validation' ? <ValidationPage /> : route === 'data' ? <DataPage /> : <AboutPage />}
+              </Suspense>
             </motion.div>
           ) : null}
         </AnimatePresence>
