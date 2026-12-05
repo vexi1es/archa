@@ -17,6 +17,7 @@ import ee
 from shapely.geometry import shape
 
 from . import aoi, config
+from .causes import add_cause_fields
 
 YEARS = list(range(config.BASE_YEAR, config.END_YEAR + 1))
 B = config.L1C_TO_L2A[1]
@@ -292,6 +293,7 @@ def build(features, district_code):
             "method_version": "0.1.0",
         }
         rec["flags"] = flags_patch(p, dating, ndvi, ev)
+        add_cause_fields(rec)  # derived cause_group and cause_label (causes.py); presumed_cause is unchanged
         rec["_lon"], rec["_lat"] = round(c.x, 6), round(c.y, 6)
         out.append({"geometry": f["geometry"], "properties": rec, "_checklist": checklist,
                     "_series": {y: {"ndvi": ndvi[y], "nbr": nbr[y]} for y in YEARS}})
