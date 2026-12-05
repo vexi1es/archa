@@ -216,7 +216,7 @@ Python 3.10 to 3.13; tested only on 3.10.6 (Windows 11). Python 3.14 and newer c
 
 ```powershell
 python -m venv .venv; Set-ExecutionPolicy -Scope Process Bypass; .venv\Scripts\Activate.ps1; python -m pip install -r requirements.txt
-python tools/demo_bundle.py fetch       # demo tile cache (about 570 MB); prints "bundle not published yet" until the release exists
+python tools/demo_bundle.py fetch       # demo tile cache: GitHub Release asset, 673 MB, SHA-256 checked
 $env:ARCHA_TILE_CACHE = "tile_cache"; python -m server --offline    # open http://127.0.0.1:8010/?tour=1#/map
 ```
 
@@ -235,7 +235,7 @@ On macOS or Linux use `source .venv/bin/activate`. Expect every test to pass; `a
 **B. Web app (Python only).** From the repository root, in the venv of A; open http://127.0.0.1:8010 (guided tour: `/?tour=1#/map`). Pick one of three ways:
 
 ```powershell
-# 1. Demo pictures, no account: download the tile cache (GitHub Release asset, about 570 MB) and start offline
+# 1. Demo pictures, no account: download the tile cache (GitHub Release asset, 673 MB) and start offline
 python tools/demo_bundle.py fetch; $env:ARCHA_TILE_CACHE = "tile_cache"; python -m server --offline
 # 2. Your own Earth Engine account: missing tiles are rendered and cached (needs the Archa assets in your project, see below)
 $env:EE_PROJECT = "your-project"; earthengine authenticate; python -m server

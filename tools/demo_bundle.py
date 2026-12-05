@@ -36,8 +36,8 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 
 # Filled in by the release: the GitHub Release asset of the tile cache and its SHA-256 (printed by `pack`).
-DEFAULT_URL = ""
-DEFAULT_SHA256 = ""
+DEFAULT_URL = "https://github.com/vexi1es/archa/releases/download/demo-tiles-v1/archa_demo_tiles.zip"
+DEFAULT_SHA256 = "205ff8222ebf66b06563c29ab0cf803fe33c34d1b8f5ccd0fb1cbee93793b5e2"
 
 MANIFEST, ATTRIBUTION = "MANIFEST.json", "ATTRIBUTION.txt"
 TERRAIN_DIR = "terrain_terrarium"
@@ -165,10 +165,20 @@ def safe_members(z, dest):
 
 
 def download(url, to):
-    """Copy url (http(s), file:// or a local path) to the file `to`."""
+    """Copy url (http(s), file:// or a local path) to the file `to`; a large download prints its progress."""
     if urllib.parse.urlparse(url).scheme in ("http", "https", "file"):
         with urllib.request.urlopen(url, timeout=60) as r, open(to, "wb") as f:  # noqa: S310 (fixed or user URL)
-            shutil.copyfileobj(r, f, 1 << 20)
+            total = int(r.headers.get("Content-Length") or 0)
+            done = shown = 0
+            while True:
+                chunk = r.read(1 << 20)
+                if not chunk:
+                    break
+                f.write(chunk)
+                done += len(chunk)
+                if done - shown >= 50 << 20:
+                    shown = done
+                    print(f"  {done / 1e6:,.0f} MB" + (f" of {total / 1e6:,.0f} MB" if total else ""), flush=True)
     else:
         shutil.copyfile(url, to)
 
@@ -186,7 +196,11 @@ def fetch(url=None, sha256=None, dest="tile_cache"):
     os.close(fd)
     try:
         print(f"downloading {url}")
-        download(url, tmp)
+        try:
+            download(url, tmp)
+        except OSError as e:  # no network, HTTP error, missing local file
+            raise SystemExit(f"could not get the bundle ({e}); check the network, or download the zip from the "
+                             "repository's Releases page in a browser and pass its path with --url") from None
         got = sha256_file(tmp)
         if got != sha256:
             raise SystemExit(f"SHA-256 mismatch: expected {sha256}, got {got}; nothing unpacked")
