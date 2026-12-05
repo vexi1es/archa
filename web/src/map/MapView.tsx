@@ -1,231 +1,894 @@
-import { useEffect, useRef } from 'react'
-import * as maplibregl from 'maplibre-gl'
-import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl'
-import { TerraDraw, TerraDrawPolygonMode } from 'terra-draw'
-import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import type { Polygon } from 'geojson'
-import bbox from '@turf/bbox'
-import type { Meta, PatchCollection } from '../api/types'
-import type { FeatureCollection, Point } from 'geojson'
-import { useStore } from '../store'
-import { CAUSE_COLOR, YEAR_COLORS } from '../lib/format'
+// Main map (brief §3.1, §4). Raster layers come from meta.layers (never hard-coded).
+// Patches are a GeoJSON source fed by useSelection(), so the map, the Loss sites list,
+// the headline and the export counter always show the same patches.
+// Drawn the deck way: patches with a dashed ink outline, the selected one in Signal Lime, the area outside the
+// chosen one veiled in ivory. Controls and legend live in components/mapscreen/MapChrome.tsx.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AttributionControl,
+  Map as MlMap,
+  ScaleControl,
+  type ExpressionSpecification,
+  type FilterSpecification,
+  type GeoJSONSource,
+  type LayerSpecification,
+  type StyleSpecification,
+} from 'maplibre-gl';
+import type * as GeoJSON from 'geojson';
+import { AnimatePresence, motion } from 'motion/react';
+import { useMeta } from '@/api/client';
+import type { Meta, PatchFeature } from '@/api/types';
+import { ErrorState } from '@/components/States';
+import { BRAND, CAUSES, CAUSE_GROUPS, causeLabel, yearPalette } from '@/lib/colors';
+import { formatArea } from '@/lib/format';
+import { geometryBBox, polygonCentroid, type AreaGeometry, type BBox } from '@/lib/geo';
+import { DUR, EASE_OUT, flyMs, prefersReducedMotion } from '@/lib/motion';
+import { emptyReason } from '@/lib/reasons';
+import { resolveArea } from '@/lib/select';
+import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
+import { consumeLinkArea, linkOwnsCamera, siteBearing, SITE_PITCH } from '@/lib/permalink';
+import { useView } from '@/map/viewStore';
+import { useTerrain } from '@/map/terrain';
+import { MissingTiles } from '@/map/MissingTiles';
+import { CompareSwipe } from '@/map/CompareSwipe';
+import { ValidationPoints } from '@/map/ValidationPoints';
+import { AlertsChip } from '@/map/AlertsChip';
+import { PlaceLabels } from '@/map/PlaceLabels';
+import { DistrictJump } from '@/map/DistrictJump';
+import { defaultBasemap, isBasemap, overlayOpacity, rasterSource, SITE_MAX_ZOOM } from '@/map/layers';
+import { useMapStore } from '@/map/mapRef';
+import { districtsBBox, FRAME_PADDING, moveCamera, patchPadding } from '@/map/view';
+import { useUi, type ColorBy } from '@/store/ui';
 
-const RASTERS = ['truecolor_2018', 'truecolor_2025', 'forest_2018', 'forest_2025', 'dndvi_2018_2025', 'loss_2018_2025', 'loss_improved', 'loss_v3', 'hansen_loss']
-const abs = (u: string) => new URL(u, window.location.origin).href.replace(/%7B/g, '{').replace(/%7D/g, '}')
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const BASE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {},
+  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': BRAND.sage } }],
+};
+const PATCH_LAYERS = [
+  'patches-fill',
+  'patches-glow',
+  'patches-halo',
+  'patches-line',
+  'patches-hover',
+  'patches-selected-glow',
+  'patches-selected-casing',
+  'patches-selected',
+  'points',
+  'points-selected',
+];
+const HIT_LAYERS = ['patches-fill', 'points'];
 
-const yearColor: ExpressionSpecification = [
-  'match', ['get', 'year'],
-  ...Object.entries(YEAR_COLORS).flatMap(([y, c]) => [Number(y), c]),
-  '#C8F36A',
-] as unknown as ExpressionSpecification
-const causeColor: ExpressionSpecification = [
-  'match', ['get', 'presumed_cause'],
-  'logging', CAUSE_COLOR.logging, 'fire', CAUSE_COLOR.fire, 'natural_degradation', CAUSE_COLOR.natural_degradation,
-  '#C8F36A',
-] as unknown as ExpressionSpecification
+type Ex = ExpressionSpecification;
+type Num = number | Ex;
+const mul = (a: Num, f: Num): Num => (f === 1 ? a : a === 1 ? f : (['*', a, f] as Ex));
+const inPeriod = (p: { from: number; to: number }): Ex => ['all', ['>=', ['get', 'year'], p.from], ['<=', ['get', 'year'], p.to]];
+const sqrtArea: Ex = ['sqrt', ['max', ['to-number', ['get', 'area'], 0.1], 0.01]];
 
-// one point per patch (bbox centre) so the small patches stay visible when a whole district is on screen
-function centres(fc: PatchCollection): FeatureCollection<Point> {
+/**
+ * Opacity and size of the sites. `f` is each site's visibility (1 shown, 0 hidden, in between while the period
+ * changes: sites fade in and out instead of popping); `grow` scales the markers of sites that are appearing.
+ */
+function sitePaint(f: Num, grow: Num = 1): Record<string, Record<string, unknown>> {
   return {
-    type: 'FeatureCollection',
-    features: fc.features.map((f) => {
-      const [w, s, e, n] = bbox(f)
-      return { type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: [(w + e) / 2, (s + n) / 2] } }
-    }),
+    'patches-fill': {
+      // close in, the fill fades to an outline so the picture under the site stays visible;
+      // the selected site has no fill at all (unlessSelected), only its outline
+      'fill-opacity': [
+        'interpolate', ['linear'], ['zoom'],
+        10, unlessSelected(mul(hovered(0.7, 0.45), f)),
+        13, unlessSelected(mul(hovered(0.85, 0.62), f)),
+        14, unlessSelected(mul(hovered(0.5, 0.32), f)),
+        15, unlessSelected(mul(hovered(0.18, 0.06), f)),
+      ],
+    },
+    'patches-glow': { 'line-opacity': mul(0.5, f) },
+    'patches-halo': { 'line-opacity': mul(0.8, f) },
+    'patches-line': { 'line-opacity': f },
+    points: {
+      // markers in proportion to the site's area (radius ∝ √area), so big sites read first
+      'circle-radius': [
+        'interpolate', ['linear'], ['zoom'],
+        7, mul(['+', 2.4, ['*', 1.9, sqrtArea], hovered(1.6, 0)], grow),
+        12, mul(['+', 4.2, ['*', 3.4, sqrtArea], hovered(2, 0)], grow),
+      ],
+      'circle-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, f, 13.8, 0],
+      'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, f, 13.8, 0],
+    },
+  };
+}
+
+function applyPaint(map: MlMap, paint: Record<string, Record<string, unknown>>) {
+  for (const [layer, props] of Object.entries(paint)) {
+    if (!map.getLayer(layer)) continue;
+    for (const [k, v] of Object.entries(props)) map.setPaintProperty(layer, k as never, v as never);
   }
 }
 
-const POINT_MAXZOOM = 12.5
-
-interface Props {
-  meta: Meta
-  patches: PatchCollection
+function colorExpr(colorBy: ColorBy, years: Record<number, string>): ExpressionSpecification {
+  if (colorBy === 'cause') {
+    // by cause_group (construction apart from other clearing); the task class when a file has no group
+    return [
+      'match',
+      ['coalesce', ['get', 'cause_group'], ['get', 'presumed_cause']],
+      'construction',
+      CAUSE_GROUPS.construction.color,
+      'other_human_clearing',
+      CAUSE_GROUPS.other_human_clearing.color,
+      'logging',
+      CAUSES.logging.color,
+      'fire',
+      CAUSE_GROUPS.fire.color,
+      'natural_degradation',
+      CAUSE_GROUPS.natural_degradation.color,
+      BRAND.satellite,
+    ];
+  }
+  const pairs = Object.entries(years).flatMap(([y, c]) => [Number(y), c]);
+  return ['match', ['get', 'year'], ...pairs, BRAND.satellite] as unknown as ExpressionSpecification;
 }
 
-export default function MapView({ meta, patches }: Props) {
-  const el = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<maplibregl.Map | null>(null)
-  const drawRef = useRef<TerraDraw | null>(null)
-  const readyRef = useRef(false)
-  const pendingRef = useRef<((m: maplibregl.Map) => void)[]>([])
-  const { from, to, causes, colorBy, layers, background, selectedId, drawing, area } = useStore()
-  const select = useStore((s) => s.select)
+const hovered = (on: number | string, off: number | string) =>
+  ['case', ['boolean', ['feature-state', 'hover'], false], on, off] as unknown as ExpressionSpecification;
 
-  // create the map once
-  useEffect(() => {
-    if (!el.current) return
-    const map = new maplibregl.Map({
-      container: el.current,
-      style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#0B0D0C' } }] },
-      center: [69.95, 41.6],
-      zoom: 9.2,
-      attributionControl: { compact: true },
-    })
-    mapRef.current = map
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
-    map.on('load', () => {
-      for (const id of RASTERS) {
-        const info = meta.layers.find((l) => l.id === id)
-        if (!info) continue
-        map.addSource(id, { type: 'raster', tiles: [abs(info.tiles)], tileSize: info.tileSize, minzoom: info.minzoom, maxzoom: info.maxzoom, bounds: info.bounds, attribution: info.attribution })
-        map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-resampling': 'nearest', 'raster-opacity': id.startsWith('truecolor') ? 1 : 0.85 } })
-      }
-      map.addSource('protected', { type: 'geojson', data: meta.protected_areas })
-      map.addLayer({ id: 'protected-line', type: 'line', source: 'protected', paint: { 'line-color': '#DCE3DA', 'line-width': 1, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } })
-      const home = meta.districts.features.find((f) => f.properties.name === 'Bostanlyk')
-      if (home) {
-        const [w, s, e, n] = bbox(home)
-        map.fitBounds([w, s, e, n], { padding: 30, duration: 0 })
-      }
-      map.addSource('districts', { type: 'geojson', data: meta.districts })
-      map.addLayer({ id: 'districts-line', type: 'line', source: 'districts', paint: { 'line-color': '#F2F3EE', 'line-width': 1.6 } })
-      map.addSource('patches', { type: 'geojson', data: patches, promoteId: 'id' })
-      map.addSource('patch-points', { type: 'geojson', data: centres(patches) })
-      map.addLayer({
-        id: 'patches-pts', type: 'circle', source: 'patch-points', maxzoom: POINT_MAXZOOM,
-        paint: {
-          'circle-color': yearColor,
-          'circle-radius': ['interpolate', ['linear'], ['sqrt', ['get', 'area']], 0.3, 3.5, 3, 9],
-          'circle-stroke-color': '#0B0D0C', 'circle-stroke-width': 1.2, 'circle-opacity': 0.95,
+/** The selected patch is drawn by its outline only, so the ground inside stays visible. */
+const unlessSelected = (v: Num) =>
+  ['case', ['boolean', ['feature-state', 'selected'], false], 0, v] as unknown as ExpressionSpecification;
+
+function signedArea(ring: GeoJSON.Position[]): number {
+  let a = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) a += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  return a / 2;
+}
+
+/** World polygon with the area cut out: veils everything outside the chosen area. */
+function invertedPolygon(g: AreaGeometry): GeoJSON.Polygon {
+  const world: GeoJSON.Position[] = [
+    [-180, -85],
+    [180, -85],
+    [180, 85],
+    [-180, 85],
+    [-180, -85],
+  ];
+  const outers = g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p) => p[0]);
+  const holes = outers.map((r) => (signedArea(r) > 0 ? [...r].reverse() : r));
+  return { type: 'Polygon', coordinates: [world, ...holes] };
+}
+
+function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification) {
+  const basemaps = meta.layers.filter(isBasemap);
+  const overlays = meta.layers.filter((l) => !isBasemap(l));
+  for (const l of [...basemaps, ...overlays]) {
+    const id = `r-${l.id}`;
+    if (map.getSource(id)) continue;
+    map.addSource(id, rasterSource(l)); // the layer's own tileSize, zoom range and bounds
+    map.addLayer({
+      id,
+      type: 'raster',
+      source: id,
+      layout: { visibility: 'none' },
+      paint: {
+        'raster-opacity': isBasemap(l) ? 1 : overlayOpacity(l.id),
+        // pictures and the NDVI change are continuous: smooth; masks keep their 10 m pixels
+        'raster-resampling': isBasemap(l) || l.id.startsWith('dndvi') ? 'linear' : 'nearest',
+        'raster-fade-duration': 200,
+      },
+    });
+  }
+
+  if (!map.getSource('protected')) {
+    map.addSource('protected', { type: 'geojson', data: meta.protected_areas });
+    map.addLayer({
+      id: 'protected-fill',
+      type: 'fill',
+      source: 'protected',
+      paint: { 'fill-color': BRAND.deepForest, 'fill-opacity': 0.12 },
+    });
+    map.addLayer({
+      id: 'protected-casing',
+      type: 'line',
+      source: 'protected',
+      paint: { 'line-color': BRAND.ink, 'line-width': 3, 'line-opacity': 0.25 },
+    });
+    map.addLayer({
+      id: 'protected-line',
+      type: 'line',
+      source: 'protected',
+      paint: { 'line-color': BRAND.ivory, 'line-width': 1.3, 'line-opacity': 0.95, 'line-dasharray': [2.5, 2] },
+    });
+  }
+  if (!map.getSource('outside')) {
+    // the world outside the two districts, dimmed: the districts read as lit islands on the relief
+    const holes = meta.districts.features.flatMap((f) =>
+      !f.geometry ? [] : f.geometry.type === 'Polygon' ? [f.geometry.coordinates[0]] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates.map((p) => p[0]) : [],
+    );
+    map.addSource('outside', {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates: [
+            [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]],
+            ...holes.map((r) => (signedArea(r) > 0 ? [...r].reverse() : r)),
+          ],
         },
-      })
-      map.addLayer({ id: 'patches-fill', type: 'fill', source: 'patches', paint: { 'fill-color': yearColor, 'fill-opacity': 0.55 } })
-      map.addLayer({ id: 'patches-line', type: 'line', source: 'patches', paint: { 'line-color': yearColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 14, 2] } })
-      map.addLayer({ id: 'patches-sel', type: 'line', source: 'patches', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': '#C8F36A', 'line-width': 3.5 } })
-      map.addSource('area', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
-      map.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': '#C8F36A', 'line-width': 2, 'line-dasharray': [3, 2] } })
-      for (const layer of ['patches-fill', 'patches-pts']) {
-        map.on('click', layer, (e: MapLayerMouseEvent) => {
-          const id = e.features?.[0]?.properties?.id as string | undefined
-          if (id && !useStore.getState().drawing) select(id)
-        })
-        map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'))
-        map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''))
-      }
-      const draw = new TerraDraw({ adapter: new TerraDrawMapLibreGLAdapter({ map }), modes: [new TerraDrawPolygonMode()] })
-      draw.on('finish', (id) => {
-        const f = draw.getSnapshotFeature(id)
-        if (f && f.geometry.type === 'Polygon') {
-          useStore.getState().setArea({ type: 'polygon', geometry: f.geometry as Polygon })
-        }
-        draw.clear()
-        draw.setMode('static')
-        useStore.getState().setDrawing(false)
-      })
-      drawRef.current = draw
-      readyRef.current = true
-      pendingRef.current.splice(0).forEach((fn) => fn(map))
-    })
-    return () => {
-      readyRef.current = false
-      drawRef.current?.stop()
-      map.remove()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // run fn now if the map is ready, otherwise when it becomes ready
-  const whenReady = (fn: (m: maplibregl.Map) => void) => {
-    const map = mapRef.current
-    if (!map) return
-    if (readyRef.current) fn(map)
-    else pendingRef.current.push(fn)
+      },
+    });
+    map.addLayer(
+      { id: 'outside-dim', type: 'fill', source: 'outside', paint: { 'fill-color': BRAND.ink, 'fill-opacity': 0.28 } },
+      map.getLayer('protected-fill') ? 'protected-fill' : undefined,
+    );
   }
+  if (!map.getSource('districts')) {
+    map.addSource('districts', { type: 'geojson', data: meta.districts });
+    map.addLayer({
+      id: 'districts-casing',
+      type: 'line',
+      source: 'districts',
+      paint: { 'line-color': BRAND.ink, 'line-width': 4, 'line-opacity': 0.3 },
+    });
+    map.addLayer({
+      id: 'districts-line',
+      type: 'line',
+      source: 'districts',
+      paint: { 'line-color': BRAND.ivory, 'line-width': 1.5, 'line-opacity': 0.95 },
+    });
+  }
+  if (!map.getSource('area')) {
+    map.addSource('area', { type: 'geojson', data: EMPTY });
+    map.addLayer({
+      id: 'area-mask',
+      type: 'fill',
+      source: 'area',
+      filter: ['==', ['get', 'role'], 'mask'],
+      paint: { 'fill-color': BRAND.ivory, 'fill-opacity': 0.62 },
+    });
+    map.addLayer({
+      id: 'area-casing',
+      type: 'line',
+      source: 'area',
+      filter: ['==', ['get', 'role'], 'outline'],
+      paint: { 'line-color': BRAND.ivory, 'line-width': 5, 'line-opacity': 0.9 },
+    });
+    map.addLayer({
+      id: 'area-line',
+      type: 'line',
+      source: 'area',
+      filter: ['==', ['get', 'role'], 'outline'],
+      paint: { 'line-color': BRAND.ink, 'line-width': 2, 'line-dasharray': [3, 2] },
+    });
+  }
+  if (!map.getSource('patches')) {
+    map.addSource('patches', { type: 'geojson', data: EMPTY, promoteId: 'id' });
+    map.addSource('patch-points', { type: 'geojson', data: EMPTY, promoteId: 'id' });
+    const none: FilterSpecification = ['==', ['get', 'id'], ''];
+    map.addLayer({
+      id: 'patches-fill',
+      type: 'fill',
+      source: 'patches',
+      minzoom: 10,
+      paint: {
+        'fill-color': color,
+        // close in, the fill fades to an outline so the picture under the site stays visible
+        'fill-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          10,
+          unlessSelected(hovered(0.7, 0.45)),
+          13,
+          unlessSelected(hovered(0.85, 0.62)),
+          14,
+          unlessSelected(hovered(0.5, 0.32)),
+          15,
+          unlessSelected(hovered(0.18, 0.06)),
+        ],
+      },
+    });
+    // a soft glow in the site's own colour: the outline reads on dark forest, bare slopes and snow alike
+    map.addLayer({
+      id: 'patches-glow',
+      type: 'line',
+      source: 'patches',
+      minzoom: 10,
+      paint: {
+        'line-color': color,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10],
+        'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 6],
+        'line-opacity': 0.5,
+      },
+    });
+    // the deck's patch: a light halo under a dashed ink outline, readable on dark forest and on bare slopes
+    map.addLayer({
+      id: 'patches-halo',
+      type: 'line',
+      source: 'patches',
+      minzoom: 10,
+      paint: { 'line-color': BRAND.ivory, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 4], 'line-opacity': 0.75 },
+    });
+    map.addLayer({
+      id: 'patches-line',
+      type: 'line',
+      source: 'patches',
+      minzoom: 10,
+      paint: {
+        'line-color': BRAND.ink,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.9, 15, 1.6],
+        'line-dasharray': [2.5, 1.6],
+      },
+    });
+    map.addLayer({
+      id: 'patches-hover',
+      type: 'line',
+      source: 'patches',
+      minzoom: 10,
+      paint: { 'line-color': BRAND.ink, 'line-width': 2.6, 'line-opacity': hovered(1, 0) },
+    });
+    map.addLayer({
+      id: 'patches-selected-glow',
+      type: 'line',
+      source: 'patches',
+      filter: none,
+      paint: { 'line-color': BRAND.signal, 'line-width': 16, 'line-opacity': 0.45, 'line-blur': 8 },
+    });
+    map.addLayer({
+      id: 'patches-selected-casing',
+      type: 'line',
+      source: 'patches',
+      filter: none,
+      paint: { 'line-color': BRAND.ink, 'line-width': 5 },
+    });
+    map.addLayer({
+      id: 'patches-selected',
+      type: 'line',
+      source: 'patches',
+      filter: none,
+      paint: { 'line-color': BRAND.signal, 'line-width': 3 },
+    });
+    // Zoomed out, 0.1-ha polygons are smaller than a pixel: show centroids instead.
+    const fadeOut: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 12.5, 1, 13.8, 0];
+    map.addLayer({
+      id: 'points',
+      type: 'circle',
+      source: 'patch-points',
+      maxzoom: 14,
+      paint: {
+        'circle-color': color,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, hovered(5, 3.5), 12, hovered(9, 7)],
+        'circle-stroke-color': BRAND.ivory,
+        'circle-stroke-width': hovered(2.2, 1.3),
+        'circle-opacity': fadeOut,
+        'circle-stroke-opacity': fadeOut,
+      },
+    });
+    map.addLayer({
+      id: 'points-selected',
+      type: 'circle',
+      source: 'patch-points',
+      maxzoom: 14,
+      filter: none,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 15],
+        'circle-color': 'rgba(200,243,106,0.35)',
+        'circle-stroke-color': BRAND.signal,
+        'circle-stroke-width': 2.5,
+        'circle-stroke-opacity': fadeOut,
+        'circle-opacity': fadeOut,
+      },
+    });
+  }
+}
 
-  useEffect(
-    () =>
-      whenReady((map) => {
-        ;(map.getSource('patches') as GeoJSONSource).setData(patches)
-        ;(map.getSource('patch-points') as GeoJSONSource).setData(centres(patches))
-      }),
-    [patches],
-  )
+interface Tip {
+  x: number;
+  y: number;
+  id: string;
+}
 
-  useEffect(
-    () =>
-      whenReady((map) => {
-        const f = ['all', ['>=', ['get', 'year'], from], ['<=', ['get', 'year'], to], ['in', ['get', 'presumed_cause'], ['literal', causes]]] as unknown as ExpressionSpecification
-        map.setFilter('patches-fill', f)
-        map.setFilter('patches-line', f)
-        map.setFilter('patches-pts', f)
-      }),
-    [from, to, causes],
-  )
+export function MapView({ active }: { active: boolean }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [map, setMapLocal] = useState<MlMap | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [tip, setTip] = useState<Tip | null>(null);
 
-  useEffect(
-    () =>
-      whenReady((map) => {
-        const c = colorBy === 'year' ? yearColor : causeColor
-        map.setPaintProperty('patches-fill', 'fill-color', c)
-        map.setPaintProperty('patches-line', 'line-color', c)
-        map.setPaintProperty('patches-pts', 'circle-color', c)
-      }),
-    [colorBy],
-  )
+  const meta = useMeta();
+  const selection = useSelection();
+  const colorBy = useUi((s) => s.colorBy);
+  const showPatches = useUi((s) => s.showPatches);
+  const overlays = useUi((s) => s.overlays);
+  const opacity = useUi((s) => s.opacity);
+  const basemapPref = useUi((s) => s.basemap);
+  const selectedId = useUi((s) => s.selectedId);
+  const selectSource = useUi((s) => s.selectSource);
+  const focus = useUi((s) => s.focus);
+  const area = useUi((s) => s.area);
+  const period = useUi((s) => s.period);
+  const causes = useUi((s) => s.causes);
+  const drawing = useUi((s) => s.drawing);
 
-  useEffect(
-    () =>
-      whenReady((map) => {
-        for (const id of RASTERS) {
-          if (!map.getLayer(id)) continue
-          const on = id.startsWith('truecolor') ? id === background : !!layers[id]
-          map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none')
+  const years = meta.data?.years.loss ?? DEFAULT_LOSS_YEARS;
+  const yearColors = useMemo(() => yearPalette(years, meta.data), [years, meta.data]);
+  const basemapId = basemapPref ?? defaultBasemap(meta.data);
+
+  const byId = useMemo(() => new Map(selection.all.map((f) => [f.properties.id, f])), [selection.all]);
+  const byIdRef = useRef(byId);
+  byIdRef.current = byId;
+  useEffect(() => {
+    useMapStore.setState({
+      patchGeometry: (id: string) => byIdRef.current.get(id)?.geometry,
+      patchProps: (id: string) => byIdRef.current.get(id)?.properties,
+    });
+    return () => useMapStore.setState({ patchGeometry: null, patchProps: null });
+  }, []);
+
+  // ---- create the map once
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const m = new MlMap({
+      container: el,
+      style: BASE_STYLE,
+      center: [69.4, 40.6],
+      zoom: 7,
+      attributionControl: false,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      maxPitch: 72,
+      renderWorldCopies: false,
+      fadeDuration: 150,
+    });
+    m.touchZoomRotate.disableRotation();
+    m.addControl(new ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
+    m.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    // MapLibre opens the compact attribution when the first sources arrive and keeps it open until a drag.
+    // Fold it that first time (the ⓘ button opens it), so it does not run under the caption and coordinates.
+    const attrib = el.querySelector('.maplibregl-ctrl-attrib');
+    const fold = new MutationObserver(() => {
+      if (!attrib?.classList.contains('maplibregl-compact-show')) return;
+      attrib.classList.remove('maplibregl-compact-show');
+      fold.disconnect();
+    });
+    if (attrib) fold.observe(attrib, { attributes: true, attributeFilter: ['class'] });
+    m.on('load', () => setLoaded(true));
+    setMapLocal(m);
+    useMapStore.getState().setMap(m);
+    return () => {
+      fold.disconnect();
+      useMapStore.getState().setMap(null);
+      setLoaded(false);
+      setReady(false);
+      m.remove();
+    };
+  }, []);
+
+  const areaSeen = useRef(false);
+
+  // ---- add sources and layers once meta is here
+  useEffect(() => {
+    if (!map || !loaded || !meta.data || ready) return;
+    addStaticLayers(map, meta.data, colorExpr(colorBy, yearColors));
+    setReady(true);
+    useMapStore.getState().setReady(true);
+    // first camera on Bostanlyk, where 201 of the 226 sites are; Zaamin is one tap away (DistrictJump)
+    const bost = meta.data.districts.features.find((f) => f.properties?.name === 'Bostanlyk' && f.geometry);
+    const b = bost?.geometry ? geometryBBox(bost.geometry) : districtsBBox(meta.data);
+    if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
+  }, [map, loaded, meta.data, ready, colorBy, yearColors]);
+
+  // ---- compile the site layers' WebGL programs while the overview loads. They are drawn only from z10 (and the
+  // selected outline only for a selection), so their shaders used to compile on the first zoom-in, inside the
+  // card's flight: a single 350 ms frame. Copies drawn once under the pictures (hidden by them) build the
+  // programs at load, then go.
+  const hasSites = selection.inArea.length > 0;
+  const warmed = useRef(false);
+  useEffect(() => {
+    if (!map || !ready || !hasSites || warmed.current) return;
+    warmed.current = true;
+    const ids = PATCH_LAYERS.filter((id) => !id.startsWith('points'));
+    const under = map.getStyle().layers.find((l) => l.type === 'raster')?.id;
+    const added: string[] = [];
+    for (const id of ids) {
+      const l = map.getStyle().layers.find((x) => x.id === id) as (LayerSpecification & { filter?: unknown }) | undefined;
+      if (!l || map.getLayer(`warm-${id}`)) continue;
+      const { filter: _f, minzoom: _a, maxzoom: _b, ...rest } = l as LayerSpecification & { filter?: unknown; minzoom?: number; maxzoom?: number };
+      map.addLayer({ ...(rest as LayerSpecification), id: `warm-${id}`, layout: { visibility: 'visible' } } as LayerSpecification, under);
+      added.push(`warm-${id}`);
+    }
+    // once everything is drawn (the copies included), they go
+    const drop = () => {
+      for (const id of added) if (map.getLayer(id)) map.removeLayer(id);
+    };
+    const t = window.setTimeout(() => map.once('idle', drop), 300);
+    return () => window.clearTimeout(t);
+  }, [map, ready, hasSites]);
+
+  // ---- pointer: hover, tooltip, click to select
+  useEffect(() => {
+    if (!map || !ready) return;
+    let raf = 0;
+    const layers = () => HIT_LAYERS.filter((id) => map.getLayer(id));
+    // the map holds every year of the area (so sites can fade); only those in the period answer the pointer
+    const shownAt = (pt: { x: number; y: number }) => {
+      const { from, to } = useUi.getState().period;
+      return map
+        .queryRenderedFeatures([pt.x, pt.y], { layers: layers() })
+        .find((f) => Number(f.properties?.year) >= from && Number(f.properties?.year) <= to);
+    };
+    const onMove = (e: { point: { x: number; y: number } }) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (useUi.getState().drawing) {
+          setTip(null);
+          return;
         }
-      }),
-    [layers, background],
-  )
+        const f = shownAt(e.point);
+        const id = typeof f?.properties?.id === 'string' ? f.properties.id : null;
+        useUi.getState().hover(id);
+        map.getCanvas().style.cursor = id ? 'pointer' : '';
+        setTip(id ? { x: e.point.x, y: e.point.y, id } : null);
+      });
+    };
+    const onOut = () => {
+      cancelAnimationFrame(raf);
+      useUi.getState().hover(null);
+      setTip(null);
+    };
+    const onClick = (e: { point: { x: number; y: number } }) => {
+      if (useUi.getState().drawing) return;
+      const f = shownAt(e.point);
+      const id = typeof f?.properties?.id === 'string' ? f.properties.id : null;
+      if (id) useUi.getState().select(id, 'map');
+    };
+    map.on('mousemove', onMove);
+    map.on('mouseout', onOut);
+    map.on('click', onClick);
+    return () => {
+      cancelAnimationFrame(raf);
+      map.off('mousemove', onMove);
+      map.off('mouseout', onOut);
+      map.off('click', onClick);
+    };
+  }, [map, ready]);
 
-  // highlight and fly to the selected patch
-  useEffect(
-    () =>
-      whenReady((map) => {
-        map.setFilter('patches-sel', ['==', ['get', 'id'], selectedId ?? ''])
-        if (!selectedId) return
-        const f = patches.features.find((p) => p.properties.id === selectedId)
-        if (!f) return
-        const [w, s, e, n] = bbox(f)
-        map.fitBounds([w, s, e, n], { padding: 160, maxZoom: 15.5, duration: 600 })
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [selectedId],
-  )
+  // ---- hover from anywhere (map or list) → feature-state, so list rows light up their patch
+  useEffect(() => {
+    if (!map || !ready) return;
+    let prev: string | null = null;
+    const apply = (id: string | null) => {
+      for (const source of ['patches', 'patch-points']) {
+        if (prev) map.setFeatureState({ source, id: prev }, { hover: false });
+        if (id) map.setFeatureState({ source, id }, { hover: true });
+      }
+      prev = id;
+    };
+    apply(useUi.getState().hoveredId);
+    return useUi.subscribe((s, p) => {
+      if (s.hoveredId !== p.hoveredId) apply(s.hoveredId);
+    });
+  }, [map, ready]);
 
-  // drawn or chosen area outline
-  useEffect(
-    () =>
-      whenReady((map) => {
-        let data: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-        if (area.type === 'polygon') data = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: area.geometry }] }
-        if (area.type === 'district' || area.type === 'protected_area') {
-          const fc = area.type === 'district' ? meta.districts : meta.protected_areas
-          const f = fc.features.find((x) => x.properties.name === area.name)
-          if (f) {
-            data = { type: 'FeatureCollection', features: [f] }
-            const [w, s, e, n] = bbox(f)
-            map.fitBounds([w, s, e, n], { padding: 40, duration: 600 })
+  // ---- data
+  const points = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: selection.inArea.map((f) => ({
+        type: 'Feature',
+        properties: f.properties,
+        geometry: { type: 'Point', coordinates: polygonCentroid(f.geometry) },
+      })),
+    }),
+    [selection.inArea],
+  );
+  useEffect(() => {
+    if (!map || !ready) return;
+    void (map.getSource('patches') as GeoJSONSource | undefined)?.setData({
+      type: 'FeatureCollection',
+      features: selection.inArea,
+    });
+    void (map.getSource('patch-points') as GeoJSONSource | undefined)?.setData(points);
+  }, [map, ready, selection.inArea, points]);
+
+  // ---- the period: sites leaving it fade out, sites entering it fade in and grow (year playback reads as growth)
+  const shownPeriod = useRef<{ from: number; to: number } | null>(null);
+  useEffect(() => {
+    if (!map || !ready) return;
+    const p0 = shownPeriod.current;
+    const p1 = period;
+    shownPeriod.current = p1;
+    if (!p0 || (p0.from === p1.from && p0.to === p1.to) || prefersReducedMotion()) {
+      applyPaint(map, sitePaint(['case', inPeriod(p1), 1, 0]));
+      return;
+    }
+    const both: Ex = ['all', inPeriod(p0), inPeriod(p1)];
+    const start = performance.now();
+    const dur = 520;
+    let raf = 0;
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / dur);
+      const e = 1 - (1 - t) ** 3; // ease-out, the design system's curve family
+      if (t >= 1) return applyPaint(map, sitePaint(['case', inPeriod(p1), 1, 0]));
+      const f: Ex = ['case', both, 1, inPeriod(p1), e, inPeriod(p0), 1 - e, 0];
+      const grow: Ex = ['case', both, 1, inPeriod(p1), 0.35 + 0.65 * e + 0.25 * Math.sin(Math.PI * e), 1];
+      applyPaint(map, sitePaint(f, grow));
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      applyPaint(map, sitePaint(['case', inPeriod(p1), 1, 0]));
+    };
+  }, [map, ready, period]);
+
+  // ---- the selected site breathes gently (marker ring and outline glow), so the eye finds it
+  useEffect(() => {
+    if (!map || !ready || !selectedId || prefersReducedMotion()) return;
+    let raf = 0;
+    let last = 0;
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (now - last < 50) return; // ~20 fps is plenty for a slow pulse
+      last = now;
+      const s = 0.5 + 0.5 * Math.sin(((now - t0) / 1600) * Math.PI * 2);
+      map.setPaintProperty('points-selected', 'circle-radius', ['interpolate', ['linear'], ['zoom'], 7, 10 + 4 * s, 12, 15 + 5 * s]);
+      map.setPaintProperty('patches-selected-glow', 'line-opacity', 0.3 + 0.35 * s);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [map, ready, selectedId]);
+
+  // ---- colour by year or cause
+  useEffect(() => {
+    if (!map || !ready) return;
+    const c = colorExpr(colorBy, yearColors);
+    map.setPaintProperty('patches-fill', 'fill-color', c);
+    map.setPaintProperty('points', 'circle-color', c);
+    map.setPaintProperty('patches-glow', 'line-color', c);
+  }, [map, ready, colorBy, yearColors]);
+
+  // ---- visibility of rasters and patches
+  // A change of the visible picture or overlay cross-fades (600 ms, or the tour step's xfade_ms): the old layer
+  // fades out while the new one fades in, both drawn meanwhile. The first draw and reduced motion cut.
+  const shownRasters = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (!map || !ready || !meta.data) return;
+    const target = (id: string, base: boolean) => (base ? 1 : (useUi.getState().opacity[id] ?? overlayOpacity(id)));
+    const want = new Set(
+      meta.data.layers.filter((l) => (isBasemap(l) ? l.id === basemapId : !!overlays[l.id])).map((l) => l.id),
+    );
+    // the 2018 picture lies under the 2025 one: holes in the 2025 composite (no clear view) show 2018 ground, not
+    // sage blocks; switching years is then a plain fade of the upper picture
+    const lower = meta.data.layers.find((l) => isBasemap(l) && l.id !== basemapId && l.id < (basemapId ?? ''));
+    if (lower) want.add(lower.id);
+    const prev = shownRasters.current;
+    shownRasters.current = want;
+    const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
+    const fades: { id: string; from: number; to: number }[] = [];
+    for (const l of meta.data.layers) {
+      const lid = `r-${l.id}`;
+      if (!map.getLayer(lid)) continue;
+      const on = want.has(l.id);
+      const was = prev ? prev.has(l.id) : on;
+      if (!prev || ms === 0 || on === was) {
+        map.setLayoutProperty(lid, 'visibility', on ? 'visible' : 'none');
+        if (on) map.setPaintProperty(lid, 'raster-opacity', target(l.id, isBasemap(l)));
+        continue;
+      }
+      map.setLayoutProperty(lid, 'visibility', 'visible');
+      const from = on ? 0 : (map.getPaintProperty(lid, 'raster-opacity') as number) ?? target(l.id, isBasemap(l));
+      fades.push({ id: l.id, from, to: on ? target(l.id, isBasemap(l)) : 0 });
+    }
+    for (const id of PATCH_LAYERS) if (id !== 'patches-fill') map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
+    if (!fades.length) return;
+    const start = performance.now();
+    let raf = 0;
+    const frame = () => {
+      const t = Math.min(1, (performance.now() - start) / ms);
+      for (const f of fades) map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.from + (f.to - f.from) * t);
+      if (t < 1) raf = requestAnimationFrame(frame);
+      else for (const f of fades) if (f.to === 0) map.setLayoutProperty(`r-${f.id}`, 'visibility', 'none');
+    };
+    for (const f of fades) map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.from);
+    raf = requestAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(raf);
+      // a newer change takes over: settle these layers at their end state
+      for (const f of fades) {
+        map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.to === 0 ? 0 : f.to);
+        if (f.to === 0 && !shownRasters.current?.has(f.id)) map.setLayoutProperty(`r-${f.id}`, 'visibility', 'none');
+      }
+    };
+  }, [map, ready, meta.data, basemapId, overlays, showPatches]);
+
+  // ---- overlay opacity (legend slider)
+  useEffect(() => {
+    if (!map || !ready || !meta.data) return;
+    for (const l of meta.data.layers) {
+      if (isBasemap(l) || !map.getLayer(`r-${l.id}`)) continue;
+      map.setPaintProperty(`r-${l.id}`, 'raster-opacity', opacity[l.id] ?? overlayOpacity(l.id));
+    }
+  }, [map, ready, meta.data, opacity]);
+
+  // ---- selected outline (and no fill inside it: feature-state "selected", read by patches-fill)
+  useEffect(() => {
+    if (!map || !ready) return;
+    const f: FilterSpecification = ['==', ['get', 'id'], selectedId ?? ''];
+    for (const id of ['patches-selected-glow', 'patches-selected-casing', 'patches-selected', 'points-selected']) map.setFilter(id, f);
+    if (!selectedId) return;
+    map.setFeatureState({ source: 'patches', id: selectedId }, { selected: true });
+    return () => {
+      try {
+        map.setFeatureState({ source: 'patches', id: selectedId }, { selected: false });
+      } catch {
+        // the map was removed first (page unmount): nothing to clear
+      }
+    };
+  }, [map, ready, selectedId]);
+
+  // ---- while comparing, every site is outline only (the 2025 ground inside must show); the selected one keeps its
+  // 3 px lime line on a 1 px ink halo
+  const comparing = useView((st) => st.compare !== null);
+  useEffect(() => {
+    if (!map || !ready || !map.getLayer('patches-fill')) return;
+    map.setLayoutProperty('patches-fill', 'visibility', comparing || !showPatches ? 'none' : 'visible');
+  }, [map, ready, comparing, showPatches]);
+
+  // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
+  useEffect(() => {
+    if (!map || !ready || !selectedId || selectSource === 'map' || linkOwnsCamera()) return;
+    const f = byIdRef.current.get(selectedId);
+    if (!f) return;
+    const b = geometryBBox(f.geometry);
+    const [w, s, e, n] = b;
+    // start after the click's own work has painted, so the first frames of the move are not lost
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => {
+        if (useView.getState().terrain3d) {
+          // in 3D: a slow, smooth flight that ends pitched over the site
+          const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 110, maxZoom: SITE_MAX_ZOOM - 0.3 });
+          if (cam?.center) {
+            map.flyTo({
+              center: cam.center,
+              zoom: Math.min(cam.zoom ?? SITE_MAX_ZOOM, SITE_MAX_ZOOM - 0.3),
+              pitch: SITE_PITCH,
+              bearing: siteBearing(f.properties.northness),
+              duration: flyMs(2600),
+              curve: 1.4,
+              essential: true,
+            });
+            return;
           }
         }
-        ;(map.getSource('area') as GeoJSONSource).setData(data)
-      }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [area],
-  )
+        moveCamera(map, b, patchPadding(map), SITE_MAX_ZOOM);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+    };
+  }, [map, ready, selectedId, selectSource, focus?.n]);
 
-  useEffect(
-    () =>
-      whenReady(() => {
-        const draw = drawRef.current
-        if (!draw) return
-        if (drawing) {
-          if (!draw.enabled) draw.start()
-          draw.setMode('polygon')
-        } else if (draw.enabled) {
-          draw.setMode('static')
-        }
-      }),
-    [drawing],
-  )
+  // ---- area: veil outside, outline inside, frame named areas
+  useEffect(() => {
+    if (!map || !ready || !meta.data) return;
+    const src = map.getSource('area') as GeoJSONSource | undefined;
+    const r = area ? resolveArea(area, meta.data) : null;
+    void src?.setData(
+      r
+        ? {
+            type: 'FeatureCollection',
+            features: [
+              { type: 'Feature', properties: { role: 'mask' }, geometry: invertedPolygon(r.geometry) },
+              { type: 'Feature', properties: { role: 'outline' }, geometry: r.geometry },
+            ],
+          }
+        : EMPTY,
+    );
+    let b: BBox | null = null;
+    if (r && (area?.type === 'district' || area?.type === 'protected_area')) b = r.bbox;
+    if (!area) b = districtsBBox(meta.data);
+    // the first run (no area chosen yet) keeps the opening camera on Bostanlyk
+    const first = !areaSeen.current;
+    areaSeen.current = true;
+    if (first && !area) return;
+    if (!b || consumeLinkArea(area) || linkOwnsCamera()) return;
+    const box = b;
+    // the same move as "Show the whole area", started after the menu's click has painted
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => moveCamera(map, box, FRAME_PADDING));
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+    };
+  }, [map, ready, meta.data, area]);
 
-  return <div ref={el} className="map" />
+  // ---- Esc closes the card (not while drawing or in a dialog)
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const s = useUi.getState();
+      // a tooltip, menu or dialog that took this Esc (Radix marks it handled) closes alone; the card stays open
+      if (e.key === 'Escape' && !e.defaultPrevented && !s.drawing && !s.exportOpen && s.selectedId) s.select(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+
+  useTerrain(map, ready, meta.data);
+
+  const tipFeature: PatchFeature | undefined = tip ? byId.get(tip.id) : undefined;
+  const noPatches = !selection.isLoading && !selection.error && ready && selection.features.length === 0;
+
+  return (
+    <div ref={rootRef} data-tour="map" className="archa-map absolute inset-0 overflow-hidden bg-sage">
+      {/* h-full/w-full, not absolute inset-0: maplibre-gl.css (unlayered) sets `.maplibregl-map { position: relative }`
+          on this element and wins over Tailwind's layered utilities. */}
+      <div ref={containerRef} className="h-full w-full" />
+      <CompareSwipe />
+      <MissingTiles />
+      <ValidationPoints />
+      <AlertsChip />
+      <PlaceLabels />
+      <DistrictJump />
+
+      <AnimatePresence>
+        {noPatches && !drawing ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: DUR.panel, ease: EASE_OUT }}
+            className="absolute top-16 left-1/2 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full border bg-paper/95 px-4 py-2 text-[13px] font-medium text-ink shadow-[0_10px_30px_-12px_rgb(11_13_12/0.45)] backdrop-blur"
+          >
+            <span className="line block">{emptyReason({ areaMissing: selection.areaMissing, area, period, causes })}</span>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
+      {tip && tipFeature ? (
+        <div
+          className="pointer-events-none absolute z-30 flex flex-col items-start gap-1"
+          style={{
+            // keep the tooltip inside the map near the right and bottom edges
+            left: Math.min(tip.x + 14, (rootRef.current?.clientWidth ?? Infinity) - 230),
+            top: Math.min(tip.y + 14, (rootRef.current?.clientHeight ?? Infinity) - 70),
+          }}
+        >
+          <span className="num rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold tracking-[0.02em] text-ivory shadow-lg">
+            {tipFeature.properties.id}
+          </span>
+          <span className="rounded-lg border bg-paper/95 px-2.5 py-1 text-[12px] text-ink-2 shadow-lg backdrop-blur">
+            <span className="num font-semibold text-ink">{formatArea(tipFeature.properties.area)}</span> ·{' '}
+            <span className="num">{tipFeature.properties.year}</span> ·{' '}
+            {causeLabel(tipFeature.properties)}
+          </span>
+        </div>
+      ) : null}
+
+      {meta.error || (selection.error && !selection.isLoading) ? (
+        <div className="absolute inset-0 z-40 grid place-items-center bg-ivory/70 backdrop-blur-sm">
+          <div className="w-80 rounded-2xl border bg-paper p-4 shadow-2xl">
+            <ErrorState error={meta.error ?? selection.error} onRetry={selection.refetch} title="Map data didn't load" />
+          </div>
+        </div>
+      ) : !ready || selection.isLoading ? (
+        <div className="pointer-events-none absolute inset-0 z-40 grid place-items-center">
+          <div role="status" className="flex items-center gap-2.5 rounded-full border bg-paper/95 px-4 py-2 text-[13px] font-medium text-ink-2 shadow-lg">
+            <span className="size-3.5 animate-spin rounded-full border-2 border-forest border-t-transparent motion-reduce:animate-none" />
+            Loading map data
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }

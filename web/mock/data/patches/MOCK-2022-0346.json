@@ -1,0 +1,60 @@
+{
+  "feature": {
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[68.453162,39.664524],[68.452907,39.664601],[68.452261,39.664578],[68.4518,39.664361],[68.451665,39.664012],[68.451764,39.663874],[68.452062,39.663738],[68.452519,39.663671],[68.45306,39.663812],[68.45332,39.664295],[68.453162,39.664524]]]
+    },
+    "properties": {
+      "id": "MOCK-2022-0346",
+      "year": 2022,
+      "area": 1.1004,
+      "presumed_cause": "fire",
+      "district": "Zaamin",
+      "protected_area": "Zaamin National Park",
+      "dist_road_m": 2297.3,
+      "dist_water_m": 235.6,
+      "elev_m": 2256,
+      "slope_deg": 26.4,
+      "northness": 0.92,
+      "priority_score": 6,
+      "priority_level": "High",
+      "priority_reasons": "protected area +2; slope ≥ 25° +1; near water +1; area ≥ 1 ha +1; high confidence +1",
+      "year_window": "2021-07..2022-08",
+      "year_conf": 0.75,
+      "persistence": "confirmed",
+      "month_window": null,
+      "cause_detail": null,
+      "cause_conf": "high",
+      "ndvi_before": 0.56,
+      "ndvi_after": 0.38,
+      "d_ndvi": -0.18,
+      "d_nbr": -0.28,
+      "d_ndbi": 0.08,
+      "d_brightness": -0.05,
+      "firms_count": 4,
+      "firms_nearest_date": "2021-10-25",
+      "hansen_overlap": 0.54,
+      "hansen_year": 2022,
+      "n_obs_min": 8,
+      "method_version": "0.1.0"
+    }
+  },
+  "series": [
+    { "year": 2018, "ndvi": 0.555, "nbr": 0.441, "n_obs": 9 },
+    { "year": 2019, "ndvi": 0.546, "nbr": 0.453, "n_obs": 9 },
+    { "year": 2020, "ndvi": 0.555, "nbr": 0.422, "n_obs": 7 },
+    { "year": 2021, "ndvi": 0.56, "nbr": 0.443, "n_obs": 10 },
+    { "year": 2022, "ndvi": 0.38, "nbr": 0.163, "n_obs": 8 },
+    { "year": 2023, "ndvi": 0.414, "nbr": 0.199, "n_obs": 5 },
+    { "year": 2024, "ndvi": 0.431, "nbr": 0.254, "n_obs": 8 },
+    { "year": 2025, "ndvi": 0.471, "nbr": 0.298, "n_obs": 5 }
+  ],
+  "break_year": 2022,
+  "checklist": [
+    { "rule": "dNBR ≥ 0.27", "passed": true, "value": "0.28" },
+    { "rule": "FIRMS hotspot within 1 km", "passed": true, "value": "4" },
+    { "rule": "ΔNDVI ≤ −0.15", "passed": true, "value": "−0.18" },
+    { "rule": "Persists next summer", "passed": true, "value": "yes" }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "feature": {
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[68.345239,39.670166],[68.345537,39.669687],[68.346097,39.669531],[68.347157,39.669486],[68.348077,39.669477],[68.348702,39.66959],[68.349409,39.669696],[68.349294,39.66999],[68.34887,39.670285],[68.348255,39.670437],[68.347215,39.670568],[68.346752,39.670422],[68.345821,39.67042],[68.345239,39.670166]]]
+    },
+    "properties": {
+      "id": "MOCK-2020-0246",
+      "year": 2020,
+      "area": 3.2003,
+      "presumed_cause": "logging",
+      "district": "Zaamin",
+      "protected_area": null,
+      "dist_road_m": 1974.5,
+      "dist_water_m": 666.3,
+      "elev_m": 2349,
+      "slope_deg": 9.5,
+      "northness": 0.66,
+      "priority_score": 2,
+      "priority_level": "Low",
+      "priority_reasons": "area ≥ 1 ha +1; high confidence +1",
+      "year_window": "2019-07..2020-08",
+      "year_conf": 0.87,
+      "persistence": "confirmed",
+      "month_window": null,
+      "cause_detail": null,
+      "cause_conf": "high",
+      "ndvi_before": 0.53,
+      "ndvi_after": 0.31,
+      "d_ndvi": -0.22,
+      "d_nbr": -0.13,
+      "d_ndbi": 0,
+      "d_brightness": 0.06,
+      "firms_count": 0,
+      "firms_nearest_date": null,
+      "hansen_overlap": 0.34,
+      "hansen_year": 2020,
+      "n_obs_min": 7,
+      "method_version": "0.1.0"
+    }
+  },
+  "series": [
+    { "year": 2018, "ndvi": 0.536, "nbr": 0.454, "n_obs": 8 },
+    { "year": 2019, "ndvi": 0.53, "nbr": 0.48, "n_obs": 7 },
+    { "year": 2020, "ndvi": 0.31, "nbr": 0.35, "n_obs": 7 },
+    { "year": 2021, "ndvi": 0.305, "nbr": 0.347, "n_obs": 5 },
+    { "year": 2022, "ndvi": 0.318, "nbr": 0.353, "n_obs": 4 },
+    { "year": 2023, "ndvi": 0.36, "nbr": 0.363, "n_obs": 5 },
+    { "year": 2024, "ndvi": 0.336, "nbr": 0.362, "n_obs": 8 },
+    { "year": 2025, "ndvi": 0.359, "nbr": 0.364, "n_obs": 6 }
+  ],
+  "break_year": 2020,
+  "checklist": [
+    { "rule": "ΔNDVI ≤ −0.15", "passed": true, "value": "−0.22" },
+    { "rule": "ΔBrightness ≥ 0.03", "passed": true, "value": "0.06" },
+    { "rule": "No FIRMS hotspot within 1 km", "passed": true, "value": "0" },
+    { "rule": "Persists next summer", "passed": true, "value": "yes" }
+  ]
+}

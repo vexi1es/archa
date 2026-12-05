@@ -1,0 +1,105 @@
+{
+  "loss": [
+    {
+      "version": "baseline",
+      "precision": { "value": 0.678, "lo": 0.576, "hi": 0.765, "k": 61, "n": 90, "status": "measured" },
+      "recall": { "value": 0.678, "lo": 0.576, "hi": 0.765, "k": 61, "n": 90, "status": "measured" },
+      "f1": { "value": 0.678, "lo": 0.576, "hi": 0.765, "status": "measured" },
+      "counts": { "correct": 61, "false_alarms": 29, "misses": 29, "uncertain": 11 }
+    },
+    {
+      "version": "improved",
+      "precision": { "value": 0.829, "lo": 0.734, "hi": 0.895, "k": 68, "n": 82, "status": "measured" },
+      "recall": { "value": 0.756, "lo": 0.658, "hi": 0.833, "k": 68, "n": 90, "status": "measured" },
+      "f1": { "value": 0.791, "lo": 0.694, "hi": 0.863, "status": "measured" },
+      "counts": { "correct": 68, "false_alarms": 14, "misses": 22, "uncertain": 9 }
+    },
+    {
+      "version": "hansen",
+      "precision": { "value": 0.83, "lo": 0.708, "hi": 0.908, "k": 44, "n": 53, "status": "measured" },
+      "recall": { "value": 0.489, "lo": 0.388, "hi": 0.59, "k": 44, "n": 90, "status": "measured" },
+      "f1": { "value": 0.615, "lo": 0.501, "hi": 0.715, "status": "measured" },
+      "counts": { "correct": 44, "false_alarms": 9, "misses": 46, "uncertain": 7 }
+    }
+  ],
+  "loss_by_district": [
+    {
+      "district": "Bostanlyk",
+      "version": "baseline",
+      "precision": { "value": 0.688, "lo": 0.566, "hi": 0.788, "k": 44, "n": 64, "status": "measured" },
+      "recall": { "value": 0.688, "lo": 0.566, "hi": 0.788, "k": 44, "n": 64, "status": "measured" },
+      "f1": { "value": 0.688, "lo": 0.566, "hi": 0.788, "status": "measured" }
+    },
+    {
+      "district": "Bostanlyk",
+      "version": "improved",
+      "precision": { "value": 0.831, "lo": 0.715, "hi": 0.905, "k": 49, "n": 59, "status": "measured" },
+      "recall": { "value": 0.766, "lo": 0.649, "hi": 0.853, "k": 49, "n": 64, "status": "measured" },
+      "f1": { "value": 0.797, "lo": 0.68, "hi": 0.878, "status": "measured" }
+    },
+    {
+      "district": "Bostanlyk",
+      "version": "hansen",
+      "precision": { "value": 0.846, "lo": 0.703, "hi": 0.928, "k": 33, "n": 39, "status": "measured" },
+      "recall": { "value": 0.516, "lo": 0.396, "hi": 0.634, "k": 33, "n": 64, "status": "measured" },
+      "f1": { "value": 0.641, "lo": 0.507, "hi": 0.753, "status": "measured" }
+    },
+    {
+      "district": "Zaamin",
+      "version": "baseline",
+      "precision": { "value": 0.654, "lo": 0.462, "hi": 0.806, "k": 17, "n": 26, "status": "measured" },
+      "recall": { "value": 0.654, "lo": 0.462, "hi": 0.806, "k": 17, "n": 26, "status": "measured" },
+      "f1": { "value": 0.654, "lo": 0.462, "hi": 0.806, "status": "measured" }
+    },
+    {
+      "district": "Zaamin",
+      "version": "improved",
+      "precision": { "value": 0.826, "lo": 0.629, "hi": 0.93, "k": 19, "n": 23, "status": "measured" },
+      "recall": { "value": 0.731, "lo": 0.539, "hi": 0.863, "k": 19, "n": 26, "status": "measured" },
+      "f1": { "value": 0.776, "lo": 0.581, "hi": 0.895, "status": "measured" }
+    },
+    {
+      "district": "Zaamin",
+      "version": "hansen",
+      "precision": { "value": null, "lo": null, "hi": null, "n": 14, "status": "n_too_small" },
+      "recall": { "value": 0.423, "lo": 0.255, "hi": 0.611, "k": 11, "n": 26, "status": "measured" },
+      "f1": { "value": null, "lo": null, "hi": null, "status": "not_measured" }
+    }
+  ],
+  "forest_mask": [
+    {
+      "product": "Archa forest mask",
+      "ua": { "value": 0.91, "lo": 0.86, "hi": 0.943, "k": 171, "n": 188, "status": "measured" },
+      "pa": { "value": 0.881, "lo": 0.828, "hi": 0.92, "k": 171, "n": 194, "status": "measured" },
+      "f1": { "value": 0.895, "lo": 0.844, "hi": 0.931, "status": "measured" }
+    },
+    {
+      "product": "Hansen GFC treecover2000 ≥ 30%",
+      "ua": { "value": 0.861, "lo": 0.8, "hi": 0.905, "k": 142, "n": 165, "status": "measured" },
+      "pa": { "value": 0.732, "lo": 0.666, "hi": 0.789, "k": 142, "n": 194, "status": "measured" },
+      "f1": { "value": 0.791, "lo": 0.727, "hi": 0.843, "status": "measured" }
+    },
+    {
+      "product": "ESA WorldCover 2021",
+      "ua": { "value": 0.894, "lo": 0.832, "hi": 0.934, "k": 126, "n": 141, "status": "measured" },
+      "pa": { "value": 0.649, "lo": 0.58, "hi": 0.713, "k": 126, "n": 194, "status": "measured" },
+      "f1": { "value": 0.752, "lo": 0.684, "hi": 0.809, "status": "measured" }
+    },
+    {
+      "product": "Dynamic World 2025",
+      "ua": { "value": 0.839, "lo": 0.764, "hi": 0.893, "k": 104, "n": 124, "status": "measured" },
+      "pa": { "value": null, "lo": null, "hi": null, "status": "not_measured" },
+      "f1": { "value": null, "lo": null, "hi": null, "status": "not_measured" }
+    }
+  ],
+  "sparse_canopy": [
+    {
+      "product": "ESA WorldCover 2021",
+      "missed_share": { "value": 0.38, "lo": 0.27, "hi": 0.5, "k": 19, "n": 50, "status": "measured" }
+    }
+  ],
+  "n_points": 400,
+  "labels_csv": "/api/files/labels.csv",
+  "limitations": ["Sentinel-2 L1C is top-of-atmosphere reflectance: without atmospheric correction, index thresholds can shift between summers.","Only July–August scenes are used, so loss that regrows within a year, or happens and recovers outside summer, can be missed.","Patches smaller than about 0.1 ha (ten Sentinel-2 pixels) are below the reliable detection size.","Causes are presumed from spectral rules and FIRMS hotspots; none has been confirmed in the field yet.","Reference labels come from photo-interpretation of satellite and high-resolution imagery, not from field visits; points marked unclear are left out of the metrics.","Sparse juniper canopy on dry slopes often falls below every forest mask, so loss there is undercounted."],
+  "command": "archa validate --labels data/labels/labels_v1.csv --out runs/2026-12-05"
+}

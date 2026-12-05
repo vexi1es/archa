@@ -14,3 +14,4 @@ web/dist/
 !results/*.tif
 # demo tile cache (tools/demo_bundle.py fetch), published as a release asset, not in git
 tile_cache/
+logs/
