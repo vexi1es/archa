@@ -662,6 +662,10 @@ export function MapView({ active }: { active: boolean }) {
     const want = new Set(
       meta.data.layers.filter((l) => (isBasemap(l) ? l.id === basemapId : !!overlays[l.id])).map((l) => l.id),
     );
+    // the 2018 picture lies under the 2025 one: holes in the 2025 composite (no clear view) show 2018 ground, not
+    // sage blocks; switching years is then a plain fade of the upper picture
+    const lower = meta.data.layers.find((l) => isBasemap(l) && l.id !== basemapId && l.id < (basemapId ?? ''));
+    if (lower) want.add(lower.id);
     const prev = shownRasters.current;
     shownRasters.current = want;
     const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
