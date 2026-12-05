@@ -32,6 +32,9 @@ def loss_mask(name, kind, source=None):
         return p0_asset(name).select("loss")
     from . import improved
 
+    if kind == "v3":
+        return improved.mask_v3(name, source)
+
     dw = stored_series(source or name).select(["dw18_trees", "dw18_crops"], ["trees", "crops"])
     return improved.mask(name, dw)
 
@@ -159,14 +162,14 @@ def stored_series(source):
     return img.select(names).toFloat().divide(ee.Image.constant(factors).rename(names))
 
 
-def export_series(name, region, source=None, kind="improved"):
-    """Step 2: mean of every stored band per patch, written to the table asset patches_<name>."""
+def export_series(name, region, source=None, kind="improved", suffix=""):
+    """Step 2: mean of every stored band per patch, written to the table asset patches<suffix>_<name>."""
     fc = vectorize(name, region, kind, source).map(lambda f: f.set("loss_version", kind))
     table = stored_series(source or name).reduceRegions(
         collection=fc, reducer=ee.Reducer.mean(), scale=config.SCALE, crs=config.CRS, tileScale=4
     )
     task = ee.batch.Export.table.toAsset(
-        collection=table, description=f"archa_patches_{name}", assetId=f"{config.ASSET_ROOT}/patches_{name}"
+        collection=table, description=f"archa_patches{suffix}_{name}", assetId=f"{config.ASSET_ROOT}/patches{suffix}_{name}"
     )
     ee.data.setWorkloadTag(f"archa-patches-{name}")
     task.start()
@@ -190,5 +193,25 @@ def export_improved_raster(name, region, source=None):
         pyramidingPolicy={".default": "max"},
     )
     ee.data.setWorkloadTag(f"archa-improved-{name}")
+    task.start()
+    return task.id
+
+
+def export_v3_raster(name, region, source=None):
+    """The strict loss map v3 as a 10 m uint8 asset loss_v3_<name> (map tiles, GeoTIFF export, statistics)."""
+    from . import improved
+
+    img = improved.mask_v3(name, source).toUint8()
+    task = ee.batch.Export.image.toAsset(
+        image=img.set({"rule": "v3, docs/runs.md 5 Dec 19:00"}),
+        description=f"archa_loss_v3_{name}",
+        assetId=f"{config.ASSET_ROOT}/loss_v3_{name}",
+        region=region,
+        scale=config.SCALE,
+        crs=config.CRS,
+        maxPixels=1e13,
+        pyramidingPolicy={".default": "max"},
+    )
+    ee.data.setWorkloadTag(f"archa-loss-v3-{name}")
     task.start()
     return task.id

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Archa validation points (S7)</name>
+    <Placemark><name>P-282</name><Point><coordinates>68.114174,39.90866,0</coordinates></Point></Placemark>
+    <Placemark><name>P-283</name><Point><coordinates>68.08966,39.895767,0</coordinates></Point></Placemark>
+    <Placemark><name>P-284</name><Point><coordinates>68.590772,39.895194,0</coordinates></Point></Placemark>
+    <Placemark><name>P-285</name><Point><coordinates>68.577632,39.920555,0</coordinates></Point></Placemark>
+    <Placemark><name>P-286</name><Point><coordinates>68.388547,39.932416,0</coordinates></Point></Placemark>
+    <Placemark><name>P-287</name><Point><coordinates>70.161324,41.749583,0</coordinates></Point></Placemark>
+    <Placemark><name>P-288</name><Point><coordinates>70.269789,41.83382,0</coordinates></Point></Placemark>
+    <Placemark><name>P-289</name><Point><coordinates>70.262973,41.811829,0</coordinates></Point></Placemark>
+    <Placemark><name>P-290</name><Point><coordinates>70.263711,41.812631,0</coordinates></Point></Placemark>
+    <Placemark><name>P-291</name><Point><coordinates>69.924966,41.714801,0</coordinates></Point></Placemark>
+    <Placemark><name>P-292</name><Point><coordinates>70.181246,41.694709,0</coordinates></Point></Placemark>
+    <Placemark><name>P-293</name><Point><coordinates>70.539436,41.979489,0</coordinates></Point></Placemark>
+    <Placemark><name>P-294</name><Point><coordinates>70.262517,41.813094,0</coordinates></Point></Placemark>
+    <Placemark><name>P-295</name><Point><coordinates>70.255361,41.810381,0</coordinates></Point></Placemark>
+    <Placemark><name>P-296</name><Point><coordinates>69.790042,41.39578,0</coordinates></Point></Placemark>
+    <Placemark><name>P-297</name><Point><coordinates>70.295192,41.833446,0</coordinates></Point></Placemark>
+    <Placemark><name>P-298</name><Point><coordinates>70.264575,41.813702,0</coordinates></Point></Placemark>
+    <Placemark><name>P-299</name><Point><coordinates>70.174912,41.696665,0</coordinates></Point></Placemark>
+    <Placemark><name>P-300</name><Point><coordinates>70.275934,41.821863,0</coordinates></Point></Placemark>
+    <Placemark><name>P-301</name><Point><coordinates>70.2855,41.824548,0</coordinates></Point></Placemark>
+    <Placemark><name>P-302</name><Point><coordinates>69.841789,41.447566,0</coordinates></Point></Placemark>
+    <Placemark><name>P-303</name><Point><coordinates>70.43391,41.956628,0</coordinates></Point></Placemark>
+    <Placemark><name>P-304</name><Point><coordinates>70.268007,41.8351,0</coordinates></Point></Placemark>
+    <Placemark><name>P-305</name><Point><coordinates>69.716655,41.575147,0</coordinates></Point></Placemark>
+    <Placemark><name>P-306</name><Point><coordinates>70.284517,41.823568,0</coordinates></Point></Placemark>
+    <Placemark><name>P-307</name><Point><coordinates>69.708192,41.547097,0</coordinates></Point></Placemark>
+    <Placemark><name>P-308</name><Point><coordinates>69.668769,41.456268,0</coordinates></Point></Placemark>
+    <Placemark><name>P-309</name><Point><coordinates>70.282754,41.831784,0</coordinates></Point></Placemark>
+    <Placemark><name>P-310</name><Point><coordinates>70.277079,41.818878,0</coordinates></Point></Placemark>
+    <Placemark><name>P-311</name><Point><coordinates>69.841418,41.446668,0</coordinates></Point></Placemark>
+  </Document>
+</kml>

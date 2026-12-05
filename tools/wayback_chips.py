@@ -42,24 +42,42 @@ def get(url, **kw):
     return None
 
 
+TILEMAP = "https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tilemap"
+
+
 def releases():
-    """Every release from January 2017 to June 2019 (to find the capture closest to summer 2018), the last
-    release of every other year, and the newest; sorted by release date."""
+    """All Wayback releases, newest first, as (release date, release number, item)."""
     cfg = get(CONFIG).json()
     items = []
     for num, it in cfg.items():
         d = dt.date.fromisoformat(it["itemTitle"].split("Wayback ")[1].rstrip(")"))
         items.append((d, int(num), it))
-    items.sort()
-    picked = [x for x in items if dt.date(2017, 1, 1) <= x[0] <= dt.date(2019, 6, 30)]
-    by_year = {}
-    for x in items:
-        if x[0].year <= 2016 or x[0] > dt.date(2019, 6, 30):
-            by_year[x[0].year] = x
-    picked += sorted(by_year.values())
-    if picked[-1][1] != items[-1][1]:
-        picked.append(items[-1])
-    return picked
+    return sorted(items, key=lambda x: x[0], reverse=True)
+
+
+def changed_releases(rels, lon, lat, z=17):
+    """Releases whose imagery really changed at the point's tile, newest first.
+
+    The Wayback tilemap answers, for a release, which earlier release its tile comes from ("select"),
+    so we jump straight from change to change instead of querying every release.
+    """
+    x, y = (int(v) for v in tile_xy(lon, lat, z))
+    idx = {num: i for i, (_, num, _) in enumerate(rels)}
+    i, out, misses = 0, [], 0
+    while i < len(rels):
+        num = rels[i][1]
+        r = get(f"{TILEMAP}/{num}/{z}/{y}/{x}")
+        j = r.json() if r is not None else {}
+        if not j.get("data") or not j["data"][0]:
+            i += 1
+            misses += 1
+            if misses > 5:
+                break
+            continue
+        sel = j["select"][0] if j.get("select") else num
+        out.append(rels[idx.get(sel, i)])
+        i = idx.get(sel, i) + 1
+    return out
 
 
 def capture(it, lon, lat):
@@ -123,7 +141,7 @@ def panel(img, title, font):
 def one(row, rels, out_dir, font):
     pid, lon, lat = row["id"], float(row["lon"]), float(row["lat"])
     caps = {}
-    for d, num, it in rels:
+    for d, num, it in changed_releases(rels, lon, lat):
         c = capture(it, lon, lat)
         if c and c[0] not in caps:
             caps[c[0]] = (c, it)
@@ -163,7 +181,7 @@ def main():
     except OSError:
         font = ImageFont.load_default()
     rows = list(csv.DictReader(open(pts, encoding="utf-8")))
-    with ThreadPoolExecutor(12) as ex:
+    with ThreadPoolExecutor(8) as ex:
         results = list(ex.map(lambda r: one(r, rels, out_dir, font), rows))
     with open(out_dir / "captures.json", "w", encoding="utf-8") as f:
         json.dump(dict(results), f, indent=1)

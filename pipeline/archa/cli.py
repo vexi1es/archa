@@ -117,14 +117,25 @@ def cmd_patches(args):
             print(name, "table task:", patches.export_series(name, region, source))
 
 
+def cmd_v3_export(args):
+    """Queue the v3 loss raster and the v3 patch tables for both districts."""
+    from . import aoi, patches
+
+    for name in ("bostanlyk", "zaamin"):
+        region = aoi.district(name.capitalize())
+        print(name, "v3 raster:", patches.export_v3_raster(name, region),
+              "v3 table:", patches.export_series(name, region, name, kind="v3", suffix="_v3"))
+
+
 def cmd_process(args):
     from . import process
 
     items = []
+    suffix = "_v3" if args.version == "v3" else ""
     for name, code in (("bostanlyk", "BOS"), ("zaamin", "ZAA"), ("tuning", "TUN")):
         if name not in args.areas:
             continue
-        feats = process.download(f"{config.ASSET_ROOT}/patches_{name}")
+        feats = process.download(f"{config.ASSET_ROOT}/patches{suffix}_{name}")
         built = process.build(feats, code)
         print(name, len(feats), "patches in,", len(built), "dated")
         items += built
@@ -176,6 +187,8 @@ def main():
     pr = sub.add_parser("process", help="download patch tables and compute year, cause, flags, priority")
     pr.add_argument("areas", nargs="+", choices=["tuning", "bostanlyk", "zaamin"])
     pr.add_argument("--forest", action="store_true", help="also compute forest areas per unit from the P0 assets")
+    pr.add_argument("--version", choices=["v2", "v3"], default="v3", help="which patch tables to read")
+    sub.add_parser("v3-export", help="queue the v3 loss raster and v3 patch tables").set_defaults(func=cmd_v3_export)
     pr.set_defaults(func=cmd_process)
     s = sub.add_parser("sample-types", help="map-independent validation KML")
     s.add_argument("--zaamin", type=int, default=6, help="points per stratum in Zaamin")
