@@ -440,7 +440,7 @@ function renderTip(tip: HTMLElement, live: Live, i: number) {
   const head = el('div', 'mb-1.5 flex items-center justify-between gap-3');
   head.append(el('span', 'num text-[12px] font-semibold text-ink', String(year)));
   if (year === breakYear) {
-    head.append(el('span', 'rounded-full bg-signal px-1.5 text-[10.5px] leading-4 font-bold whitespace-nowrap text-ink', 'Loss year'));
+    head.append(el('span', 'rounded-full bg-signal px-1.5 text-[11px] leading-4 font-bold whitespace-nowrap text-ink', 'Loss year'));
   }
 
   const grid = el('div', 'grid grid-cols-[auto_auto] items-baseline gap-x-4 gap-y-0.5');

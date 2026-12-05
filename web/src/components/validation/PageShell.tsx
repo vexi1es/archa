@@ -228,8 +228,11 @@ export class BlockBoundary extends Component<BoundaryProps, { error: unknown; fa
 
   render() {
     if (this.state.failed) {
-      return <ErrorState title={`Couldn't show ${this.props.label}`} error={this.state.error} onRetry={this.retry} />;
+      // the crash details are in the console (componentDidCatch); the block says it in plain words
+      return <ErrorState title={`Couldn't show ${this.props.label}`} error={RENDER_ERROR} onRetry={this.retry} />;
     }
     return this.props.children;
   }
 }
+
+const RENDER_ERROR = new Error('Something broke while drawing it. Retry, or reload the page.');

@@ -50,12 +50,12 @@ export function ValidationHero({ v }: { v: Validation | null }) {
               icon={MINI.pin}
               loading={loading}
               metric={ours?.precision}
-              tail="are real loss."
+              tail="are confirmed on high-resolution images."
               measure="Archa precision"
               compare={compare('precision')}
             />
             <HeroRow
-              label="Of 10 real loss sites on the ground"
+              label="Of 10 loss sites marked by hand on high-resolution images"
               icon={MINI.stump}
               loading={loading}
               metric={ours?.recall}
@@ -100,15 +100,30 @@ function HeroRow({
       <div className="mt-4 flex flex-col items-start gap-4 @xl:flex-row @xl:items-center @xl:gap-7 2xl:mt-5">
         <Pictograms icon={icon} filled={x} shown={inView} loading={loading} />
         {loading ? (
-          <Skeleton className={cn('h-11 w-44 shrink-0 rounded-lg 2xl:h-14 2xl:w-52', BONE)} />
+          // an invisible "0 of 10" in the score's own type gives the exact box, so nothing moves when it lands (MO-09)
+          <div
+            aria-hidden
+            className="relative shrink-0 text-[44px] leading-none font-extrabold tracking-[-0.03em] whitespace-nowrap sm:text-[52px] 2xl:text-[64px]"
+          >
+            <span className="invisible">
+              <span className="num font-semibold tracking-[-0.05em]">0</span> of{' '}
+              <span className="num font-semibold tracking-[-0.05em]">10</span>
+            </span>
+            <Skeleton className={cn('absolute inset-x-0 inset-y-[8%] rounded-lg', BONE)} />
+          </div>
         ) : (
           <BigScore x={x} metric={metric} shown={inView} />
         )}
       </div>
       {loading ? (
-        <div className="mt-4 flex flex-col gap-2.5">
-          <Skeleton className={cn('h-4 w-[min(560px,90%)] rounded-md', BONE)} />
-          <Skeleton className={cn('h-3 w-56 rounded-md', BONE)} />
+        // one line box per text line below, same type sizes as the loaded text
+        <div aria-hidden className="mt-4">
+          <div className="flex h-[1lh] items-center text-[17px] leading-relaxed 2xl:text-lg">
+            <Skeleton className={cn('h-4 w-[min(560px,90%)] rounded-md', BONE)} />
+          </div>
+          <div className="mt-1 flex h-[1lh] items-center text-[13px] leading-5 2xl:text-sm">
+            <Skeleton className={cn('h-3 w-56 rounded-md', BONE)} />
+          </div>
         </div>
       ) : (
         <>
@@ -268,7 +283,14 @@ function HeroAside({ n, loading }: { n: number | null; loading: boolean }) {
       <Sketch name="target" size={220} className="size-28 lg:@4xl:size-[172px] 2xl:size-[208px]" />
       <div className="min-w-0 lg:@4xl:text-center">
         {loading ? (
-          <Skeleton className={cn('h-10 w-24 rounded-lg lg:@4xl:mx-auto', BONE)} />
+          // an invisible count in the number's own type gives its exact line box (mono digits in a Manrope line
+          // sit a little taller than 1em), so the caption under it stays put when the number lands (MO-09)
+          <div aria-hidden className="relative text-[40px] leading-none font-semibold tracking-[-0.03em] 2xl:text-[44px]">
+            <span className="num invisible">000</span>
+            <Skeleton
+              className={cn('absolute inset-y-[8%] left-0 w-24 rounded-lg lg:@4xl:right-0 lg:@4xl:mx-auto', BONE)}
+            />
+          </div>
         ) : n !== null ? (
           <motion.p
             initial={{ opacity: 0 }}

@@ -3,8 +3,9 @@
 // - The same integer zoom and the same centre (polygon centroid) on both.
 // - Nearest-neighbour resampling: with linear filtering 1–2 px linear cuts disappear.
 // - No brightness/contrast paint: the tiles carry one colour stretch for both years.
-// - The patch drawn as on the deck: a light Signal Lime wash (the imagery stays readable through it) and a
-//   lime edge with ink dashes, which stays visible on dark forest and on bright bare ground alike.
+// - The patch drawn as on the deck, outline only: a lime edge with ink dashes, which stays visible on dark forest
+//   and on bright bare ground alike. No fill: the ground inside is the evidence (audit F-23).
+// - Tiles fade in over 150 ms instead of popping in.
 // - The year of each frame in a small black pill; sensor and dates written under the pair (jury rule).
 // The two map instances live as long as the card; a new patch only re-aims them.
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -22,8 +23,10 @@ import { rasterSource } from '@/map/layers';
 
 /** Literal palette for MapLibre paint (twins of the index.css tokens). */
 const SAGE = '#e3e9e0';
-/** Wash over the patch: enough to find it at a glance, little enough to see the ground through it. */
-const PATCH_FILL_OPACITY = 0.3;
+/** No wash over the patch: the outline finds it, and the ground inside stays as the sensor saw it. */
+const PATCH_FILL_OPACITY = 0;
+/** Tiles fade in instead of popping in. */
+const RASTER_FADE_MS = 150;
 
 const MIN_ZOOM = 12;
 const MAX_ZOOM = 16;
@@ -73,21 +76,30 @@ function truecolorPair(meta: Meta): { before: LayerInfo | null; after: LayerInfo
   return { before: pick(base, 'truecolor_2018'), after: pick(last, 'truecolor_2025') };
 }
 
+/**
+ * The pair's exact box without the two WebGL maps: the same frame, two square tiles and a caption line of the
+ * caption's height. Shown while meta loads, and by the card until its slide and the map flight are over.
+ */
+export function SnapshotSkeleton({ label = 'Loading snapshots' }: { label?: string }) {
+  return (
+    <div role="status" aria-live="polite" className="m-0 rounded-2xl bg-sage p-2">
+      <span className="sr-only">{label}</span>
+      <div className="grid grid-cols-2 gap-2">
+        <Skeleton className="aspect-square rounded-xl bg-sage-2" />
+        <Skeleton className="aspect-square rounded-xl bg-sage-2" style={{ animationDelay: '110ms' }} />
+      </div>
+      {/* same height as the figcaption: leading-4 inside mt-2 / mb-0.5 */}
+      <div className="mx-1 mt-2 mb-0.5 flex h-4 items-center">
+        <Skeleton className="h-3 w-3/5 rounded-full bg-sage-2" style={{ animationDelay: '220ms' }} />
+      </div>
+    </div>
+  );
+}
+
 export function SnapshotPair({ geometry, patchId }: { geometry: AreaGeometry; patchId: string }) {
   const meta = useMeta();
 
-  if (meta.isPending) {
-    return (
-      <div role="status" aria-live="polite" className="rounded-2xl bg-sage p-2">
-        <span className="sr-only">Loading snapshots</span>
-        <div className="grid grid-cols-2 gap-2">
-          <Skeleton className="aspect-square rounded-xl bg-sage-2" />
-          <Skeleton className="aspect-square rounded-xl bg-sage-2" style={{ animationDelay: '110ms' }} />
-        </div>
-        <Skeleton className="mx-1 mt-2.5 mb-0.5 h-3 w-3/5 rounded-full bg-sage-2" style={{ animationDelay: '220ms' }} />
-      </div>
-    );
-  }
+  if (meta.isPending) return <SnapshotSkeleton />;
   if (meta.isError) {
     return <ErrorState error={meta.error} onRetry={() => void meta.refetch()} title="Couldn't load the snapshots" />;
   }
@@ -184,7 +196,7 @@ function snapshotStyle(imagery: RasterSourceSpecification, g: AreaGeometry): Sty
         type: 'raster',
         source: 'imagery',
         // no raster-brightness/contrast/saturation: one colour stretch for both years
-        paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': 0 },
+        paint: { 'raster-resampling': 'nearest', 'raster-fade-duration': RASTER_FADE_MS },
       },
       {
         id: 'patch-fill',

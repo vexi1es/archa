@@ -83,7 +83,17 @@ export default function ValidationPage() {
         index={1}
         kicker="Loss detection"
         title="Precision, recall and F1 by method"
-        note={v ? <LossNote v={v} /> : undefined}
+        // while loading, a bone holds the note's line, so the table below does not move when it arrives (MO-09)
+        note={
+          v ? (
+            <LossNote v={v} />
+          ) : (
+            <span
+              aria-hidden
+              className="inline-block h-3.5 w-80 max-w-full animate-pulse rounded-md bg-ink/[0.06] align-middle motion-reduce:animate-none"
+            />
+          )
+        }
       >
         {body('loss detection', (v) => <LossBlock v={v} />, 4)}
       </PageSection>
@@ -155,7 +165,7 @@ function LossBlock({ v }: { v: Validation }) {
             {others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others.at(-1)}` : others[0]}
           </span>
         ) : null}
-        <span>Dot: the value. Line: its interval.</span>
+        <span>Dot: the value. Line: its 95% interval.</span>
       </p>
       <h3 className="caps mt-14 text-forest">Point counts</h3>
       <div className="mt-4">

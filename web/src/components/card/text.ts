@@ -42,6 +42,25 @@ export function splitReasons(s: string | null | undefined): Reason[] {
     });
 }
 
+/**
+ * A plain sentence for a checklist rule, matched on its leading token; null for an unknown rule.
+ * The thresholds and distances stay in the rule itself, which is shown as is.
+ */
+export function ruleMeaning(rule: string): string | null {
+  const r = rule.trim();
+  if (/^(Δ|d)NDVI\b/i.test(r)) return 'Greenness dropped between the two summers';
+  if (/^Δ\s?(Brightness|BSI)\b/i.test(r)) {
+    // "ΔBrightness < 0.03" is the opposite test (degradation): the ground stayed about as bright
+    return /[<≤]/.test(r) ? 'The ground did not get much brighter (little new bare soil)' : 'The ground got brighter (more bare soil)';
+  }
+  if (/^Δ\s?NDBI\b/i.test(r)) return 'More built-up ground (roads or buildings)';
+  if (/^dNBR\b/i.test(r)) return 'Burn signal: the change looks like a burn scar';
+  if (/^No\s+FIRMS\b/i.test(r)) return 'No fire was seen by satellite near this patch';
+  if (/^FIRMS\b/i.test(r)) return 'A fire was seen by satellite near this patch';
+  if (/^Persist/i.test(r)) return 'Still bare the next summer';
+  return null;
+}
+
 /** "possible_grass_drought" → "Check: possible grass drought" */
 export function flagText(flag: string): string {
   return `Check: ${flag.replace(/_/g, ' ').replace(/\s+/g, ' ').trim()}`;

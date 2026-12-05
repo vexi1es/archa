@@ -6,7 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
-import type { Plugin } from 'vite';
+import type { Logger, Plugin } from 'vite';
 import type { Cause, ExportArea, Meta, PatchCollection, PatchFeature } from '../src/api/types.ts';
 import { polygonCentroid } from '../src/lib/geo.ts';
 import { CAUSE_ORDER, selectPatches } from '../src/lib/select.ts';
@@ -215,16 +215,28 @@ export function mockApi(): Plugin {
       server.watcher.on('change', onFile);
       server.watcher.on('add', onFile);
 
-      server.middlewares.use((req, res, next) => {
-        const path = (req.url ?? '/').split('?')[0];
-        if (!path.startsWith('/api/') && !path.startsWith('/tiles/')) return next();
-        ready
-          .then((d) => handle(d, req, res, path))
-          .catch((e: unknown) => {
-            server.config.logger.error(`[mock] ${req.method} ${path}: ${String(e)}`);
-            if (!res.headersSent) detail(res, 500, `Mock server error: ${String(e)}`);
-          });
-      });
+      server.middlewares.use(mockMiddleware(() => ready, server.config.logger));
     },
+    // `vite preview --mode mock --outDir <dir>` serves a production bundle (built without mocks) with the same
+    // answers, so the real build's speed can be measured on mock data. web/dist itself never contains mocks.
+    configurePreviewServer(server) {
+      const ready = load();
+      ready.catch((e) => server.config.logger.error(`[mock] could not load web/mock/data: ${String(e)}`));
+      server.middlewares.use(mockMiddleware(() => ready, server.config.logger));
+    },
+  };
+}
+
+/** Answers /api/* and /tiles/* from the mock data; every other request goes on to the next handler. */
+function mockMiddleware(data: () => Promise<MockData>, logger: Logger) {
+  return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
+    const path = (req.url ?? '/').split('?')[0];
+    if (!path.startsWith('/api/') && !path.startsWith('/tiles/')) return next();
+    data()
+      .then((d) => handle(d, req, res, path))
+      .catch((e: unknown) => {
+        logger.error(`[mock] ${req.method} ${path}: ${String(e)}`);
+        if (!res.headersSent) detail(res, 500, `Mock server error: ${String(e)}`);
+      });
   };
 }

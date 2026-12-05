@@ -12,12 +12,14 @@ import { MapHeader } from '@/components/mapscreen/MapHeader';
 import { SidePanel } from '@/components/mapscreen/SidePanel';
 import { DrawController } from '@/map/DrawController';
 import { MapView } from '@/map/MapView';
-import { EASE_OUT } from '@/lib/motion';
+import { DUR, EASE_OUT, stagger } from '@/lib/motion';
 
-const rise = (delay: number) => ({
-  initial: { opacity: 0, y: 12 },
+/** The blocks rise once, on first mount: the page stays mounted under the other routes, and filter changes
+ *  never change these props, so it does not re-run. */
+const rise = (i: number) => ({
+  initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.45, ease: EASE_OUT, delay },
+  transition: { duration: DUR.page, ease: EASE_OUT, delay: stagger(i, 0.04) },
 });
 
 export default function MapPage({ active }: { active: boolean }) {
@@ -35,18 +37,18 @@ export default function MapPage({ active }: { active: boolean }) {
             ref={frameRef}
             aria-label="Map and layers"
             className="archa-frame relative isolate min-h-[320px] flex-1 overflow-hidden rounded-3xl bg-sage shadow-[0_1px_0_rgb(11_13_12/0.04),0_18px_40px_-28px_rgb(11_13_12/0.45)] ring-1 ring-ink/10 max-lg:h-[62vh] max-lg:flex-none"
-            {...rise(0.06)}
+            {...rise(1)}
           >
             <MapView active={active} />
             <MapChrome frameRef={frameRef} />
             <DrawController />
           </motion.section>
-          <motion.div {...rise(0.12)}>
+          <motion.div {...rise(3)}>
             <ForestTimeline />
           </motion.div>
         </div>
 
-        <motion.div className="flex min-h-0 flex-col" {...rise(0.1)}>
+        <motion.div className="flex min-h-0 flex-col" {...rise(2)}>
           <SidePanel />
         </motion.div>
       </div>

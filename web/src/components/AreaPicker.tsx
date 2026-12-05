@@ -1,6 +1,7 @@
 // Area picker (brief §3.3): both districts, one district, a protected area, a drawn polygon or the map view.
 // Shown under Filters and inside the export dialog (`compact`). It only writes useUi().area; the summary, the
 // Loss sites list, the map mask and the export all read that one value, so they always agree.
+import { useState } from 'react';
 import { PenLine, SquareDashed, X } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 import { useMeta } from '@/api/client';
@@ -65,51 +66,63 @@ export function AreaPicker({ compact = false }: { compact?: boolean }) {
   const parks = featureNames(meta.data?.protected_areas);
   const both = districts.length ? districts.join(' + ') : areaLabel(null);
   const custom = area?.type === 'polygon' || area?.type === 'view' ? area : null;
+  const value = toValue(area);
+  // The options are built only while the list is open. Closed, Radix renders every option into a hidden
+  // fragment just to show the chosen one's text, which lengthened the export dialog's first render
+  // (~60 ms in dev); the trigger is given the chosen area's name directly instead.
+  const [listOpen, setListOpen] = useState(false);
+  const valueLabel = value === ALL ? both : custom ? areaLabel(custom) : value.slice(value.indexOf(':') + 1);
 
   return (
     <div className="flex flex-col gap-2">
       <Select
-        value={toValue(area)}
+        value={value}
         onValueChange={(v) => {
           const a = fromValue(v);
           if (a !== undefined) setArea(a);
         }}
+        open={listOpen}
+        onOpenChange={setListOpen}
         disabled={!meta.data}
       >
         <SelectTrigger
           aria-label="Area"
           className="w-full min-w-0 rounded-xl data-[size=default]:h-10 border-ink/15 bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/30 data-[state=open]:border-forest/50"
         >
-          <SelectValue placeholder={meta.isError ? 'Areas did not load' : 'Loading areas'} />
+          <SelectValue placeholder={meta.isError ? 'Areas did not load' : 'Loading areas'}>{valueLabel}</SelectValue>
         </SelectTrigger>
         <SelectContent position="popper" className="max-h-80 rounded-xl">
-          <SelectItem value={ALL}>{both}</SelectItem>
-          {districts.length ? (
-            <SelectGroup>
-              <SelectLabel>Districts</SelectLabel>
-              {districts.map((d) => (
-                <SelectItem key={d} value={`district:${d}`}>
-                  {d}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          ) : null}
-          {parks.length ? (
-            <SelectGroup>
-              <SelectLabel>Protected areas</SelectLabel>
-              {parks.map((p) => (
-                <SelectItem key={p} value={`protected_area:${p}`}>
-                  {p}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          ) : null}
-          {custom ? (
+          {listOpen ? (
             <>
-              <SelectSeparator />
-              <SelectItem value={CUSTOM} disabled>
-                {areaLabel(custom)}
-              </SelectItem>
+              <SelectItem value={ALL}>{both}</SelectItem>
+              {districts.length ? (
+                <SelectGroup>
+                  <SelectLabel>Districts</SelectLabel>
+                  {districts.map((d) => (
+                    <SelectItem key={d} value={`district:${d}`}>
+                      {d}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ) : null}
+              {parks.length ? (
+                <SelectGroup>
+                  <SelectLabel>Protected areas</SelectLabel>
+                  {parks.map((p) => (
+                    <SelectItem key={p} value={`protected_area:${p}`}>
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              ) : null}
+              {custom ? (
+                <>
+                  <SelectSeparator />
+                  <SelectItem value={CUSTOM} disabled>
+                    {areaLabel(custom)}
+                  </SelectItem>
+                </>
+              ) : null}
             </>
           ) : null}
         </SelectContent>

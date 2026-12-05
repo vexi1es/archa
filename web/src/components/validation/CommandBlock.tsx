@@ -65,7 +65,7 @@ export function CommandBlock({ command }: { command: string }) {
           type="button"
           onClick={() => void onCopy()}
           aria-label={copied ? 'Command copied' : 'Copy command'}
-          className="h-9 rounded-full px-4 font-semibold transition-[background-color,transform] duration-(--duration-hover) hover:-translate-y-px focus-visible:border-signal focus-visible:ring-signal/40"
+          className="h-9 rounded-full px-4 font-semibold transition-[background-color,transform] duration-(--duration-hover) hover:-translate-y-px focus-visible:border-signal focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
         >
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
           {copied ? 'Copied' : 'Copy'}

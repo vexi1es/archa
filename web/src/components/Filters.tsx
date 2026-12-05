@@ -23,11 +23,12 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
         <h3 id={labelId} className="caps text-forest">
           Loss years
         </h3>
-        <span className="num text-[13px] font-semibold text-ink" aria-live="polite">
-          {formatPeriod(period)}
+        {/* the brief's form on one line: "Loss years 2021–2025 (summers 2020→2025)" */}
+        <span className="num line text-[13px] font-semibold text-ink" aria-live="polite">
+          {formatPeriod(period)}{' '}
+          <span className="text-[11.5px] font-normal text-ink-3">(summers {formatSummers(period)})</span>
         </span>
       </div>
-      <p className="num line mt-0.5 text-right text-[11.5px] text-ink-3">(summers {formatSummers(period)})</p>
       <Slider.Root
         aria-labelledby={labelId}
         className="relative mt-3 flex h-5 touch-none items-center select-none"
@@ -47,7 +48,8 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
           <Slider.Thumb
             key={label}
             aria-label={`${label} year`}
-            className="block size-4 rounded-full border-2 border-forest bg-paper shadow-sm transition-[transform,box-shadow] duration-(--duration-hover) outline-none hover:scale-110 focus-visible:shadow-[0_0_0_4px_rgb(200_243_106/0.6)]"
+            // focus: a paper gap, then a solid Deep Forest ring (≥ 3:1 on the sage panel; lime was ~1.3:1)
+            className="block size-4 rounded-full border-2 border-forest bg-paper shadow-sm transition-[transform,box-shadow] duration-(--duration-hover) outline-none hover:scale-110 focus-visible:shadow-[0_0_0_2px_var(--color-paper),0_0_0_4px_var(--color-forest)]"
           />
         ))}
       </Slider.Root>
@@ -57,7 +59,7 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
           <span
             key={y}
             className={cn(
-              'num absolute top-0 -translate-x-1/2 text-[10.5px] transition-colors duration-(--duration-panel)',
+              'num absolute top-0 -translate-x-1/2 text-[11px] transition-colors duration-(--duration-hover)',
               y >= period.from && y <= period.to ? 'font-semibold text-ink-2' : 'text-ink-3/60',
             )}
             style={{ left: `${((y - min) / span) * 100}%` }}
@@ -89,7 +91,7 @@ export function CauseFilter({ idPrefix = 'filters' }: { idPrefix?: string }) {
               type="button"
               aria-pressed={on}
               onClick={() => toggleCause(c)}
-              className="flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-2 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage focus-visible:ring-2 focus-visible:ring-ring/60"
+              className="flex h-9 min-w-0 items-center gap-2.5 rounded-xl px-2 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
                 className={cn(

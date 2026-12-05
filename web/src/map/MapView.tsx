@@ -21,13 +21,13 @@ import { ErrorState } from '@/components/States';
 import { BRAND, CAUSES, yearPalette } from '@/lib/colors';
 import { formatArea } from '@/lib/format';
 import { geometryBBox, polygonCentroid, type AreaGeometry, type BBox } from '@/lib/geo';
-import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
+import { DUR, EASE_OUT } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { resolveArea } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { defaultBasemap, isBasemap, overlayOpacity, rasterSource } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
-import { districtsBBox, FRAME_PADDING } from '@/map/view';
+import { districtsBBox, FRAME_PADDING, moveCamera, patchPadding } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -69,6 +69,10 @@ function colorExpr(colorBy: ColorBy, years: Record<number, string>): ExpressionS
 
 const hovered = (on: number | string, off: number | string) =>
   ['case', ['boolean', ['feature-state', 'hover'], false], on, off] as unknown as ExpressionSpecification;
+
+/** The selected patch is drawn by its outline only, so the ground inside stays visible. */
+const unlessSelected = (v: ExpressionSpecification) =>
+  ['case', ['boolean', ['feature-state', 'selected'], false], 0, v] as unknown as ExpressionSpecification;
 
 function signedArea(ring: GeoJSON.Position[]): number {
   let a = 0;
@@ -181,7 +185,15 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       minzoom: 10,
       paint: {
         'fill-color': color,
-        'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10, hovered(0.7, 0.45), 13, hovered(0.85, 0.62)],
+        'fill-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          10,
+          unlessSelected(hovered(0.7, 0.45)),
+          13,
+          unlessSelected(hovered(0.85, 0.62)),
+        ],
       },
     });
     // the deck's patch: a light halo under a dashed ink outline, readable on dark forest and on bare slopes
@@ -450,11 +462,20 @@ export function MapView({ active }: { active: boolean }) {
     for (const id of PATCH_LAYERS) map.setLayoutProperty(id, 'visibility', showPatches ? 'visible' : 'none');
   }, [map, ready, meta.data, basemapId, overlays, showPatches]);
 
-  // ---- selected outline
+  // ---- selected outline (and no fill inside it: feature-state "selected", read by patches-fill)
   useEffect(() => {
     if (!map || !ready) return;
     const f: FilterSpecification = ['==', ['get', 'id'], selectedId ?? ''];
     for (const id of ['patches-selected-glow', 'patches-selected-casing', 'patches-selected', 'points-selected']) map.setFilter(id, f);
+    if (!selectedId) return;
+    map.setFeatureState({ source: 'patches', id: selectedId }, { selected: true });
+    return () => {
+      try {
+        map.setFeatureState({ source: 'patches', id: selectedId }, { selected: false });
+      } catch {
+        // the map was removed first (page unmount): nothing to clear
+      }
+    };
   }, [map, ready, selectedId]);
 
   // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
@@ -462,8 +483,16 @@ export function MapView({ active }: { active: boolean }) {
     if (!map || !ready || !selectedId || selectSource === 'map') return;
     const f = byIdRef.current.get(selectedId);
     if (!f) return;
-    const [w, s, e, n] = geometryBBox(f.geometry);
-    map.fitBounds([[w, s], [e, n]], { padding: 110, maxZoom: 15.5, duration: flyMs(), essential: true });
+    const b = geometryBBox(f.geometry);
+    // start after the click's own work has painted, so the first frames of the move are not lost
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => moveCamera(map, b, patchPadding(map), 15.5));
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+    };
   }, [map, ready, selectedId, selectSource, focus?.n]);
 
   // ---- area: veil outside, outline inside, frame named areas
@@ -485,7 +514,17 @@ export function MapView({ active }: { active: boolean }) {
     let b: BBox | null = null;
     if (r && (area?.type === 'district' || area?.type === 'protected_area')) b = r.bbox;
     if (!area) b = districtsBBox(meta.data);
-    if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: flyMs(), essential: true });
+    if (!b) return;
+    const box = b;
+    // the same move as "Show the whole area", started after the menu's click has painted
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => moveCamera(map, box, FRAME_PADDING));
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+    };
   }, [map, ready, meta.data, area]);
 
   // ---- Esc closes the card (not while drawing or in a dialog)
@@ -493,7 +532,8 @@ export function MapView({ active }: { active: boolean }) {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const s = useUi.getState();
-      if (e.key === 'Escape' && !s.drawing && !s.exportOpen && s.selectedId) s.select(null);
+      // a tooltip, menu or dialog that took this Esc (Radix marks it handled) closes alone; the card stays open
+      if (e.key === 'Escape' && !e.defaultPrevented && !s.drawing && !s.exportOpen && s.selectedId) s.select(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

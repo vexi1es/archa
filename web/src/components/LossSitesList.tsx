@@ -6,12 +6,13 @@ import { createContext, memo, useContext, useEffect, useMemo, useRef, useState, 
 import { AnimatePresence, motion } from 'motion/react';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Level, PatchFeature } from '@/api/types';
+import { splitReasons } from '@/components/card/text';
 import { OneLine } from '@/components/OneLine';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
 import { Button } from '@/components/ui/button';
 import { CAUSES, CONSTRUCTION } from '@/lib/colors';
 import { formatArea, formatInt } from '@/lib/format';
-import { DUR, EASE_OUT, prefersReducedMotion } from '@/lib/motion';
+import { DUR, EASE_EXIT, EASE_IN_OUT, EASE_OUT, exitDur, prefersReducedMotion, stagger } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
@@ -56,6 +57,22 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
   }, [sel.features, selectedId]);
   const rank = useMemo(() => new Map(sel.features.map((f, i) => [f.properties.id, i + 1])), [sel.features]);
 
+  // Rows cascade in only on the list's first show; after that, a filter change moves them together.
+  const [settled, setSettled] = useState(false);
+  const hasRows = rows.length > 0;
+  useEffect(() => {
+    if (!hasRows || settled) return;
+    const t = window.setTimeout(() => setSettled(true), 400);
+    return () => window.clearTimeout(t);
+  }, [hasRows, settled]);
+
+  // A new filter shows the new ranking from the top. While the card is open, Back brings the opened row
+  // into view instead (the effect below).
+  const filterKey = `${period.from}-${period.to}|${causes.join(',')}|${area ? JSON.stringify(area) : ''}`;
+  useEffect(() => {
+    if (!hidden) listRef.current?.scrollTo({ top: 0 });
+  }, [filterKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // A filter change that drops the selected patch closes its card (the map no longer shows it).
   useEffect(() => {
     if (sel.isLoading || sel.error || !selectedId) return;
@@ -68,13 +85,12 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
   }, [selectedId]);
   useEffect(() => {
     if (hidden || !activeId) return;
-    const t = window.setTimeout(
-      () =>
-        listRef.current
-          ?.querySelector(`[data-id="${CSS.escape(activeId)}"]`)
-          ?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' }),
-      DUR.panel * 1000,
-    );
+    const t = window.setTimeout(() => {
+      const row = listRef.current?.querySelector(`[data-id="${CSS.escape(activeId)}"]`);
+      if (row) row.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      // a filter changed under the card and dropped that patch: show the new ranking from the top
+      else listRef.current?.scrollTo({ top: 0 });
+    }, DUR.panel * 1000);
     return () => window.clearTimeout(t);
   }, [hidden, activeId]);
 
@@ -150,7 +166,8 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
             aria-activedescendant={activeId && rank.has(activeId) ? rowDomId(activeId) : undefined}
             onKeyDown={onKeyDown}
             onPointerLeave={() => hover(null)}
-            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset"
+            // no scroll anchoring: the browser's anchor fights the rows' FLIP and jumps the list mid-move
+            className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 outline-none [overflow-anchor:none] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           >
             <AnimatePresence mode="popLayout">
               {rows.map((f, i) => (
@@ -159,6 +176,7 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
                   f={f}
                   n={rank.get(f.properties.id) ?? i + 1}
                   index={i}
+                  firstShow={!settled}
                   layer={thumbLayer}
                   active={f.properties.id === activeId}
                   hovered={f.properties.id === hoveredId}
@@ -184,6 +202,7 @@ const SiteRow = memo(function SiteRow({
   f,
   n,
   index,
+  firstShow,
   layer,
   active,
   hovered,
@@ -193,6 +212,8 @@ const SiteRow = memo(function SiteRow({
   f: PatchFeature;
   n: number;
   index: number;
+  /** the list's first show: rows cascade in; later updates enter together */
+  firstShow: boolean;
   layer: LayerInfo | null;
   active: boolean;
   hovered: boolean;
@@ -210,14 +231,15 @@ const SiteRow = memo(function SiteRow({
     <motion.li
       layout="position"
       initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: DUR.panel, ease: EASE_OUT, delay: Math.min(index, 12) * 0.03 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DUR.panel, ease: EASE_OUT, delay: firstShow ? stagger(index) : 0 } }}
+      exit={{ opacity: 0, transition: { duration: exitDur(DUR.panel), ease: EASE_EXIT } }}
+      // rows that stay slide to their new place together, in one beat
+      transition={{ layout: { duration: DUR.data, ease: EASE_IN_OUT } }}
       id={rowDomId(p.id)}
       data-id={p.id}
       role="option"
       aria-selected={active}
-      aria-label={`${n}. ${p.id}, ${formatArea(p.area)}, ${p.year}, ${causeLabel}, ${p.priority_level} priority`}
+      aria-label={`${n}. ${p.id}, ${formatArea(p.area)}, ${p.year}, ${causeLabel}${place ? `, ${place}` : ''}, ${p.priority_level} priority`}
       onClick={() => onSelect(p.id, 'list')}
       onPointerEnter={() => onHover(p.id)}
       className={cn(
@@ -227,7 +249,7 @@ const SiteRow = memo(function SiteRow({
     >
       <div className="relative">
         <PatchThumb f={f} layer={layer} root={root ?? undefined} />
-        <span className="num absolute -top-1 -left-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-[10px] font-semibold text-ivory ring-2 ring-paper">
+        <span className="num absolute -top-1 -left-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-[11px] font-semibold text-ivory ring-2 ring-paper">
           {n}
         </span>
       </div>
@@ -236,7 +258,7 @@ const SiteRow = memo(function SiteRow({
           <span className={cn('num line min-w-0 flex-1 text-[13.5px] font-semibold', active ? 'text-forest' : 'text-ink')}>
             {p.id}
           </span>
-          <PriorityBadge level={p.priority_level} />
+          <PriorityBadge level={p.priority_level} score={p.priority_score} reasons={p.priority_reasons} />
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
           <span className="num shrink-0 font-medium text-ink-2">{formatArea(p.area)}</span>
@@ -246,10 +268,16 @@ const SiteRow = memo(function SiteRow({
           <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: cause?.color }} aria-hidden />
           <OneLine text={causeLabel} className="max-w-[48%] shrink text-ink-2" />
           {place ? (
-            <>
-              <span aria-hidden>·</span>
-              <OneLine text={place} className="min-w-0 flex-1" />
-            </>
+            // The dot travels with the place and they show or hide as one, so a cut row never ends on a lone "·".
+            // With under 3.5rem left, the pair wraps onto a clipped second line (the zero-width first item keeps
+            // line one), and the cause keeps its room.
+            <span className="flex h-[1lh] min-w-0 flex-1 flex-wrap overflow-hidden">
+              <span className="h-full w-0" aria-hidden />
+              <span className="flex min-w-0 grow basis-14 items-baseline gap-1">
+                <span aria-hidden>·</span>
+                <OneLine text={place} className="min-w-0 flex-1" />
+              </span>
+            </span>
           ) : null}
         </div>
       </div>
@@ -263,11 +291,28 @@ const BADGE: Record<Level, string> = {
   Low: 'bg-transparent text-ink-3 shadow-[inset_0_0_0_1px_rgb(11_13_12/0.18)]',
 };
 
-export function PriorityBadge({ level, className }: { level: Level; className?: string }) {
+/** "High priority · score 7: protected area +2, slope ≥ 25° +1": the badge says why, from priority_reasons as is. */
+function badgeTitle(level: Level, score?: number, reasons?: string | null): string {
+  const head = score === undefined ? `${level} priority` : `${level} priority · score ${score}`;
+  const items = splitReasons(reasons).map((r) => (r.points ? `${r.label} ${r.points}` : r.label));
+  return items.length ? `${head}: ${items.join(', ')}` : head;
+}
+
+export function PriorityBadge({
+  level,
+  className,
+  score,
+  reasons,
+}: {
+  level: Level;
+  className?: string;
+  score?: number;
+  reasons?: string | null;
+}) {
   return (
     <span
-      className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full px-2.5 text-[11.5px] font-bold', BADGE[level] ?? BADGE.Low, className)}
-      title={`${level} priority`}
+      className={cn('inline-flex h-[22px] shrink-0 items-center rounded-full px-2.5 text-[12px] font-bold', BADGE[level] ?? BADGE.Low, className)}
+      title={badgeTitle(level, score, reasons)}
     >
       {level}
     </span>

@@ -2,7 +2,7 @@
 // `shape="pill"` is the rounded glass version used on top of the map.
 import type { KeyboardEvent, ReactNode } from 'react';
 import { motion } from 'motion/react';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { PILL } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 
 export interface SegmentedOption<T extends string> {
@@ -74,7 +74,8 @@ export function Segmented<T extends string>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(o.value)}
             className={cn(
-              'relative h-full font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+              // focus lands on the checked option, which is the ink pill: a paper gap keeps the ring readable
+              'relative h-full font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-paper',
               pill ? 'rounded-full px-3 text-[13px]' : 'rounded-md px-2.5 text-[12.5px]',
               active ? 'text-ivory' : 'text-ink-2 hover:text-ink',
             )}
@@ -83,7 +84,8 @@ export function Segmented<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 className={cn('absolute inset-0 bg-ink', pill ? 'rounded-full' : 'rounded-md')}
-                transition={{ duration: DUR.panel, ease: EASE_OUT }}
+                // the one spring for every pill: no bounce, and a second click mid-glide carries on from where it is
+                transition={PILL}
               />
             ) : null}
             <span className="relative">{o.label}</span>

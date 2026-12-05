@@ -11,5 +11,8 @@ export function emptyReason(o: {
 }): string {
   if (o.areaMissing) return `${areaLabel(o.area)} is not in the boundaries file`;
   if (o.causes.length === 0) return 'No cause is selected';
-  return `No loss patches in ${formatPeriod(o.period)} for ${areaLabel(o.area)}`;
+  // "for Drawn area" reads like a place name; the drawn polygon gets an article instead
+  const label = areaLabel(o.area);
+  const where = label === 'Drawn area' ? 'the drawn area' : label;
+  return `No loss patches in ${formatPeriod(o.period)} for ${where}`;
 }

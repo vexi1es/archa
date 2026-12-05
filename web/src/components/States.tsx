@@ -1,10 +1,10 @@
 // The three states every block has (brief §3.6): loading, empty with a reason, error with Retry.
 // Deck look: soft sage skeleton lines; "empty" is a sage panel, optionally with a hand-drawn sketch;
 // "error" names what failed, says why, and offers one clear Retry. Empty and error fade in and rise a little.
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { CircleAlert, RotateCw } from 'lucide-react';
-import { errorMessage } from '@/api/client';
+import { errorMessage, plainError } from '@/api/client';
 import { Sketch, type SketchName } from '@/components/sketch';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -84,6 +84,10 @@ export function ErrorState({
   title?: string;
   className?: string;
 }) {
+  // People read a plain sentence; the technical text goes to the console and the tooltip.
+  useEffect(() => {
+    if (error) console.warn('[archa]', errorMessage(error));
+  }, [error]);
   return (
     <div role="alert" className={cn('py-2.5', className)}>
       <motion.div {...APPEAR} className="flex items-start gap-3">
@@ -92,13 +96,15 @@ export function ErrorState({
         </span>
         <div className="min-w-0 flex-1 pt-0.5">
           <p className="text-[13.5px] leading-5 font-bold text-ink">{title}</p>
-          <p className="mt-0.5 max-w-full text-[13px] leading-5 break-words text-ink-2">{errorMessage(error)}</p>
+          <p className="mt-0.5 max-w-full text-[13px] leading-5 break-words text-ink-2" title={errorMessage(error)}>
+            {plainError(error)}
+          </p>
           {onRetry ? (
             <Button
               variant="outline"
               size="sm"
               onClick={onRetry}
-              className="mt-3 h-8 rounded-full border-ink/20 bg-paper px-3.5 text-[13px] font-bold text-ink duration-(--duration-hover) hover:-translate-y-px hover:border-ink/30 hover:bg-sage active:scale-[0.98]"
+              className="mt-3 h-8 rounded-full border-ink/20 bg-paper px-3.5 text-[13px] font-bold text-ink duration-(--duration-hover) hover:border-ink/30 hover:bg-sage active:scale-[0.98]"
             >
               <RotateCw aria-hidden />
               Retry

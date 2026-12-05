@@ -3,21 +3,27 @@
 //   card     — the patch card, sliding in over it when a patch is selected, with Back and Previous / Next.
 // The overview stays mounted under the card (inert), so its scroll position and keyboard cursor survive.
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { LossSitesList } from '@/components/LossSitesList';
 import { PatchCard } from '@/components/PatchCard';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { DUR, EASE_IN_OUT, EASE_OUT, exitDur } from '@/lib/motion';
 import { useSelection } from '@/lib/useSelection';
 import { useUi } from '@/store/ui';
 import { CausePanel } from './CausePanel';
 
-const SLIDE = { duration: DUR.panel + 0.06, ease: EASE_OUT };
+/** The card slides in and settles; it leaves ~30% faster, and the overview comes back in the same beat. */
+const ENTER = { duration: DUR.sheet, ease: EASE_OUT };
+const LEAVE = { duration: exitDur(DUR.sheet), ease: EASE_IN_OUT };
+/** Reduced motion: no slide, the two layers cross-fade. */
+const FADE = { duration: 0.15, ease: EASE_OUT };
 
 export function SidePanel() {
   const selectedId = useUi((s) => s.selectedId);
   const select = useUi((s) => s.select);
   const sel = useSelection();
   const open = !!selectedId;
+  // MotionConfig "user" would only drop the slide and pop the card in; reduced motion gets a fade instead
+  const reduce = useReducedMotion();
 
   const index = useMemo(
     () => (selectedId ? sel.features.findIndex((f) => f.properties.id === selectedId) : -1),
@@ -61,8 +67,8 @@ export function SidePanel() {
         aria-hidden={open || undefined}
         className="absolute inset-0 flex min-h-0 flex-col"
         initial={false}
-        animate={{ x: open ? -28 : 0, opacity: open ? 0 : 1 }}
-        transition={SLIDE}
+        animate={{ x: open && !reduce ? -28 : 0, opacity: open ? 0 : 1 }}
+        transition={reduce ? FADE : open ? ENTER : LEAVE}
       >
         <CausePanel />
         <div className="mx-4 h-px shrink-0 bg-ink/10" aria-hidden />
@@ -74,10 +80,10 @@ export function SidePanel() {
           <motion.div
             key="card"
             className="absolute inset-0 z-10 bg-paper"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={SLIDE}
+            initial={reduce ? { opacity: 0 } : { x: '100%' }}
+            animate={reduce ? { opacity: 1 } : { x: 0 }}
+            exit={reduce ? { opacity: 0, transition: FADE } : { x: '100%', transition: LEAVE }}
+            transition={reduce ? FADE : ENTER}
           >
             <PatchCard
               id={selectedId}

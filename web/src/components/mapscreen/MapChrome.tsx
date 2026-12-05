@@ -68,7 +68,8 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
         {!drawing ? (
           <motion.div
             key="legend"
-            className="absolute right-3 bottom-[42px]"
+            // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw
+            className="absolute right-[56px] bottom-[42px]"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
@@ -215,7 +216,8 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
             disabled={!map}
             aria-pressed={drawing}
             className={cn(
-              'grid size-9 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-50',
+              // paper gap under the ring: the button floats over dark imagery, where a bare Deep Forest ring would vanish
+              'grid size-9 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50',
               drawing ? 'border border-forest/40 bg-signal text-ink' : cn(GLASS, 'text-ink-2 hover:text-ink'),
             )}
             aria-label={drawing ? 'Cancel drawing' : 'Draw an area'}
@@ -248,7 +250,7 @@ function MapButton({
           onClick={onClick}
           disabled={disabled}
           aria-label={label}
-          className="grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-inset disabled:opacity-50 [&_svg]:size-[17px]"
+          className="grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 [&_svg]:size-[17px]"
         >
           {children}
         </button>
@@ -275,11 +277,13 @@ function MapLegend({ meta }: { meta: Meta }) {
           Loss patches
         </label>
         <Segmented<ColorBy>
+          shape="pill"
           label="Colour loss patches by"
           layoutId="legend-colorby"
           value={colorBy}
           onChange={setColorBy}
-          className="h-7 [&_button]:px-2 [&_button]:text-[12px]"
+          // the pill shape of the map tabs, at the legend's smaller size
+          className="h-7 p-0.5 [&_button]:px-2.5 [&_button]:text-[12px]"
           options={[
             { value: 'year', label: 'Year' },
             { value: 'cause', label: 'Cause' },

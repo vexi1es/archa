@@ -3,6 +3,7 @@ import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { afterFreshFrame } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 
 function Dialog({
@@ -29,15 +30,43 @@ function DialogClose({
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
 }
 
+/**
+ * Holds the CSS enter animation at its first keyframe until a fresh frame (see afterFreshFrame). A dialog's first
+ * render can block the main thread for 80–450 ms; started inside that block, the fade would be over before its
+ * first paint and the dialog would pop in.
+ */
+function useEnterOnFreshFrame<T extends HTMLElement>(ref: React.Ref<T> | undefined) {
+  const held = React.useRef<T | null>(null)
+  return React.useCallback(
+    (node: T | null) => {
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+      // once per mounted node: a re-render with a new ref must not restart the fade
+      if (node && held.current !== node) {
+        held.current = node
+        node.style.animationPlayState = "paused"
+        afterFreshFrame(() => {
+          node.style.animationPlayState = ""
+        })
+      }
+    },
+    [ref]
+  )
+}
+
 function DialogOverlay({
   className,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+  const enterRef = useEnterOnFreshFrame(ref)
   return (
     <DialogPrimitive.Overlay
+      ref={enterRef}
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        // timing from the motion tokens: opens in 240 ms (ease-out), closes in 160 ms (ease-exit)
+        "fixed inset-0 isolate z-50 bg-black/10 data-[state=open]:duration-(--duration-sheet) data-[state=open]:ease-out-quint data-[state=closed]:duration-(--duration-small) data-[state=closed]:ease-exit supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
@@ -49,17 +78,20 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const enterRef = useEnterOnFreshFrame(ref)
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
+        ref={enterRef}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 data-[state=open]:duration-(--duration-sheet) data-[state=open]:ease-out-quint data-[state=closed]:duration-(--duration-small) data-[state=closed]:ease-exit outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-97",
           className
         )}
         {...props}

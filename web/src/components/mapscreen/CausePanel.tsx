@@ -1,12 +1,13 @@
 // Presumed causes of the selected loss (deck slide 06: sketch icons with shares) — and the cause filter:
 // each row is a toggle. A thin bar on top shows the split at a glance; the share is always next to its n.
 import { motion, useReducedMotion } from 'motion/react';
-import { Check } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 import type { Cause } from '@/api/types';
 import { Sketch, type SketchName } from '@/components/sketch';
+import { Button } from '@/components/ui/button';
 import { CAUSES } from '@/lib/colors';
-import { formatArea, formatInt, formatPercent } from '@/lib/format';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { formatArea, formatInt, roundShares } from '@/lib/format';
+import { DUR, EASE_IN_OUT, EASE_OUT } from '@/lib/motion';
 import { useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
@@ -20,8 +21,12 @@ export function CausePanel() {
   const toggleCause = useUi((s) => s.toggleCause);
   const rows = sel.summary.byCause;
   const total = rows.reduce((a, r) => a + (causes.includes(r.cause) ? r.ha : 0), 0);
+  // Each shown cause's part of the shown loss, in whole percents that add up to 100 (hidden causes count 0).
+  const shares = roundShares(rows.map((r) => (causes.includes(r.cause) ? r.ha : 0)));
   // MotionConfig "user" only stops transforms; the split re-proportions by flex-grow, so it checks the setting too.
   const reduce = useReducedMotion();
+  // A failed load must not read as "0 patches · 0 m²": the rows show "—" and one line offers Retry.
+  const failed = !!sel.error;
 
   return (
     <section aria-labelledby="causes-title" className="shrink-0 px-4 pt-4 pb-3">
@@ -29,29 +34,38 @@ export function CausePanel() {
         <h2 id="causes-title" className="caps text-forest">
           Presumed cause
         </h2>
-        <span className="line text-[11.5px] text-ink-3">Click to show or hide</span>
+        <span className="line text-[12px] text-ink-3">Click to show or hide</span>
       </div>
 
       {/* split of the loss area by cause */}
-      <div className="mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-full bg-ink/[0.06]" aria-hidden>
-        {rows.map((r) =>
-          causes.includes(r.cause) && total > 0 && r.ha > 0 ? (
+      <div
+        className={cn('mt-2.5 flex h-2 gap-[2px] overflow-hidden rounded-full bg-ink/[0.06]', failed && 'invisible')}
+        aria-hidden
+      >
+        {rows.map((r) => {
+          // Every cause keeps its segment: hiding one shrinks it to nothing while the others widen together.
+          const g = causes.includes(r.cause) && total > 0 ? r.ha / total : 0;
+          return (
             <motion.span
               key={r.cause}
               className="h-full first:rounded-l-full last:rounded-r-full"
               style={{ backgroundColor: CAUSES[r.cause].color }}
               initial={false}
-              animate={{ flexGrow: r.ha / total }}
-              transition={reduce ? { duration: 0 } : { duration: 0.45, ease: EASE_OUT }}
+              animate={g > 0 ? { display: 'block', flexGrow: g } : { flexGrow: 0, transitionEnd: { display: 'none' } }}
+              transition={reduce ? { duration: 0 } : { duration: DUR.data, ease: EASE_IN_OUT }}
             />
-          ) : null,
-        )}
+          );
+        })}
       </div>
 
       <div role="group" aria-labelledby="causes-title" className="mt-2 -mx-1.5 flex flex-col">
-        {rows.map((r) => {
+        {rows.map((r, i) => {
           const s = CAUSES[r.cause];
           const on = causes.includes(r.cause);
+          // a real but tiny part never reads as "0%"
+          const share = shares[i] === 0 && r.ha > 0 ? '<1%' : `${shares[i]}%`;
+          // a shown cause with no loss reads "—", not "0 m²"
+          const hasValue = on && !failed && r.ha > 0;
           return (
             <button
               key={r.cause}
@@ -59,7 +73,7 @@ export function CausePanel() {
               aria-pressed={on}
               onClick={() => toggleCause(r.cause)}
               className={cn(
-                'group flex h-[46px] min-w-0 items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage/70 focus-visible:ring-2 focus-visible:ring-ring/60',
+                'group flex h-[46px] min-w-0 items-center gap-2.5 rounded-xl px-1.5 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage/70 focus-visible:ring-2 focus-visible:ring-ring',
               )}
             >
               <Sketch
@@ -75,23 +89,25 @@ export function CausePanel() {
                 <span className="line block pl-3.5 text-[12px] text-ink-3">
                   {sel.isLoading ? (
                     <span className="inline-block h-2.5 w-24 animate-pulse rounded bg-ink/[0.07] align-middle motion-reduce:animate-none" />
-                  ) : on ? (
+                  ) : !on ? (
+                    'Hidden'
+                  ) : failed ? (
+                    '—'
+                  ) : (
                     <>
                       <span className="num">{formatInt(r.n)}</span> {plural(r.n, 'patch', 'patches')}
                       {total > 0 && r.n > 0 ? (
                         <>
                           {' '}
-                          · <span className="num">{formatPercent(r.ha / total, 0)}</span> of the area
+                          · <span className="num">{share}</span> of the loss
                         </>
                       ) : null}
                     </>
-                  ) : (
-                    'Hidden'
                   )}
                 </span>
               </span>
-              <span className={cn('num shrink-0 text-[13.5px] font-semibold', on ? 'text-forest' : 'text-ink-3/60')}>
-                {sel.isLoading ? '' : on ? formatArea(r.ha) : '—'}
+              <span className={cn('num shrink-0 text-[13.5px] font-semibold', hasValue ? 'text-forest' : 'text-ink-3/60')}>
+                {sel.isLoading ? '' : hasValue ? formatArea(r.ha) : '—'}
               </span>
               <motion.span
                 className={cn(
@@ -109,7 +125,22 @@ export function CausePanel() {
           );
         })}
       </div>
-      <p className="caps mt-1.5 text-[10px] text-forest/85">Causes are presumed · field check needed</p>
+      {failed ? (
+        <motion.p
+          role="alert"
+          className="mt-1 flex items-center gap-2 text-[13px] text-ink-2"
+          initial={reduce ? false : { opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: DUR.panel, ease: EASE_OUT }}
+        >
+          <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+          <span className="line min-w-0">Causes didn't load</span>
+          <Button variant="outline" size="sm" className="ml-auto h-7 rounded-full" onClick={() => sel.refetch()}>
+            Retry
+          </Button>
+        </motion.p>
+      ) : null}
+      <p className="caps line mt-1.5 text-forest/85">Causes are presumed · field check needed</p>
     </section>
   );
 }

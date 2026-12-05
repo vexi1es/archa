@@ -7,7 +7,7 @@ import logoUrl from '@/assets/archa-lockup-white.svg';
 import { useMeta } from '@/api/client';
 import { MockBadge } from '@/components/MockBadge';
 import { SCENE } from '@/components/sketch';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { PILL } from '@/lib/motion';
 import { ROUTES, useRoute, type Route } from '@/lib/route';
 import { cn } from '@/lib/utils';
 
@@ -18,8 +18,9 @@ const HINT: Record<Route, string> = {
   about: 'How it works, data, licences',
 };
 
+// Focus: a lime ring with a Deep Forest gap, so it also reads around the lime pill of the current screen.
 const ITEM =
-  'relative flex h-11 min-w-0 items-center gap-3 rounded-full px-3.5 text-[14.5px] font-semibold transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-signal/70 max-lg:h-9 max-lg:px-3 max-lg:text-sm';
+  'relative flex h-11 min-w-0 items-center gap-3 rounded-full px-3.5 text-[14.5px] font-semibold transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-forest max-lg:h-9 max-lg:px-3 max-lg:text-sm';
 
 export function Sidebar() {
   const route = useRoute();
@@ -32,7 +33,7 @@ export function Sidebar() {
       <a
         href="#/map"
         aria-label="Archa, map"
-        className="mx-5 mt-6 flex shrink-0 items-center self-start rounded-md focus-visible:ring-2 focus-visible:ring-signal/70 max-lg:m-0 max-lg:self-center"
+        className="mx-5 mt-6 flex shrink-0 items-center self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:ring-offset-forest max-lg:m-0 max-lg:self-center"
       >
         <img src={logoUrl} alt="archa" className="h-[26px] w-auto 2xl:h-[30px] max-lg:h-[22px]" draggable={false} />
       </a>
@@ -52,8 +53,8 @@ export function Sidebar() {
               {active ? (
                 <motion.span
                   layoutId="nav-active"
-                  className="absolute inset-0 rounded-full bg-signal shadow-[0_6px_18px_-8px_rgb(200_243_106/0.7)]"
-                  transition={{ duration: DUR.panel + 0.04, ease: EASE_OUT }}
+                  className="absolute inset-0 rounded-full bg-signal"
+                  transition={PILL}
                 />
               ) : null}
               <Icon className="relative size-[18px] shrink-0" aria-hidden />
@@ -88,23 +89,41 @@ export function Sidebar() {
 function SourceNote() {
   const meta = useMeta();
   const s = meta.data?.sensor;
-  if (!s?.name) return null; // normalizeMeta leaves an empty sensor when the server sends none
+  // The block under the nav is pinned to the bottom, so a note arriving late would push the badge above it up.
+  // While meta loads, quiet bones hold the note's two lines (MO-09).
+  const loading = !meta.data && meta.isPending;
+  if (!loading && !s?.name) return null; // normalizeMeta leaves an empty sensor when the server sends none
   const base = meta.data?.years.base;
   const end = meta.data?.years.loss.at(-1);
   return (
     <div className="relative z-10 px-5 max-lg:hidden">
-      <p className="caps text-[10px] text-signal/90">Pictures</p>
-      <p className="line mt-1 text-[13px] font-semibold text-ivory" title={`${s.name} ${s.level}`}>
-        {s.name} {s.level}
-      </p>
-      <p className="line text-[12px] text-ivory/65">
-        {s.window}
-        {base && end ? (
-          <>
-            , <span className="num">{base}</span> and <span className="num">{end}</span>
-          </>
-        ) : null}
-      </p>
+      <p className="caps text-signal/90">Pictures</p>
+      {s?.name ? (
+        <>
+          <p className="line mt-1 text-[13px] font-semibold text-ivory" title={`${s.name} ${s.level}`}>
+            {s.name} {s.level}
+          </p>
+          <p className="line text-[12px] text-ivory/65">
+            {s.window}
+            {base && end ? (
+              <>
+                , <span className="num">{base}</span> and <span className="num">{end}</span>
+              </>
+            ) : null}
+          </p>
+        </>
+      ) : (
+        <div aria-hidden>
+          <p className="mt-1 flex h-[1lh] items-center text-[13px]">
+            <span className={cn('h-3 w-24', NOTE_BONE)} />
+          </p>
+          <p className="flex h-[1lh] items-center text-[12px]">
+            <span className={cn('h-2.5 w-32', NOTE_BONE)} />
+          </p>
+        </div>
+      )}
     </div>
   );
 }
+
+const NOTE_BONE = 'animate-pulse rounded bg-ivory/10 motion-reduce:animate-none';

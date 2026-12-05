@@ -21,6 +21,19 @@ import { AreaMenu } from './AreaMenu';
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
+/** The full run reads as the two summers compared (2018 → 2025); a narrowed period names its loss years,
+ *  the same years the "Loss by year" bars show. */
+function periodPhrase(p: { from: number; to: number }, years: readonly number[]): string {
+  if (p.from === Math.min(...years) && p.to === Math.max(...years)) return `between ${p.from - 1} and ${p.to}`;
+  if (p.from === p.to) return `in ${p.from}`;
+  return `in ${p.from}–${p.to}`;
+}
+
+/** Shares too small for two decimals read "<0.01%", not a misleading "0.00%". */
+function sharePercent(share: number): string {
+  return share > 0 && share < 0.0001 ? '<0.01%' : formatPercent(share, 2);
+}
+
 export function MapHeader() {
   const meta = useMeta();
   const stats = useStats();
@@ -64,6 +77,8 @@ export function MapHeader() {
         <AreaMenu />
         <Button
           onClick={() => setExportOpen(true)}
+          // the export dialog returns focus here when it closes
+          data-export-trigger
           className="h-9 rounded-full bg-signal px-4 text-[13.5px] font-bold text-ink shadow-[inset_0_0_0_1px_rgb(11_13_12/0.12)] hover:bg-[#bde65c]"
         >
           <Download aria-hidden />
@@ -77,13 +92,13 @@ export function MapHeader() {
         ) : sel.isLoading ? (
           <Skeleton className="my-1.5 h-7 w-[min(560px,80%)] rounded-lg bg-ink/[0.07] 2xl:h-9" />
         ) : empty ? (
-          'No forest loss found'
+          'No loss patches match these filters'
         ) : (
           <>
             <span className="text-forest tabular-nums">
               <CountUp value={sel.summary.areaHa} format={formatHa} /> ha
             </span>{' '}
-            of forest lost between {period.from - 1} and {period.to}
+            of forest lost {periodPhrase(period, years)}
           </>
         )}
       </h1>
@@ -105,14 +120,18 @@ export function MapHeader() {
               <>
                 <Dot />
                 <span className="line min-w-0 shrink">
-                  <span className="num font-semibold text-ink">{formatPercent(sel.summary.areaHa / f2018, 2)}</span> of the
+                  <span className="num font-semibold text-ink">{sharePercent(sel.summary.areaHa / f2018)}</span> of the
                   2018 forest
                 </span>
               </>
             ) : custom ? (
               <>
                 <Dot />
-                <span className="line min-w-0 shrink text-ink-3">no forest share for {areaLabel(area).toLowerCase()}</span>
+                <span className="line min-w-0 shrink text-ink-3">
+                  {area?.type === 'polygon'
+                    ? '% of the 2018 forest: not available for a drawn area'
+                    : `no forest share for ${areaLabel(area).toLowerCase()}`}
+                </span>
               </>
             ) : null}
             <span className="hidden shrink-0 items-center gap-2 2xl:flex">
@@ -128,7 +147,7 @@ export function MapHeader() {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  className="flex shrink-0 items-center gap-1.5 rounded-md text-ink-3 outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="flex shrink-0 items-center gap-1.5 rounded-md text-ink-3 outline-none hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   within the analysed territory
                   {share !== null ? <span className="num text-ink-2">({formatPercent(share, 0)})</span> : null}

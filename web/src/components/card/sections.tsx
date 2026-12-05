@@ -1,22 +1,23 @@
 // Content sections of the patch card (brief §3.2 items 2, 3, 6, 7), in the pitch-deck language.
 // All of them read PatchProps, which the list already has; only the checklist waits for the detail.
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { Check, Flag, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import type { Cause, ChecklistItem, Level, PatchDetail, PatchProps } from '@/api/types';
 import { Facts, PriorityBadge, Section, rise, type Fact } from '@/components/card/parts';
 import {
   CAUSE_CAPTION,
   CONF_LABEL,
-  flagText,
   formatScore,
+  ruleMeaning,
   splitReasons,
   typographicMinus,
 } from '@/components/card/text';
 import { OneLine } from '@/components/OneLine';
 import { Sketch, type SketchName } from '@/components/sketch';
 import { EmptyState, ErrorState, LoadingState } from '@/components/States';
+import { Skeleton } from '@/components/ui/skeleton';
 import { CAUSES, CONSTRUCTION } from '@/lib/colors';
 import { formatArea, formatFixed, formatInt, formatLatLon, formatMeters, formatPercent } from '@/lib/format';
 import { DUR, EASE_OUT } from '@/lib/motion';
@@ -48,11 +49,31 @@ export function WithDetail({
   );
 }
 
+/**
+ * One line with an ellipsis; the full text shows as the browser's tooltip, and only when the line is cut.
+ * For the short priority reasons, which mount at the click: OneLine builds a tooltip per row, and six of them
+ * cost the card-opening task ~30 ms in dev.
+ */
+function CutText({ text, className }: { text: string; className?: string }) {
+  return (
+    <span
+      className={cn('line block', className)}
+      onPointerEnter={(e) => {
+        const el = e.currentTarget;
+        el.title = el.scrollWidth > el.clientWidth + 1 ? text : '';
+      }}
+    >
+      {text}
+    </span>
+  );
+}
+
 const LEVELS: readonly Level[] = ['High', 'Medium', 'Low'];
 const levelOf = (v: unknown): Level | null =>
   LEVELS.find((l) => l.toLowerCase() === String(v ?? '').toLowerCase()) ?? null;
 
-export function PrioritySection({ p }: { p: PatchProps }) {
+/** Memoised: the detail query settling (often mid-flight) does not re-render these rows. */
+export const PrioritySection = memo(function PrioritySection({ p }: { p: PatchProps }) {
   const level = levelOf(p.priority_level);
   const reasons = splitReasons(p.priority_reasons);
   return (
@@ -75,7 +96,7 @@ export function PrioritySection({ p }: { p: PatchProps }) {
               {...rise(i)}
               className="flex h-7 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13px] leading-5"
             >
-              <OneLine text={r.label} className="min-w-0 flex-1 text-ink-2" />
+              <CutText text={r.label} className="min-w-0 flex-1 text-ink-2" />
               {r.points ? <span className="num shrink-0 font-medium text-ink">{r.points}</span> : null}
             </motion.li>
           ))}
@@ -83,7 +104,7 @@ export function PrioritySection({ p }: { p: PatchProps }) {
       ) : null}
     </Section>
   );
-}
+});
 
 /** The deck's hand-drawn picture for each presumed cause. */
 const CAUSE_SKETCH: Record<Cause, SketchName> = {
@@ -92,14 +113,27 @@ const CAUSE_SKETCH: Record<Cause, SketchName> = {
   natural_degradation: 'degradation',
 };
 
-export function CauseSection({ p, flags, detail }: { p: PatchProps; flags: string[]; detail: DetailQuery }) {
+/**
+ * Memoised like PrioritySection. `hold`: the card is still sliding in or the map is still flying, so the checks
+ * wait in a skeleton of their final size (the rows are counted from the detail once it is in).
+ */
+export const CauseSection = memo(function CauseSection({
+  p,
+  detail,
+  hold = false,
+}: {
+  p: PatchProps;
+  detail: DetailQuery;
+  hold?: boolean;
+}) {
   const known = Object.hasOwn(CAUSES, String(p.presumed_cause));
   const cause = known ? CAUSES[p.presumed_cause] : null;
   const construction = p.cause_detail === 'construction';
   // clearing for construction has its own picture in the deck (a house by a new track)
   const sketch: SketchName = construction ? 'construction' : known ? CAUSE_SKETCH[p.presumed_cause] : 'presumed';
   const conf = Object.hasOwn(CONF_LABEL, String(p.cause_conf)) ? CONF_LABEL[p.cause_conf] : null;
-  const checks = detail.data && Array.isArray(detail.data.checklist) ? detail.data.checklist : null;
+  const loaded = detail.data && Array.isArray(detail.data.checklist) ? detail.data.checklist : null;
+  const checks = hold ? null : loaded;
   const met = checks ? checks.filter((c) => c?.passed).length : 0;
 
   return (
@@ -118,7 +152,7 @@ export function CauseSection({ p, flags, detail }: { p: PatchProps; flags: strin
           {conf ? <p className="line text-[12.5px] leading-5 text-ink-3">{conf}</p> : null}
         </div>
       </div>
-      <p className="caps line mt-3 text-[10.5px] tracking-[0.1em] text-forest" title={CAUSE_CAPTION}>
+      <p className="caps line mt-3 text-[11px] tracking-[0.1em] text-forest" title={CAUSE_CAPTION}>
         {CAUSE_CAPTION}
       </p>
 
@@ -130,26 +164,33 @@ export function CauseSection({ p, flags, detail }: { p: PatchProps; flags: strin
           </span>
         ) : null}
       </div>
-      <WithDetail q={detail} what="checks" rows={4}>
-        {(d) => <Checklist items={Array.isArray(d.checklist) ? d.checklist : []} />}
-      </WithDetail>
-
-      {flags.length ? (
-        // a lime callout, as the deck marks what to look at on the ground
-        <ul aria-label="Suggested field checks" className="mt-3 flex flex-col gap-1.5">
-          {flags.map((f, i) => (
-            <motion.li
-              key={i}
-              {...rise(i)}
-              className="flex h-9 min-w-0 items-center gap-2.5 rounded-xl bg-signal/45 px-3 text-[13px] font-semibold text-lime-ink"
-            >
-              <Flag className="size-3.5 shrink-0" strokeWidth={2.4} aria-hidden />
-              <OneLine text={flagText(f)} className="min-w-0 flex-1" />
-            </motion.li>
-          ))}
-        </ul>
-      ) : null}
+      {hold || detail.isPending ? (
+        <ChecklistSkeleton rows={loaded?.length || 4} />
+      ) : (
+        <WithDetail q={detail} what="checks" rows={4}>
+          {(d) => <Checklist items={Array.isArray(d.checklist) ? d.checklist : []} />}
+        </WithDetail>
+      )}
     </Section>
+  );
+});
+
+const SKELETON_WIDTHS = [58, 46, 64, 52, 40] as const;
+
+/** The checklist's own box with skeleton rows, so nothing below moves when the rows arrive. */
+function ChecklistSkeleton({ rows }: { rows: number }) {
+  return (
+    <div role="status" aria-label="Loading the checks" className="flex flex-col rounded-xl bg-sage/70 px-3 py-0.5">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex h-8 min-w-0 items-center gap-2.5 border-t border-ink/[0.07] first:border-t-0">
+          <Skeleton className="size-[18px] shrink-0 rounded-full bg-sage-2" style={{ animationDelay: `${i * 110}ms` }} />
+          <Skeleton
+            className="h-3 rounded-full bg-sage-2"
+            style={{ width: `${SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]}%`, animationDelay: `${i * 110}ms` }}
+          />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -175,10 +216,13 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
             {c.passed ? <Check className="size-3" strokeWidth={3.25} /> : <X className="size-2.5" strokeWidth={3} />}
           </span>
           <span className="sr-only">{c.passed ? 'Met:' : 'Not met:'}</span>
-          <OneLine
-            text={typographicMinus(String(c.rule ?? ''))}
-            className={cn('min-w-0 flex-1', c.passed ? 'text-ink' : 'text-ink-3')}
-          />
+          {/* the rule stays as experts read it; its plain meaning is on hover */}
+          <span className="flex min-w-0 flex-1" title={ruleMeaning(String(c.rule ?? '')) ?? undefined}>
+            <OneLine
+              text={typographicMinus(String(c.rule ?? ''))}
+              className={cn('min-w-0 flex-1', c.passed ? 'text-ink' : 'text-ink-3')}
+            />
+          </span>
           <span className={cn('num shrink-0 text-[12.5px]', c.passed ? 'text-ink' : 'text-ink-3')}>
             {typographicMinus(String(c.value ?? '—'))}
           </span>

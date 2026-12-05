@@ -1,6 +1,6 @@
 // About / Method screen (brief §3.5), as the pitch deck come to life: what the map shows, the method in three
-// pictures (deck slide 04) and then step by step, the seasonal policy, data and licences, the team, and the build
-// stamp as fine print. Wording stays with the facts of the brief: every patch is presumed and requires a field
+// pictures (deck slide 04) and then step by step, the seasonal policy, data and licences, and the build stamp as
+// fine print. No team block (decision D-7). Wording stays with the facts of the brief: every patch is presumed and requires a field
 // check. Server-driven parts (sensor, years, priority rule, credits, build stamp) come from GET /api/meta.
 import type { ReactNode } from 'react';
 import { motion } from 'motion/react';
@@ -14,7 +14,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   FadeIn,
   FinePrint,
-  Kicker,
   PageSection,
   PageShell,
   PRINT_SHOW,
@@ -25,7 +24,7 @@ import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const LINK =
-  'font-semibold text-ink underline decoration-satellite underline-offset-4 outline-none transition-colors duration-(--duration-hover) hover:decoration-forest focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50';
+  'font-semibold text-ink underline decoration-satellite underline-offset-4 outline-none transition-colors duration-(--duration-hover) hover:decoration-forest focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring';
 const PANEL = 'rounded-3xl bg-sage';
 const BONE = 'bg-ink/[0.06]';
 
@@ -113,8 +112,6 @@ export default function AboutPage() {
           </FadeIn>
         )}
       </PageSection>
-
-      <Team />
     </PageShell>
   );
 }
@@ -291,49 +288,6 @@ function DataSources({ meta, base, last }: { meta: Meta | undefined; base: numbe
         )}
       </div>
     </div>
-  );
-}
-
-/** The closing block, as deck slide 10: Deep Forest with the team picture. */
-function Team() {
-  return (
-    <Reveal>
-      <section
-        aria-labelledby="about-team"
-        className="grid min-w-0 overflow-hidden rounded-3xl bg-forest lg:@4xl:grid-cols-[minmax(0,1fr)_minmax(0,380px)]"
-      >
-        <div className="flex min-w-0 flex-col justify-center px-7 py-10 sm:px-10 lg:py-12 2xl:px-14">
-          <Kicker index={4} className="text-signal">
-            Team
-          </Kicker>
-          <h2
-            id="about-team"
-            className="mt-3 text-[34px] leading-[1.05] font-extrabold tracking-[-0.03em] text-ivory sm:text-[40px] 2xl:text-[46px]"
-          >
-            Team Archa
-          </h2>
-          <p className="mt-4 max-w-[44ch] text-[17px] leading-relaxed text-balance text-ivory/80 2xl:text-lg">
-            <Keep>
-              Uzspace Hackathon <Num>2026</Num>,
-            </Keep>{' '}
-            <Keep>
-              Challenge <Num>4</Num>:
-            </Keep>{' '}
-            Deforestation Detection.
-          </p>
-        </div>
-        <img
-          src={SCENE.team}
-          width={920}
-          height={1080}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable={false}
-          className="h-64 w-full object-cover object-[50%_35%] select-none sm:h-80 lg:@4xl:h-full lg:@4xl:max-h-[380px]"
-        />
-      </section>
-    </Reveal>
   );
 }
 

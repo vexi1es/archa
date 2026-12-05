@@ -14,6 +14,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type * as GeoJSON from 'geojson';
 import { TerraDraw, TerraDrawPolygonMode, ValidateNotSelfIntersecting } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { useMapInstance } from '@/map/mapRef';
@@ -37,10 +38,13 @@ export function DrawController() {
           // Enter closes the polygon; Esc is ours (below): it leaves drawing altogether.
           keyEvents: { cancel: null, finish: 'Enter' },
           // A self-crossing outline is refused when a corner is placed or the shape is closed:
-          // the server's intersection test needs a valid polygon.
+          // the server's intersection test needs a valid polygon. Say so, instead of ignoring the click.
           validation: (feature, { updateType }) => {
             const t: string = updateType;
-            return t === 'commit' || t === 'finish' ? ValidateNotSelfIntersecting(feature) : { valid: true };
+            if (t !== 'commit' && t !== 'finish') return { valid: true };
+            const result = ValidateNotSelfIntersecting(feature);
+            if (!result.valid) toast("The outline can't cross itself", { id: 'draw-cross' });
+            return result;
           },
           styles: {
             fillColor: LIME,

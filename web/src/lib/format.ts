@@ -46,6 +46,30 @@ export function formatPercent(fraction: number | null | undefined, digits = 1): 
   return ok(fraction) ? `${(fraction * 100).toFixed(digits)}%` : '—';
 }
 
+/**
+ * Whole percents of a total that add up to exactly 100 (largest remainder), for shares shown side by side:
+ * 16.93, 14.25, 6.71 → 45, 37, 18 rather than 45 + 38 + 18 = 101. Non-positive or non-finite values count as 0
+ * and stay 0; if nothing is positive, every share is 0.
+ */
+export function roundShares(values: number[]): number[] {
+  const v = values.map((x) => (ok(x) && x > 0 ? x : 0));
+  const total = v.reduce((a, b) => a + b, 0);
+  if (total <= 0) return v.map(() => 0);
+  const exact = v.map((x) => (x / total) * 100);
+  const out = exact.map((x) => Math.floor(x));
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  // the largest remainders get the missing points; ties go to the earlier value, so the result is stable
+  const order = exact.map((x, i) => ({ i, rest: x - Math.floor(x) })).sort((a, b) => b.rest - a.rest || a.i - b.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    if (v[i] > 0) {
+      out[i] += 1;
+      left -= 1;
+    }
+  }
+  return out;
+}
+
 export function formatLat(lat: number): string {
   return `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'N' : 'S'}`;
 }

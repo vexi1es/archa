@@ -7,11 +7,11 @@
 //
 // Deck look: the hand-drawn export sketch by a bold title, each choice on its own sage block, the count as a big
 // Deep Forest number, and one Signal Lime button.
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Download, LoaderCircle, RotateCw, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { ApiError, downloadBlob, errorMessage, useExportZip, useMeta } from '@/api/client';
+import { ApiError, downloadBlob, errorMessage, plainError, useExportZip, useMeta } from '@/api/client';
 import type { ExportArea, Meta } from '@/api/types';
 import { AreaPicker } from '@/components/AreaPicker';
 import { CauseFilter, PeriodFilter } from '@/components/Filters';
@@ -71,9 +71,38 @@ function fallbackName(area: ExportArea | null, names: string[], from: number, to
 export function ExportDialog() {
   const open = useUi((s) => s.exportOpen);
   const setOpen = useUi((s) => s.setExportOpen);
+  // What had focus when the dialog opened: the fallback when the header's Export button is not found.
+  const opener = useRef<HTMLElement | null>(null);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-2xl bg-paper p-0 shadow-[0_24px_64px_-16px_rgb(11_13_12/0.3)] ring-ink/10 sm:max-w-[460px]">
+      <DialogContent
+        onOpenAutoFocus={() => {
+          const a = document.activeElement;
+          opener.current = a instanceof HTMLElement && a !== document.body ? a : null;
+        }}
+        onEscapeKeyDown={(e) => {
+          // Esc closes this dialog only. Radix closes it while the key event is still on its way down, so the
+          // map's window-level Esc (which closes the open card) would see the dialog already shut and close
+          // the card behind it too. The dialog still closes: nothing here prevents the default.
+          e.stopPropagation();
+        }}
+        onCloseAutoFocus={(e) => {
+          // Radix would focus a DialogTrigger; this dialog has none, so focus fell to <body>.
+          // While an area is being drawn, focus stays off the header: Enter there would reopen this dialog.
+          if (useUi.getState().drawing) {
+            e.preventDefault();
+            return;
+          }
+          const back = opener.current?.isConnected ? opener.current : null;
+          const t = document.querySelector<HTMLElement>('[data-export-trigger]') ?? back;
+          if (t) {
+            e.preventDefault();
+            t.focus();
+          }
+        }}
+        className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-2xl bg-paper p-0 shadow-[0_24px_64px_-16px_rgb(11_13_12/0.3)] ring-ink/10 sm:max-w-[460px]"
+      >
         <DialogHeader className="flex-row items-center gap-4 px-6 pt-5 pr-12 pb-0">
           <Sketch name="export" size={60} className="-my-1 -ml-1" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -85,7 +114,10 @@ export function ExportDialog() {
             </DialogDescription>
           </div>
         </DialogHeader>
-        {open ? <ExportBody onDone={() => setOpen(false)} /> : null}
+        {/* Not gated on `open`: Radix mounts the content only while it is open or fading out, so the body lives
+            exactly as long as the box is visible and the closing frames show the choices, not an empty box.
+            A new opening mounts a fresh body. */}
+        <ExportBody onDone={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -147,90 +179,96 @@ function ExportBody({ onDone }: { onDone: () => void }) {
         </motion.div>
       </div>
 
-      {/* One line: the count, its words and the area they cover, so all three stay above the sticky footer. */}
-      <div className="min-h-[58px] px-6 pb-5" aria-live="polite">
-        {sel.error ? (
-          <p className="flex items-start gap-2.5 text-[13px] leading-5 text-ink">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-            <span className="min-w-0 flex-1 break-words">Couldn't count the patches: {errorMessage(sel.error)}</span>
-          </p>
-        ) : counting ? (
-          <div className="flex h-[34px] items-center gap-3" role="status" aria-label="Counting patches">
-            <Skeleton className="h-7 w-56 rounded-full bg-sage-2/80" />
-            <Skeleton className="ml-auto h-3.5 w-20 rounded-full bg-sage-2/80" style={{ animationDelay: '110ms' }} />
-          </div>
-        ) : count > 0 ? (
-          <p className="flex min-w-0 items-baseline gap-2.5">
-            <motion.span
-              key={count}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: DUR.panel, ease: EASE_OUT }}
-              className="num shrink-0 text-[34px] leading-none font-semibold tracking-tight text-forest"
-            >
-              {formatInt(count)}
-            </motion.span>
-            <span className="line min-w-0 text-[15px] font-bold text-ink">
-              {count === 1 ? 'patch' : 'patches'} will be exported
-            </span>
-            <span className="num ml-auto shrink-0 pl-2 text-[13px] text-ink-2">{formatArea(sel.summary.areaHa)}</span>
-          </p>
-        ) : (
-          <p className="text-[13.5px] leading-5 font-semibold text-ink-2">
-            {sel.areaMissing
-              ? emptyReason({ areaMissing: true, area, period, causes })
-              : causes.length === 0
-                ? 'No cause is selected'
-                : `No loss patches in ${period.from}–${period.to} for this area`}
-          </p>
-        )}
-
-        {exporter.isError ? (
-          <div
-            role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/[0.06] p-3"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-            <p className="min-w-0 flex-1 text-[13px] leading-5 break-words text-ink">
-              {exporter.error instanceof ApiError && exporter.error.status === 422 ? '' : 'Export failed. '}
-              {errorMessage(exporter.error)}
+      {/* Sticky: the count and the buttons stay in view even when a drawn area makes the body scroll. */}
+      <div className="sticky bottom-0 z-10 rounded-b-2xl border-t border-ink/[0.08] bg-paper/95 backdrop-blur-sm">
+        <div className="px-6 pt-3.5" aria-live="polite">
+          {/* one line of a fixed minimum height, so the block keeps its size between counting, count and none */}
+          {sel.error ? (
+            <p className="flex min-h-[34px] items-center gap-2.5 text-[13px] leading-5 text-ink">
+              <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+              <span className="min-w-0 flex-1 break-words" title={errorMessage(sel.error)}>
+                Couldn't count the patches. {plainError(sel.error)}
+              </span>
             </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 shrink-0 rounded-full border-ink/20 bg-paper px-3 font-bold text-ink hover:bg-sage"
-              onClick={run}
-              disabled={!canExport}
-            >
-              <RotateCw aria-hidden />
-              Retry
-            </Button>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Sticky: on a short screen the body scrolls and Export stays in reach. */}
-      <DialogFooter className="sticky bottom-0 mx-0 mb-0 flex-row items-center justify-end gap-2 rounded-b-2xl border-t border-ink/[0.08] bg-paper/95 px-6 py-3.5 backdrop-blur-sm">
-        <Button
-          variant="ghost"
-          onClick={onDone}
-          className="h-10 rounded-xl px-4 text-[14px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
-        >
-          Cancel
-        </Button>
-        <Button
-          onClick={run}
-          disabled={!canExport}
-          className="h-10 min-w-[148px] gap-2 rounded-xl px-4 text-[14px] font-bold duration-(--duration-hover) ease-out hover:-translate-y-px active:scale-[0.98]"
-        >
-          {exporter.isPending ? (
-            <LoaderCircle className="size-[18px] animate-spin" aria-hidden />
+          ) : counting ? (
+            <div className="flex h-[34px] items-center gap-3" role="status" aria-label="Counting patches">
+              <Skeleton className="h-7 w-56 rounded-full bg-sage-2/80" />
+              <Skeleton className="ml-auto h-3.5 w-20 rounded-full bg-sage-2/80" style={{ animationDelay: '110ms' }} />
+            </div>
+          ) : count > 0 ? (
+            <p className="flex min-h-[34px] min-w-0 items-baseline gap-2.5">
+              <motion.span
+                key={count}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: DUR.panel, ease: EASE_OUT }}
+                className="num shrink-0 text-[34px] leading-none font-semibold tracking-tight text-forest"
+              >
+                {formatInt(count)}
+              </motion.span>
+              <span className="line min-w-0 text-[15px] font-bold text-ink">
+                {count === 1 ? 'patch' : 'patches'} will be exported
+              </span>
+              <span className="num ml-auto shrink-0 pl-2 text-[13px] text-ink-2">{formatArea(sel.summary.areaHa)}</span>
+            </p>
           ) : (
-            <Download className="size-[18px]" strokeWidth={2.25} aria-hidden />
+            <p className="flex min-h-[34px] items-center text-[13.5px] leading-5 font-semibold text-ink-2">
+              {sel.areaMissing
+                ? emptyReason({ areaMissing: true, area, period, causes })
+                : causes.length === 0
+                  ? 'No cause is selected'
+                  : `No loss patches in ${period.from}–${period.to} for this area`}
+            </p>
           )}
-          {exporter.isPending ? 'Preparing zip' : 'Export zip'}
-        </Button>
-      </DialogFooter>
+
+          {exporter.isError ? (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/[0.06] p-3"
+            >
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
+              <p className="min-w-0 flex-1 text-[13px] leading-5 break-words text-ink" title={errorMessage(exporter.error)}>
+                {/* a 422 carries the server's own words about the request; the rest get a plain sentence */}
+                {exporter.error instanceof ApiError && exporter.error.status === 422
+                  ? plainError(exporter.error)
+                  : `Export failed. ${plainError(exporter.error)}`}
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 shrink-0 rounded-full border-ink/20 bg-paper px-3 font-bold text-ink hover:bg-sage"
+                onClick={run}
+                disabled={!canExport}
+              >
+                <RotateCw aria-hidden />
+                Retry
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
+        <DialogFooter className="mx-0 mb-0 flex-row items-center justify-end gap-2 rounded-none border-t-0 bg-transparent px-6 pt-3 pb-3.5">
+          <Button
+            variant="ghost"
+            onClick={onDone}
+            className="h-10 rounded-xl px-4 text-[14px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
+          >
+            Cancel
+          </Button>
+          <Button
+            onClick={run}
+            disabled={!canExport}
+            className="h-10 min-w-[148px] gap-2 rounded-xl px-4 text-[14px] font-bold duration-(--duration-hover) ease-out active:scale-[0.98]"
+          >
+            {exporter.isPending ? (
+              <LoaderCircle className="size-[18px] animate-spin" aria-hidden />
+            ) : (
+              <Download className="size-[18px]" strokeWidth={2.25} aria-hidden />
+            )}
+            {exporter.isPending ? 'Preparing zip' : 'Export zip'}
+          </Button>
+        </DialogFooter>
+      </div>
     </>
   );
 }

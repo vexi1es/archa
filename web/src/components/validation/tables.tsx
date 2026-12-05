@@ -18,10 +18,12 @@ type MaskRow = Validation['forest_mask'][number];
 
 const TABLE = 'w-full table-fixed border-collapse';
 const HEAD_ROW = 'border-b-2 border-ink';
-const TH = 'caps px-3 pb-3 text-left align-bottom whitespace-nowrap text-ink';
+// Outer cells drop their outside padding, so text and rules start on the page's text edge (VI-12).
+const EDGE = 'first:pl-0 last:pr-0';
+const TH = cn('caps px-3 pb-3 text-left align-bottom whitespace-nowrap text-ink', EDGE);
 const ROW = 'border-b border-ink/10 last:border-b-0';
-const ROW_TH = 'px-3 py-4 text-left align-top text-[15px] leading-5 font-bold text-ink 2xl:text-base';
-const TD = 'px-3 py-4 align-top';
+const ROW_TH = cn('px-3 py-4 text-left align-top text-[15px] leading-5 font-bold text-ink 2xl:text-base', EDGE);
+const TD = cn('px-3 py-4 align-top', EDGE);
 
 const LOSS_COLS = [
   { key: 'precision', label: 'Precision' },
@@ -42,9 +44,9 @@ const COUNT_COLS = [
   { key: 'uncertain', label: 'Uncertain' },
 ] as const;
 
-/** Sideways scroll for narrow screens; the -mx-3 lines the first column up with the headings. */
+/** Sideways scroll for narrow screens. */
 function ScrollX({ children }: { children: ReactNode }) {
-  return <div className="-mx-3 overflow-x-auto overscroll-x-contain">{children}</div>;
+  return <div className="overflow-x-auto overscroll-x-contain">{children}</div>;
 }
 
 function MetricCols() {
@@ -138,7 +140,7 @@ export function LossTable({ rows }: { rows: LossRow[] }) {
           <tr>
             <td />
             {LOSS_COLS.map((c) => (
-              <td key={c.key} className="px-3 pt-1">
+              <td key={c.key} className={cn('px-3 pt-1', EDGE)}>
                 <StripAxis />
               </td>
             ))}
@@ -235,7 +237,7 @@ export function DistrictTable({ rows }: { rows: DistrictRow[] }) {
                 <th
                   colSpan={4}
                   scope="colgroup"
-                  className={cn('px-3 pb-1.5 text-left', gi === 0 ? 'pt-6' : 'pt-9')}
+                  className={cn('px-3 pb-1.5 text-left', EDGE, gi === 0 ? 'pt-6' : 'pt-9')}
                 >
                   <OneLine text={g.key || 'Unnamed district'} className="caps text-forest" />
                 </th>

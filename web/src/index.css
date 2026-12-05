@@ -56,6 +56,14 @@
   --duration-hover: 120ms;
   --duration-panel: 180ms;
   --duration-fly: 600ms;
+  /* CSS twins of the motion tokens added to src/lib/motion.ts (audit, 5 Dec). New names on purpose:
+     defining --ease-in-out here would silently change Tailwind's ease-in-out utility used by shadcn parts. */
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1); /* = EASE_IN_OUT, utility ease-move */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1); /* = EASE_EXIT, utility ease-exit */
+  --duration-press: 100ms;
+  --duration-small: 160ms;
+  --duration-sheet: 240ms;
+  --duration-data: 320ms;
 }
 
 @theme inline {
@@ -140,7 +148,8 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    /* full Deep Forest: at 50% the focus outline was ~2.6:1 on paper, under WCAG 1.4.11's 3:1 */
+    @apply border-border outline-ring;
   }
   html {
     @apply font-sans;
@@ -241,7 +250,9 @@
 .archa-map .maplibregl-ctrl-attrib {
   background: rgb(250 250 246 / 0.85) !important;
   color: var(--color-ink-3);
-  font-size: 10.5px;
+  /* the app's text floor is 11 px; MapLibre's own font stack would break the Manrope look */
+  font-family: inherit;
+  font-size: 11px;
   border-radius: 8px 0 0 0;
 }
 .archa-map .maplibregl-ctrl-attrib a {

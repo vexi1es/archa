@@ -148,3 +148,19 @@ export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
   return typeof e === 'string' ? e : 'Something went wrong';
 }
+
+/** A sentence for people; errorMessage() keeps the technical text for the console and tooltips. */
+export function plainError(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 0) return "Can't reach the Archa server. Check the connection and try again.";
+    if (e.status === 404) return 'Not found on the server.';
+    if (e.status === 422) return errorMessage(e); // the server's own validation message
+    // 2xx that is not JSON: the request reached something that is not the Archa API
+    if (e.status >= 200 && e.status < 300) return "The server's answer could not be read. Try again.";
+    return `The server couldn't answer (HTTP ${e.status}). Try again.`;
+  }
+  // A plain Error made by this app already carries a sentence for people (the validation blocks' render error);
+  // TypeError, SyntaxError and the like carry engine text, so they get the generic sentence.
+  if (e instanceof Error && Object.getPrototypeOf(e) === Error.prototype) return e.message;
+  return 'Something went wrong. Try again.';
+}

@@ -4,12 +4,15 @@
 // the headline and the export.
 import { useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Info, TriangleAlert } from 'lucide-react';
 import { useMeta, useStats } from '@/api/client';
 import { CountUp } from '@/components/CountUp';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { forestFor, isCustomArea } from '@/lib/forest';
-import { formatArea, formatHa, formatInt, formatPeriod } from '@/lib/format';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { formatArea, formatHa, formatInt, formatPeriod, formatSummers } from '@/lib/format';
+import { DUR, EASE_IN_OUT, EASE_OUT, stagger } from '@/lib/motion';
 import { areaLabel, type Period } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
@@ -43,17 +46,51 @@ function ForestStat() {
 
   return (
     <div className="flex w-[196px] shrink-0 flex-col justify-center 2xl:w-[230px]">
-      <p className="caps text-forest">Forest 2018 → 2025</p>
+      <p className="caps flex items-center gap-1.5 text-forest">
+        <span className="line min-w-0">Forest 2018 → 2025</span>
+        {/* 2018 − 2025 here is not the headline loss; say so where a juror would subtract the two. */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label="About these two numbers"
+              className="-my-1 grid size-5 shrink-0 place-items-center rounded-full text-ink-3 outline-none transition-colors duration-(--duration-hover) hover:text-ink-2 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Info className="size-3.5" aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="max-w-[280px] text-pretty">
+            Two separate forest maps, one for each summer. Their difference is not the loss: forest loss is the sum of
+            the loss patches.
+          </TooltipContent>
+        </Tooltip>
+      </p>
       {stats.error && !custom ? (
-        <p className="mt-1.5 text-[12.5px] leading-5 text-ink-3">
-          Forest totals didn't load.{' '}
-          <button type="button" onClick={() => void stats.refetch()} className="font-semibold text-forest underline-offset-2 hover:underline">
-            Retry
-          </button>
-        </p>
+        // Same two rows as the numbers, so the block keeps its height; "—" instead of a total that looks real.
+        <div role="alert" className="mt-1.5">
+          <span className="sr-only">Forest totals didn't load.</span>
+          <dl className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0.5">
+            <dt className="num text-[12px] text-ink-3">2018</dt>
+            <dd className="num text-[16px] leading-6 font-semibold text-ink-3">—</dd>
+            <dt className="num text-[12px] text-ink-3">2025</dt>
+            <dd className="flex min-w-0 items-center gap-2">
+              <span className="num text-[16px] leading-6 font-semibold text-ink-3">—</span>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 rounded-full px-2 text-[12px]"
+                title="Forest totals didn't load"
+                onClick={() => void stats.refetch()}
+              >
+                <TriangleAlert className="text-destructive" aria-hidden />
+                Retry
+              </Button>
+            </dd>
+          </dl>
+        </div>
       ) : custom ? (
         <p className="mt-1.5 line text-[12.5px] text-ink-3" title="Forest totals exist for districts and protected areas">
-          Not available for {areaLabel(area).toLowerCase()}
+          Not available for {area?.type === 'polygon' ? 'a drawn area' : `the ${areaLabel(area).toLowerCase()}`}
         </p>
       ) : forest === undefined ? (
         <div className="mt-2 flex flex-col gap-1.5">
@@ -94,6 +131,14 @@ function LossByYear() {
   const [hover, setHover] = useState<number | null>(null);
   // Bars grow by height, which MotionConfig "user" does not stop: reduced motion shows them at once.
   const reduce = useReducedMotion();
+  // First show: the bars rise one after another. Every later change (cause, area) is one beat, all together.
+  const [introDone, setIntroDone] = useState(false);
+  const barTransition = (i: number) =>
+    reduce
+      ? { duration: 0 }
+      : introDone
+        ? { duration: DUR.data, ease: EASE_IN_OUT }
+        : { duration: 0.4, ease: EASE_OUT, delay: stagger(i, 0.035) };
   const barsRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ anchor: number; moved: boolean; shift: boolean } | null>(null);
 
@@ -145,6 +190,8 @@ function LossByYear() {
   };
 
   const shown = hover !== null ? data[hover] : null;
+  // A failed load must not look like a run with no loss: no empty bars, one line with Retry instead.
+  const failed = !!sel.error;
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -163,6 +210,10 @@ function LossByYear() {
             <>
               Loss by year <span className="px-1 text-ink-3/70">·</span>
               <span className="num">{formatPeriod(period)}</span>
+              {/* brief §3.1: a loss year compares two summers, so say which ones */}
+              <span className="ml-2 text-[12px] font-normal tracking-normal text-ink-3 normal-case">
+                summers <span className="num">{formatSummers(period)}</span>
+              </span>
             </>
           )}
         </p>
@@ -170,87 +221,108 @@ function LossByYear() {
           <button
             type="button"
             onClick={() => setPeriod(full)}
-            className="shrink-0 rounded-full px-2 text-[12px] font-semibold text-forest outline-none hover:bg-sage focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="shrink-0 rounded-full px-2 text-[12px] font-semibold text-forest outline-none hover:bg-sage focus-visible:ring-2 focus-visible:ring-ring"
           >
             All years
           </button>
-        ) : (
-          <span className="shrink-0 text-[11.5px] text-ink-3 max-xl:hidden">Click or drag across the years</span>
+        ) : failed ? null : (
+          <span className="shrink-0 text-[11.5px] text-ink-3 max-2xl:hidden">Click or drag across the years</span>
         )}
       </div>
 
-      {sel.isLoading ? (
-        <Skeleton className="mt-1.5 h-[56px] w-full rounded-xl bg-ink/[0.05]" />
-      ) : (
-        <div
-          ref={barsRef}
-          role="group"
-          aria-label="Loss years: pick one or Shift to extend"
-          onPointerDown={onDown}
-          onPointerMove={onMove}
-          onPointerUp={onUp}
-          onPointerCancel={() => (drag.current = null)}
-          onPointerLeave={() => setHover(null)}
-          className="relative mt-1 flex h-[56px] cursor-pointer touch-none items-end border-b border-ink/15 select-none"
-        >
-          {data.map((d, i) => {
-            const inPeriod = d.year >= period.from && d.year <= period.to;
-            const h = top > 0 && d.ha > 0 ? Math.max((d.ha / top) * BAR_MAX, 3) : 0;
-            const label = i === hover || (hover === null && i === peak);
-            return (
-              <button
-                key={d.year}
-                type="button"
-                tabIndex={0}
-                aria-pressed={inPeriod}
-                aria-label={`${d.year}: ${formatArea(d.ha)}, ${formatInt(d.n)} ${plural(d.n, 'patch', 'patches')}`}
-                onClick={onKeyClick(i)}
-                onKeyDown={onKey(i)}
-                onFocus={() => setHover(i)}
-                onBlur={() => setHover(null)}
-                className="group/bar relative flex h-full flex-1 flex-col items-center justify-end rounded-t-lg px-[6px] outline-none focus-visible:bg-sage/70"
-              >
-                <AnimatePresence>
-                  {label ? (
-                    <motion.span
-                      key="v"
-                      initial={{ opacity: 0, y: 3 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 3 }}
-                      transition={{ duration: DUR.hover, ease: EASE_OUT }}
-                      className="num pointer-events-none absolute text-[10.5px] leading-none font-semibold text-ink-2"
-                      style={{ bottom: h + 4 }}
-                    >
-                      {short(d.ha)}
-                    </motion.span>
-                  ) : null}
-                </AnimatePresence>
-                <motion.span
-                  className={cn(
-                    'block w-full max-w-[46px] rounded-t-[5px] transition-colors duration-(--duration-panel)',
-                    inPeriod ? (hover === i ? 'bg-[#2a6450]' : 'bg-forest') : hover === i ? 'bg-ink/25' : 'bg-ink/12',
-                  )}
-                  initial={reduce ? false : { height: 0 }}
-                  animate={{ height: h }}
-                  transition={reduce ? { duration: 0 } : { duration: 0.5, ease: EASE_OUT, delay: i * 0.035 }}
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <div className="mt-1 flex" aria-hidden>
-        {data.map((d) => (
-          <span
-            key={d.year}
-            className={cn(
-              'num flex-1 text-center text-[11px] transition-colors duration-(--duration-panel)',
-              d.year >= period.from && d.year <= period.to ? 'font-semibold text-ink-2' : 'text-ink-3/55',
-            )}
+      {/* bars and year labels keep their height in every state, so the panel never jumps */}
+      <div className="relative">
+        {failed ? (
+          <div className="mt-1 h-[56px]" aria-hidden />
+        ) : sel.isLoading ? (
+          <Skeleton className="mt-1.5 h-[56px] w-full rounded-xl bg-ink/[0.05]" />
+        ) : (
+          <div
+            ref={barsRef}
+            role="group"
+            aria-label="Loss years: pick one or Shift to extend"
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={() => (drag.current = null)}
+            onPointerLeave={() => setHover(null)}
+            className="relative mt-1 flex h-[56px] cursor-pointer touch-none items-end border-b border-ink/15 select-none"
           >
-            {d.year}
-          </span>
-        ))}
+            {data.map((d, i) => {
+              const inPeriod = d.year >= period.from && d.year <= period.to;
+              const h = top > 0 && d.ha > 0 ? Math.max((d.ha / top) * BAR_MAX, 3) : 0;
+              const label = i === hover || (hover === null && i === peak);
+              return (
+                <button
+                  key={d.year}
+                  type="button"
+                  tabIndex={0}
+                  aria-pressed={inPeriod}
+                  aria-label={`${d.year}: ${formatArea(d.ha)}, ${formatInt(d.n)} ${plural(d.n, 'patch', 'patches')}`}
+                  onClick={onKeyClick(i)}
+                  onKeyDown={onKey(i)}
+                  onFocus={() => setHover(i)}
+                  onBlur={() => setHover(null)}
+                  className="group/bar relative flex h-full flex-1 flex-col items-center justify-end rounded-t-lg px-[6px] outline-none focus-visible:bg-sage/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  <AnimatePresence>
+                    {label ? (
+                      <motion.span
+                        key="v"
+                        initial={{ opacity: 0, y: 3 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 3 }}
+                        transition={{ duration: DUR.hover, ease: EASE_OUT }}
+                        className="num pointer-events-none absolute text-[11px] leading-none font-semibold text-ink-2"
+                        style={{ bottom: h + 4 }}
+                      >
+                        {short(d.ha)}
+                      </motion.span>
+                    ) : null}
+                  </AnimatePresence>
+                  <motion.span
+                    className={cn(
+                      'block w-full max-w-[46px] rounded-t-[5px] transition-colors duration-(--duration-hover)',
+                      inPeriod ? (hover === i ? 'bg-[#2a6450]' : 'bg-forest') : hover === i ? 'bg-ink/25' : 'bg-ink/12',
+                    )}
+                    initial={reduce ? false : { height: 0 }}
+                    animate={{ height: h }}
+                    transition={barTransition(i)}
+                    onAnimationComplete={introDone ? undefined : () => setIntroDone(true)}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className={cn('mt-1 flex', failed && 'invisible')} aria-hidden>
+          {data.map((d) => (
+            <span
+              key={d.year}
+              className={cn(
+                'num flex-1 text-center text-[11px] transition-colors duration-(--duration-hover)',
+                d.year >= period.from && d.year <= period.to ? 'font-semibold text-ink-2' : 'text-ink-3/55',
+              )}
+            >
+              {d.year}
+            </span>
+          ))}
+        </div>
+        {failed ? (
+          <motion.p
+            role="alert"
+            className="absolute inset-0 flex items-center gap-2 text-[13px] text-ink-2"
+            initial={reduce ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: DUR.panel, ease: EASE_OUT }}
+          >
+            <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
+            <span className="line min-w-0">Loss by year didn't load</span>
+            <Button variant="outline" size="sm" className="ml-auto h-7 rounded-full" onClick={() => sel.refetch()}>
+              Retry
+            </Button>
+          </motion.p>
+        ) : null}
       </div>
     </div>
   );

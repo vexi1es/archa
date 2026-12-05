@@ -45,7 +45,7 @@ export function AreaMenu() {
           type="button"
           disabled={!meta.data}
           className={cn(
-            'flex h-9 max-w-[280px] min-w-0 items-center gap-2 rounded-full border bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-[background-color,border-color] duration-(--duration-hover) outline-none hover:border-ink/25 focus-visible:ring-2 focus-visible:ring-ring/60 disabled:opacity-60 aria-expanded:border-ink/30 aria-expanded:bg-sage',
+            'flex h-9 max-w-[280px] min-w-0 items-center gap-2 rounded-full border bg-paper pr-2.5 pl-3 text-[13.5px] font-semibold text-ink transition-[background-color,border-color] duration-(--duration-hover) outline-none hover:border-ink/25 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-expanded:border-ink/30 aria-expanded:bg-sage',
             custom && 'border-forest/40 bg-signal/25',
           )}
           aria-label={`Area: ${label}`}
@@ -128,7 +128,7 @@ export function AreaMenu() {
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="group" aria-label={label} className="mt-1">
-      <p className="caps px-3 pt-2 pb-1 text-[10px] text-forest">{label}</p>
+      <p className="caps px-3 pt-2 pb-1 text-[11px] text-forest">{label}</p>
       {children}
     </div>
   );
@@ -156,7 +156,7 @@ function Item({
       disabled={disabled}
       aria-current={active || undefined}
       className={cn(
-        'flex min-h-9 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none hover:bg-sage focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-45',
+        'flex min-h-9 w-full min-w-0 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left text-[13.5px] transition-colors duration-(--duration-hover) outline-none hover:bg-sage focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-45',
         active ? 'font-semibold text-ink' : 'text-ink-2',
       )}
     >

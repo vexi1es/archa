@@ -125,7 +125,13 @@ export function PriorityBadge({ level, className }: { level: Level | null; class
   );
 }
 
-/** Persistence of the loss in later summers: a small pill (sage when confirmed), the full term in a tooltip. */
+/** What each persistence state means for the inspector (the pill itself stays one word). */
+const PERSISTENCE_TIP = {
+  confirmed: 'Persistent: still seen the next summer, so it is less likely to be cloud, snow or shadow',
+  unconfirmed: 'Unconfirmed: not seen again in a later summer yet. Check the pictures',
+} as const;
+
+/** Persistence of the loss in later summers: a small pill (sage when confirmed), its meaning in a tooltip. */
 export function Persistence({ value }: { value: PatchProps['persistence'] }) {
   const confirmed = value === 'confirmed';
   const Icon = confirmed ? BadgeCheck : CircleDashed;
@@ -135,7 +141,7 @@ export function Persistence({ value }: { value: PatchProps['persistence'] }) {
         <span
           tabIndex={0}
           className={cn(
-            'flex h-6 shrink-0 items-center gap-1 rounded-full pr-2.5 pl-2 text-[12px] leading-none font-bold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+            'flex h-6 shrink-0 items-center gap-1 rounded-full pr-2.5 pl-2 text-[12px] leading-none font-bold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring',
             confirmed ? 'bg-sage text-forest' : 'border border-ink/20 text-ink-3',
           )}
         >
@@ -143,7 +149,9 @@ export function Persistence({ value }: { value: PatchProps['persistence'] }) {
           {confirmed ? 'Persistent' : 'Unconfirmed'}
         </span>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{confirmed ? 'Persistence: confirmed' : 'Persistence: unconfirmed'}</TooltipContent>
+      <TooltipContent side="bottom" className="max-w-[260px]">
+        {confirmed ? PERSISTENCE_TIP.confirmed : PERSISTENCE_TIP.unconfirmed}
+      </TooltipContent>
     </Tooltip>
   );
 }

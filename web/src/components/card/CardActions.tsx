@@ -3,7 +3,7 @@
 import { Copy, Download, ExternalLink, Loader2, ZoomIn } from 'lucide-react';
 import { motion } from 'motion/react';
 import { toast } from 'sonner';
-import { downloadBlob, errorMessage, useExportZip } from '@/api/client';
+import { downloadBlob, errorMessage, plainError, useExportZip } from '@/api/client';
 import type { ExportRequest, PatchFeature } from '@/api/types';
 import { rise } from '@/components/card/parts';
 import { copyText, earthUrl } from '@/components/card/text';
@@ -13,8 +13,8 @@ import { bboxPolygon, geometryBBox } from '@/lib/geo';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
 
-/** Hover lifts 1 px, a press settles at 98 %: quick, no bounce. */
-const MOTION = 'duration-(--duration-hover) ease-out hover:-translate-y-px active:scale-[0.98]';
+/** A press settles at 98 %: quick, no bounce, no hover lift. */
+const MOTION = 'duration-(--duration-hover) ease-out active:scale-[0.98]';
 const QUIET = cn(MOTION, 'h-9 min-w-0 rounded-xl border-ink/15 bg-paper px-3 text-[13px] font-semibold text-ink hover:border-ink/25 hover:bg-sage');
 
 /** The export request for one patch: its outline, its year, its presumed cause. */
@@ -32,12 +32,14 @@ export function CardActions({ feature, centre }: { feature: PatchFeature; centre
 
   const exportPatch = async () => {
     try {
-      const { blob, filename } = await exportZip.mutateAsync(patchExportRequest(feature));
-      const name = filename ?? `archa_${id.replace(/[^\w.-]+/g, '_')}.zip`;
+      // The patch's own name, whatever the server proposes: one patch, one file named after it.
+      const { blob } = await exportZip.mutateAsync(patchExportRequest(feature));
+      const name = `archa_${id.replace(/[^\w.-]+/g, '_')}.zip`;
       downloadBlob(blob, name);
       toast.success(`Exported ${id}`, { description: name });
     } catch (e) {
-      toast.error(`Couldn't export ${id}`, { description: errorMessage(e) });
+      console.warn('[archa]', errorMessage(e));
+      toast.error(`Couldn't export ${id}`, { description: plainError(e) });
     }
   };
 
