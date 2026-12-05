@@ -2,7 +2,8 @@
 
     python tools/headline.py            (from the repository root; no Earth Engine, no network)
 
-Reads results/stats.json, results/validation.json, results/loss_patches.geojson, the label tables in labels/ and,
+Reads results/stats.json, results/validation.json, results/loss_patches.geojson, results/patch_ai_evidence.csv,
+results/dw_crosscheck.json, the label tables in labels/ and,
 if present, results/hansen_comparison.csv, results/product_points.csv and results/all_person_labels.csv (the last
 two are written by tools/tally_blind_batch.py into its unblinded/ folder; copy them to results/ after the tally).
 Writes results/headline.json (flat keys, each {value, text, source}) and rewrites the block between
@@ -12,7 +13,9 @@ Rules of the block:
 - the precision of the product map is printed only from labels made by people, blind; AI-read labels appear only
   in a separate paragraph "AI reviewer (experiment, not validation)";
 - a metric whose status in validation.json is not "measured" is printed with the word "preliminary" and its n;
-- recall and F1 are printed with their number of loss points and their interval, or as "not measured yet".
+- recall and F1 are printed with their number of loss points and their interval, or as "not measured yet";
+- the two pretrained models that also look at every site (AlphaEarth tier, Dynamic World drop) get their own paragraph
+  "AI second opinion (not validation)", from results/patch_ai_evidence.csv; it never carries a label or an accuracy.
 """
 import csv
 import json
@@ -92,6 +95,8 @@ def load(root=ROOT):
         "person_labels": read_csv(res / "all_person_labels.csv"),
         "validation_points": read_csv(res / "validation_points.csv"),
         "ai_evidence": read_csv(res / "patch_ai_evidence.csv"),
+        "dw_crosscheck": json.loads((res / "dw_crosscheck.json").read_text(encoding="utf-8"))
+        if (res / "dw_crosscheck.json").exists() else None,
         "label_points": {"person": people, "ai": ai, "person_calibration": cal},
         "ai_on_types": ai_on_types,
         "person_comments": comments,
@@ -316,6 +321,38 @@ def people_fields(inp, put):
     return controls, ctl
 
 
+def ai_second_opinion(inp, put, people_by_tier=False):
+    """The paragraph on the two pretrained Google models that also look at every site (AlphaEarth tier, Dynamic
+    World drop), from results/patch_ai_evidence.csv. Never a validation: it holds no label of any kind, and it
+    points to people's precision by tier only when that exists (people_by_tier)."""
+    ev = inp.get("ai_evidence")
+    if not ev:
+        return None
+    high = [r for r in ev if r.get("ai_tier") == "high"]
+    a = sum(float(r["area"]) for r in high)
+    by_d = Counter(r["district"] for r in high)
+    where = (f"all in {next(iter(by_d))}" if len(by_d) == 1 else
+             ", ".join(f"{d} {n}" for d, n in sorted(by_d.items())) if by_d else "none in either district")
+    put("ai_second_opinion", {"patches": len(high), "of": len(ev), "ha": round(a, 2), "by_district": dict(sorted(by_d.items()))},
+        f"AlphaEarth embedding change above the stable-forest 99th percentile at {len(high)} of {len(ev)} sites, "
+        f"{ha(a)}, {where}; rule fixed before the human check (docs/scoring_plan.md amendment 17)",
+        "results/patch_ai_evidence.csv (ai_tier = high)")
+    text = (f"A second, independent model (Google's AlphaEarth Foundations satellite embeddings, which never saw our "
+            f"NDVI rule) also sees a strong change 2018→2025 at **{len(high)} of {len(ev)} sites, {ha(a)}** ({where}); "
+            f"rule fixed before the human check (`docs/scoring_plan.md`, amendment 17).")
+    thr = float((inp.get("dw_crosscheck") or {}).get("threshold", 0.10))
+    if all(r.get("dw_trees_drop") not in (None, "") for r in ev):
+        dw = [r for r in ev if float(r["dw_trees_drop"]) >= thr]
+        b = sum(float(r["area"]) for r in dw)
+        put("dw_drop_patches", len(dw), f"{len(dw)}", f"results/patch_ai_evidence.csv (dw_trees_drop >= {thr:.2f}, count)")
+        put("dw_drop_ha", round(b, 2), ha(b), f"results/patch_ai_evidence.csv (dw_trees_drop >= {thr:.2f}, sum of area)")
+        text += (f" Dynamic World (whose 2018 tree probability is also one of the tree priors of the v3 rule) shows a fall "
+                 f"of at least {thr:.2f} in tree probability from summer 2018 to summer 2025 at {len(dw)} sites ({ha(b)}).")
+    text += " Agreement between models is not accuracy; accuracy comes only from people's labels"
+    text += " (by tier: see Validation above)." if people_by_tier else "."
+    return text
+
+
 def build(inp):
     s, v, feats = inp["stats"], inp["validation"], inp["features"]
     out = {}
@@ -436,6 +473,10 @@ def build(inp):
                      + "; ".join(x["text"].split("; ", 1)[0] for x in tiers) + ".")
     if inp["hansen"]:
         lines.append(f"- Comparison with Hansen GFC: `results/hansen_comparison.csv` ({len(inp['hansen'])} rows).")
+
+    second = ai_second_opinion(inp, put, people_by_tier=bool(tiers))
+    if second:
+        lines += ["", f"**AI second opinion (not validation).** {second}"]
 
     # AI reviewer: never as validation
     ai_n = src.get("ai", 0)

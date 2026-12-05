@@ -80,6 +80,37 @@ def test_five_counts_from_the_tally(inputs):
     assert "| yes | no | unclear | yes read once | yes read twice |" in block
 
 
+def test_ai_second_opinion_from_the_evidence_file(inputs):
+    """The AlphaEarth tier and the Dynamic World drop come from results/patch_ai_evidence.csv, sit in their own
+    paragraph marked "not validation", and point to people's tier precision only when people's labels exist."""
+    v = without_people(copy.deepcopy(inputs["validation"]))
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None,
+                                 "validation_points": []})
+    ev = inputs["ai_evidence"]
+    high = [r for r in ev if r["ai_tier"] == "high"]
+    assert out["ai_second_opinion"]["value"]["patches"] == len(high) == out["ai_tier_patches"]["value"]
+    assert out["ai_second_opinion"]["value"]["ha"] == out["ai_tier_ha"]["value"]
+    assert out["dw_drop_patches"]["value"] == sum(float(r["dw_trees_drop"]) >= 0.10 for r in ev)
+    para = next(x for x in block.split("\n") if x.startswith("**AI second opinion (not validation).**"))
+    assert f"{len(high)} of {len(ev)} sites" in para and "rule fixed before the human check" in para
+    assert "by tier: see Validation above" not in para
+    assert "people confirm" not in block and "precision" not in para.lower()
+
+    # people's labels by tier exist: the Validation list carries them, the paragraph points there
+    t = v["v3_precision_by_ai_tier"]
+    t["person_labels"] = 9
+    t["high"].update({"k": 6, "n": 8, "value": 0.75, "lo": 0.4, "hi": 0.93, "status": "n_too_small", "line": "x"})
+    out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None,
+                                 "validation_points": []})
+    assert "people confirm 6 of 8 decided points in the high tier" in block.split("**AI second opinion")[0]
+    assert "by tier: see Validation above" in block
+
+
+def test_ai_second_opinion_absent_without_the_file(inputs):
+    out, block = headline.build({**inputs, "ai_evidence": None})
+    assert "AI second opinion" not in block and "ai_second_opinion" not in out
+
+
 def test_readme_block_is_replaced_in_place():
     text = "a\n<!-- numbers:start -->\nold\n<!-- numbers:end -->\nb\n"
     new = headline.replace_block(text, "NEW")
