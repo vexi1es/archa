@@ -91,3 +91,26 @@ def test_repository_tiers_and_pixels_match_the_preregistration():
     assert (cell_total("Bostanlyk"), cell_total("Zaamin"), cell_total("Bostanlyk TZ")) == (3510, 489, 5322)
     assert "Zaamin" not in px["high"]
     assert abs(out["high"]["pixels"] - 7237) <= 10
+
+
+def test_products_carry_the_ai_evidence():
+    import io
+    import json
+    import sqlite3
+    import zipfile
+
+    import shapefile
+
+    res = config.ROOT / "results"
+    ev = {r["id"]: r["ai_tier"] for r in csv.DictReader(open(res / "patch_ai_evidence.csv", encoding="utf-8"))}
+    feats = json.loads((res / "loss_patches.geojson").read_text(encoding="utf-8"))["features"]
+    assert {f["properties"]["id"]: f["properties"]["ai_tier"] for f in feats} == ev
+    assert {k: v["ai_tier"] for k, v in json.loads((res / "patch_details.json").read_text(encoding="utf-8")).items()} == ev
+    assert {r["id"]: r["ai_tier"] for r in csv.DictReader(open(res / "loss_patches.csv", encoding="utf-8"))} == ev
+    con = sqlite3.connect(res / "loss_patches.gpkg")
+    assert dict(con.execute("SELECT id, ai_tier FROM loss_patches").fetchall()) == ev
+    con.close()
+    z = zipfile.ZipFile(res / "loss_patches_shp.zip")
+    r = shapefile.Reader(shp=io.BytesIO(z.read("loss_patches.shp")), shx=io.BytesIO(z.read("loss_patches.shx")),
+                         dbf=io.BytesIO(z.read("loss_patches.dbf")), encoding="utf-8")
+    assert {rec["id"]: rec["ai_tier"] for rec in r.records()} == ev
