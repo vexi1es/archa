@@ -1,4 +1,4 @@
-"""Archa API (SPEC §14.4): one FastAPI process on 127.0.0.1, files only, no database.
+"""Archa API: one FastAPI process on 127.0.0.1, files only, no database.
 
 Run from the repository root:  python -m server            (or add --offline: cached tiles only, no Earth Engine)
 Environment: ARCHA_OFFLINE=1 never calls Earth Engine; ARCHA_DATA_DIR moves data/ (default <repo>/data);
@@ -69,7 +69,7 @@ def patches_fc():
 
 
 def units():
-    """District and protected-area outlines with canonical English names (SPEC §14.4)."""
+    """District and protected-area outlines with canonical English names."""
     fc = json.loads(AOI_FILE.read_text(encoding="utf-8"))
     d, p = [], []
     for f in fc["features"]:
@@ -106,6 +106,21 @@ TILE_LAYERS = {
     "loss_2018_2025": ("p0", ["loss"], {"min": 0, "max": 1, "palette": ["00000000", "87938B"]}, "Loss 2018→2025, NDVI only (baseline)"),
     "hansen_loss": ("hansen", None, {"min": 0, "max": 1, "palette": ["00000000", "E8590C"]}, "Hansen loss 2019–2025"),
 }
+# How a layer is rendered. A tile's look depends on it, so a change here must bump TILE_VERSION: tiles of a new
+# version go to their own cache folder (<layer>_v<n>) and their URL carries ?v=<n>, so old tiles are never reused.
+#   truecolor: bicubic resampling of the 10 m pixels (no blocks when zoomed in), a light linear stretch
+#   (6–232 of 0–255) and a mild unsharp mask; the picture stays the composite's own colours.
+#   dndvi: bicubic (a continuous value). Masks (forest, loss, Hansen) stay nearest-neighbour: each block is a 10 m
+#   (or 30 m) pixel of the product, and smoothing it would draw edges the data does not have.
+TILE_VERSION = {"truecolor_2018": 2, "truecolor_2025": 2, "dndvi_2018_2025": 2}
+TRUECOLOR_VIS = {"min": 6, "max": 232}
+
+
+def tile_dir(layer):
+    v = TILE_VERSION.get(layer, 1)
+    return TILE_CACHE / (layer if v == 1 else f"{layer}_v{v}")
+
+
 _map_urls = {}
 _lock = threading.Lock()
 
@@ -120,9 +135,19 @@ def _ee_image(layer):
         return img.selfMask(), vis
     names = [n for n in ("tuning", "bostanlyk", "zaamin") if ee.data.getInfo(f"{config.ASSET_ROOT}/{kind}_{n}")]
     parts = [ee.Image(f"{config.ASSET_ROOT}/{kind}_{n}").select(bands) for n in names]  # districts on top of the tuning zone
+    smooth = "truecolor" if kind == "truecolor" else ("dndvi" if layer.startswith("dndvi") else None)
+    if smooth == "truecolor":
+        # 0,0,0 is "no picture" in the stored composite: transparent, not black; then bicubic in the asset's own grid
+        parts = [p.updateMask(p.reduce(ee.Reducer.max()).gt(0)).resample("bicubic") for p in parts]
+    elif smooth == "dndvi":
+        parts = [p.resample("bicubic") for p in parts]
     img = ee.ImageCollection(parts).mosaic()
     if kind in ("improved", "loss_v3") or (kind == "p0" and layer.startswith(("forest", "loss"))):
         img = img.selfMask()
+    if smooth == "truecolor":
+        blur = img.convolve(ee.Kernel.gaussian(radius=3, sigma=1.5, units="pixels"))
+        img = img.add(img.subtract(blur).multiply(0.5))  # mild unsharp mask at the screen pixel
+        vis = {**vis, **TRUECOLOR_VIS}
     return img, vis
 
 
@@ -154,7 +179,7 @@ def tile(layer: str, z: int, x: int, y: int):
     global _ee_down_until, _ee_state
     if layer not in TILE_LAYERS:
         raise HTTPException(404, "unknown layer")
-    cached = TILE_CACHE / layer / str(z) / str(x) / f"{y}.png"
+    cached = tile_dir(layer) / str(z) / str(x) / f"{y}.png"
     if cached.exists():
         return FileResponse(cached, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
     if OFFLINE or time.monotonic() < _ee_down_until:
@@ -179,6 +204,58 @@ def tile(layer: str, z: int, x: int, y: int):
         return Response(status_code=204)
 
 
+# ---------- terrain (open AWS Terrain Tiles, Terrarium encoding), proxied and cached for offline use ----------
+
+TERRAIN_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+TERRAIN_MAXZOOM = 15
+TERRAIN_ATTRIBUTION = ("Terrain: Mapzen Terrain Tiles on AWS Open Data (SRTM and GMTED2010 courtesy of the U.S. Geological "
+                       "Survey, ETOPO1 courtesy of NOAA)")
+TERRAIN_DIR = "terrain_terrarium"
+_terrain_down_until = 0.0
+
+
+@app.get("/terrain/{z}/{x}/{y}.png")
+def terrain(z: int, x: int, y: int):
+    """Elevation tile for 3D view and hillshade: from the cache, else from AWS (saved), else empty (flat stays flat)."""
+    global _terrain_down_until
+    if not (0 <= z <= TERRAIN_MAXZOOM):
+        raise HTTPException(404, "zoom out of range")
+    cached = TILE_CACHE / TERRAIN_DIR / str(z) / str(x) / f"{y}.png"
+    if cached.exists():
+        return FileResponse(cached, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+    if OFFLINE or time.monotonic() < _terrain_down_until:
+        return Response(status_code=204)
+    try:
+        r = requests.get(TERRAIN_URL.format(z=z, x=x, y=y), timeout=10)
+        if r.status_code != 200 or not r.content.startswith(b"\x89PNG"):
+            raise RuntimeError(f"terrain tile status {r.status_code}")
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(r.content)
+        return Response(content=r.content, media_type="image/png")
+    except Exception:
+        _terrain_down_until = time.monotonic() + EE_RETRY_AFTER_S
+        return Response(status_code=204)
+
+
+class TileList(BaseModel):
+    layer: str
+    tiles: list[list[int]]  # [[z, x, y], ...]
+
+
+@app.post("/api/tiles/missing")
+def tiles_missing(req: TileList):
+    """How many of these tiles are not on disk, and whether the server can still fetch them (for the "not cached" note)."""
+    if req.layer == "terrain":
+        folder, live = TILE_CACHE / TERRAIN_DIR, not OFFLINE and time.monotonic() >= _terrain_down_until
+    elif req.layer in TILE_LAYERS:
+        folder, live = tile_dir(req.layer), not OFFLINE and time.monotonic() >= _ee_down_until
+    else:
+        raise HTTPException(404, "unknown layer")
+    tiles = [t for t in req.tiles[:400] if len(t) == 3]
+    missing = sum(1 for z, x, y in tiles if not (folder / str(z) / str(x) / f"{y}.png").exists())
+    return {"layer": req.layer, "total": len(tiles), "missing": missing, "live": live}
+
+
 # ---------- API ----------
 
 @app.get("/api/health")
@@ -199,7 +276,7 @@ def meta():
         "sensor": {"name": "Sentinel-2", "level": config.LEVEL, "window": "Jul–Aug", "area_crs": config.CRS,
                    "caption": f"Sentinel-2 {config.LEVEL}, Jul–Aug {config.BASE_YEAR} and {config.END_YEAR}, areas in {config.CRS}"},
         "layers": [
-            {"id": k, "title": v[3], "tiles": f"/tiles/{k}/{{z}}/{{x}}/{{y}}.png", "tileSize": 256, "minzoom": 5,
+            {"id": k, "title": v[3], "tiles": f"/tiles/{k}/{{z}}/{{x}}/{{y}}.png?v={TILE_VERSION.get(k, 1)}", "tileSize": 256, "minzoom": 5,
              "maxzoom": 16, "bounds": bounds, "legend_kind": "gradient" if k.startswith("dndvi") else "categorical",
              "legend": [], "attribution": ATTRIBUTION[0]}
             for k, v in TILE_LAYERS.items()
@@ -209,7 +286,47 @@ def meta():
         "build": build_stamp(),
         "attribution": ATTRIBUTION,
         "thresholds": stats.get("thresholds"),
+        "terrain": {"tiles": "/terrain/{z}/{x}/{y}.png", "encoding": "terrarium", "tileSize": 256, "maxzoom": TERRAIN_MAXZOOM,
+                    "attribution": TERRAIN_ATTRIBUTION},
+        "hires": _hires(),
+        "offline": OFFLINE,
     }
+
+
+def _hires():
+    """Optional high-resolution picture tab: only when both variables are set. Loaded by the browser, never cached here."""
+    url, attribution = os.environ.get("ARCHA_HIRES_TILES"), os.environ.get("ARCHA_HIRES_ATTRIBUTION")
+    if not url or not attribution:
+        return None
+    return {"tiles": url, "attribution": attribution, "maxzoom": int(os.environ.get("ARCHA_HIRES_MAXZOOM", "19"))}
+
+
+@app.get("/api/validation-points")
+def validation_points():
+    """Every point of results/validation_points.csv as GeoJSON points (label, who labelled it, map values)."""
+    path = RESULTS / "validation_points.csv"
+    if not path.exists():
+        return {"type": "FeatureCollection", "features": []}
+    feats = []
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            try:
+                lon, lat = float(r["lon"]), float(r["lat"])
+            except (KeyError, ValueError):
+                continue
+            props = {k: v for k, v in r.items() if k not in ("lon", "lat")}
+            props["id"] = r.get("point_id")
+            feats.append({"type": "Feature", "properties": props, "geometry": {"type": "Point", "coordinates": [lon, lat]}})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+@app.get("/api/alerts/latest")
+def alerts_latest():
+    """results/alerts/latest.json when the alerts check has run; 204 otherwise (the map hides the panel)."""
+    p = RESULTS / "alerts" / "latest.json"
+    if not p.exists():
+        return Response(status_code=204)
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 @app.get("/api/patches")
@@ -290,7 +407,7 @@ def _area_geom(area: ExportArea):
 
 
 def select(req: ExportRequest):
-    """SPEC §14.4: intersects the area, year inside the period, cause in the filter."""
+    """The selection rule shared with the web app: intersects the area, year inside the period, cause in the filter."""
     geom = _area_geom(req.area)
     lo, hi = int(req.period.get("from", 2019)), int(req.period.get("to", 2025))
     causes = set(req.causes or CAUSES)
@@ -299,17 +416,48 @@ def select(req: ExportRequest):
             and shape(f["geometry"]).intersects(geom)]
 
 
-CSV_FIELDS = ["id", "year", "area", "presumed_cause", "cause_detail", "cause_conf", "district", "protected_area",
+CSV_FIELDS = ["id", "year", "area", "cause_label", "cause_group", "presumed_cause", "cause_detail", "cause_conf", "district", "protected_area",
               "priority_level", "priority_score", "priority_reasons", "year_window", "year_conf", "persistence",
-              "flags", "d_ndvi", "d_nbr", "firms_count", "hansen_overlap", "hansen_year", "elev_m", "slope_deg", "lon", "lat"]
+              "flags", "d_ndvi", "d_nbr", "firms_count", "hansen_overlap", "hansen_year", "elev_m", "slope_deg",
+              "ai_tier", "ai_change", "dw_trees_drop", "lon", "lat"]
 SHP_NAMES = {"presumed_cause": "presumed_c", "cause_detail": "cause_det", "priority_level": "prio_level",
              "priority_score": "prio_score", "priority_reasons": "prio_why", "protected_area": "prot_area",
              "year_window": "year_win", "persistence": "persist", "firms_count": "firms_cnt",
-             "hansen_overlap": "hans_ovl", "hansen_year": "hans_year"}
+             "hansen_overlap": "hans_ovl", "hansen_year": "hans_year", "cause_label": "cause_lbl",
+             "cause_group": "cause_grp", "dw_trees_drop": "dw_drop"}
 # DBF column types: N = whole number, F = decimal number (length, decimals); everything else is text
 SHP_TYPES = {"year": ("N", 4, 0), "area": ("F", 12, 4), "priority_score": ("N", 3, 0), "year_conf": ("F", 6, 2),
              "d_ndvi": ("F", 8, 3), "d_nbr": ("F", 8, 3), "firms_count": ("N", 5, 0), "hansen_overlap": ("F", 6, 2),
-             "hansen_year": ("N", 4, 0), "elev_m": ("N", 6, 0), "slope_deg": ("F", 6, 1)}
+             "hansen_year": ("N", 4, 0), "elev_m": ("N", 6, 0), "slope_deg": ("F", 6, 1), "ai_change": ("F", 7, 3),
+             "dw_trees_drop": ("F", 7, 3)}
+
+
+def _xml(v):
+    return ("" if v is None else str(v)).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _site_line(p):
+    return f"{p['year']}, {p['area']} ha, {p.get('cause_label') or p.get('presumed_cause')}"
+
+
+def _kml(rows, label):
+    """Site centroids for Google Earth and field apps: name = id; year, area and presumed cause in the description."""
+    marks = []
+    for p in rows:
+        data = "".join(f'<Data name="{k}"><value>{_xml(p.get(k))}</value></Data>' for k in ("year", "area", "cause_label"))
+        marks.append(f"<Placemark><name>{_xml(p['id'])}</name><description>{_xml(_site_line(p))}. Requires a field check."
+                     f"</description><ExtendedData>{data}</ExtendedData>"
+                     f"<Point><coordinates>{p['lon']},{p['lat']},0</coordinates></Point></Placemark>")
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>'
+            f"<name>Archa sites, {_xml(label)}</name>\n" + "\n".join(marks) + "\n</Document></kml>\n")
+
+
+def _gpx(rows):
+    """Site centroids as GPX waypoints for navigation apps: name = id; year, area and presumed cause in the description."""
+    pts = [f'<wpt lat="{p["lat"]}" lon="{p["lon"]}"><name>{_xml(p["id"])}</name><desc>{_xml(_site_line(p))}</desc>'
+           f"<type>{_xml(p.get('cause_label'))}</type></wpt>" for p in rows]
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Archa" xmlns="http://www.topografix.com/GPX/1/1">\n'
+            + "\n".join(pts) + "\n</gpx>\n")
 
 
 def _shp_parts(geom):
@@ -364,6 +512,8 @@ def export(req: ExportRequest):
         w.writerows(rows)
         z.writestr("loss_patches.csv", "\ufeff" + s.getvalue())
         z.writestr("loss_by_year_district.csv", _summary_table(feats))
+        z.writestr("loss_sites.kml", _kml(rows, label))
+        z.writestr("loss_sites.gpx", _gpx(rows))
         shp, shx, dbf = io.BytesIO(), io.BytesIO(), io.BytesIO()
         with shapefile.Writer(shp=shp, shx=shx, dbf=dbf, shapeType=shapefile.POLYGON, encoding="utf-8") as sw:
             fields = [f for f in CSV_FIELDS if f not in ("lon", "lat")]
@@ -379,7 +529,8 @@ def export(req: ExportRequest):
         z.writestr("loss_patches_shp/loss_patches.prj", 'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]]')
         z.writestr("loss_patches_shp/fieldmap.json", json.dumps(SHP_NAMES, indent=1))
         z.writestr("README.txt", "Archa export\nPeriod (loss years): {}–{}\nArea: {}\nPatches: {}\nMethod version: v3 (forest lost, held two summers)\n"
-                   "Each patch is a presumed physical change from satellite evidence and requires a field check.\n\n{}\n"
+                   "Each patch is a presumed physical change from satellite evidence and requires a field check.\n"
+                   "loss_sites.kml and loss_sites.gpx hold one point per site (its centroid) for Google Earth and navigation apps.\n\n{}\n"
                    .format(lo, hi, label, len(feats), "\n".join(ATTRIBUTION)))
     buf.seek(0)
     fname = f"archa_{label}_{lo}-{hi}.zip"
