@@ -3,6 +3,8 @@ import { fmtMetric } from '../lib/format'
 
 const VERSION_LABEL: Record<string, string> = {
   baseline: 'Plain NDVI difference (task baseline)',
+  v2: 'Woody land, one summer (v2)',
+  v3: 'Archa map: forest lost, held two summers (v3)',
   improved: 'Archa map',
   hansen: 'Hansen GFC (global reference)',
 }

@@ -152,6 +152,18 @@ def cmd_process(args):
     print("stats written; units:", len(units_rows))
 
 
+def cmd_score(args):
+    from . import score
+
+    out = score.score(offline=args.offline, out_path=args.out)
+    for row in out["loss"]:
+        p, r = row["precision"], row["recall"]
+        print(f"{row['version']:9s} precision {p['value']} [{p['lo']}, {p['hi']}]  recall {r['value']} [{r['lo']}, {r['hi']}]  {row['counts']}")
+    print("agreement:", out["agreement"])
+    for line in out["limitations"]:
+        print("limit:", line)
+
+
 def cmd_serve(args):
     import subprocess
     import sys
@@ -195,11 +207,15 @@ def main():
     s.add_argument("--bostanlyk", type=int, default=11, help="points per stratum in Bostanlyk")
     s.add_argument("--seed", type=int, default=42)
     s.set_defaults(func=cmd_sample_types)
+    sc = sub.add_parser("score", help="accuracy report from the committed labels (results/validation.json)")
+    sc.add_argument("--offline", action="store_true", help="reuse labels/map_values.csv instead of sampling Earth Engine")
+    sc.add_argument("--out", type=__import__("pathlib").Path, default=None, help="write here instead of results/validation.json")
+    sc.set_defaults(func=cmd_score)
     sv = sub.add_parser("serve", help="start the local web app on 127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
     sv.set_defaults(func=cmd_serve)
     args = p.parse_args()
-    if args.cmd != "serve":
+    if args.cmd not in ("serve", "score"):
         init_ee()
     args.func(args)
 

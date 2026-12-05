@@ -95,7 +95,7 @@ export interface Stats {
 
 export interface Metric { value: number | null; lo: number | null; hi: number | null; k?: number; n?: number; status: 'measured' | 'not_measured' | 'n_too_small' }
 export interface Validation {
-  loss: { version: 'baseline' | 'improved' | 'hansen'; precision: Metric; recall: Metric; f1: Metric; counts: { correct: number; false_alarms: number; misses: number; uncertain: number } }[]
+  loss: { version: string; precision: Metric; recall: Metric; f1: Metric; counts: { correct: number; false_alarms: number; misses: number; uncertain: number } }[]
   loss_by_district: { district: string; version: string; precision: Metric; recall: Metric; f1: Metric }[]
   forest_mask: { product: string; ua: Metric; pa: Metric; f1: Metric }[]
   sparse_canopy: { product: string; missed_share: Metric }[]
@@ -103,6 +103,7 @@ export interface Validation {
   labels_csv: string
   limitations: string[]
   command: string
+  agreement?: { people_kappa_loss: number | null; people_pairs: number; ai_vs_people_kappa_loss: number | null; ai_vs_people_pairs: number; ai_vs_people_raw_agreement: number | null }
 }
 
 export type ExportArea =
