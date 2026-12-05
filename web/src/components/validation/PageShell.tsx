@@ -63,9 +63,9 @@ export function PageShell({
           )}
         >
           <motion.div
-            initial={{ opacity: 0, y: 8 }}
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={REVEAL}
+            transition={{ duration: 0.6, ease: EASE_OUT, delay: aside ? 0.07 : 0 }}
             className={cn('min-w-0', PRINT_SHOW)}
           >
             {kicker ? (
@@ -82,10 +82,11 @@ export function PageShell({
             {headerExtra}
           </motion.div>
           {aside ? (
+            // the page's one leader: the hero sketch rises first, the title follows 70 ms later
             <motion.div
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ ...REVEAL, delay: 0.06 }}
+              transition={{ duration: 0.6, ease: EASE_OUT }}
               className={cn('hidden min-w-0 lg:@4xl:block', PRINT_SHOW)}
             >
               {aside}

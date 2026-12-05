@@ -76,7 +76,7 @@ export function Segmented<T extends string>({
             className={cn(
               // focus lands on the checked option, which is the ink pill: a paper gap keeps the ring readable
               'relative h-full font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-paper',
-              pill ? 'rounded-full px-3 text-[13px]' : 'rounded-md px-2.5 text-[12.5px]',
+              pill ? 'rounded-full px-3 text-[13.5px]' : 'rounded-md px-2.5 text-[12px]',
               active ? 'text-ivory' : 'text-ink-2 hover:text-ink',
             )}
           >

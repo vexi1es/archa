@@ -79,12 +79,12 @@ export function Figure({
   const kn =
     m && ok(m.k) && ok(m.n) && m.n > 0 ? (
       <>
-        <span className="num font-semibold text-ink">{m.k}</span> of <span className="num font-semibold text-ink">{m.n}</span>{' '}
+        <span className="font-semibold text-ink tabular-nums">{m.k}</span> of <span className="font-semibold text-ink tabular-nums">{m.n}</span>{' '}
         {unit}
       </>
     ) : m && ok(m.n) && m.n > 0 ? (
       <>
-        rests on <span className="num font-semibold text-ink">{m.n}</span> {unit}
+        rests on <span className="font-semibold text-ink tabular-nums">{m.n}</span> {unit}
       </>
     ) : null;
   const big = { lg: 'text-[52px] sm:text-[60px] 2xl:text-[68px]', md: 'text-[40px] 2xl:text-[46px]', sm: 'text-[30px]' }[size];
@@ -94,9 +94,9 @@ export function Figure({
       <p className="line text-[14px] leading-5 font-bold text-ink-2 2xl:text-[15px]">{label}</p>
       {show ? (
         <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Count value={m!.value!} format={(x) => (m!.value! < 0.005 ? dec(m!.value!) : x.toFixed(2))} className={cn('num leading-none font-semibold tracking-[-0.04em] text-forest', big)} />
+          <Count value={m!.value!} format={(x) => (m!.value! < 0.005 ? dec(m!.value!) : x.toFixed(2))} className={cn('leading-none font-extrabold tracking-[-0.03em] text-forest tabular-nums', big)} />
           {hasCi ? (
-            <span className="num text-[15px] leading-6 whitespace-nowrap text-ink-2" title="95 % interval">
+            <span className="text-[15px] leading-6 whitespace-nowrap text-ink-2 tabular-nums" title="95 % interval">
               <span className="sr-only">95 % interval </span>
               {dec(m!.lo!)}–{dec(m!.hi!)}
             </span>
@@ -131,28 +131,39 @@ export function PinRow({
   label,
   className,
   muted = false,
+  columns,
 }: {
   pins: PinState[];
   size?: number;
   label: string;
   className?: string;
-  /** the controls: smaller and quieter */
+  /** quieter outlines (controls, the AI reading) */
   muted?: boolean;
+  /** a fixed grid instead of wrapping, so no row ends with an orphan */
+  columns?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, VIEWPORT);
-  const step = Math.min(0.03, 1.2 / Math.max(pins.length, 1));
+  // people's outcomes fill one by one (40 ms apart, 300 ms each); waiting pins just appear
+  const outcomes = pins.some((p) => p === 'yes' || p === 'no' || p === 'unclear');
+  const step = outcomes ? 0.04 : Math.min(0.03, 1.2 / Math.max(pins.length, 1));
   return (
-    <div ref={ref} role="img" aria-label={label} className={cn('flex flex-wrap gap-[5px] sm:gap-1.5', className)}>
+    <div
+      ref={ref}
+      role="img"
+      aria-label={label}
+      className={cn(columns ? 'grid w-max gap-[5px] sm:gap-1.5' : 'flex flex-wrap gap-[5px] sm:gap-1.5', className)}
+      style={columns ? { gridTemplateColumns: `repeat(${columns}, ${size}px)` } : undefined}
+    >
       {pins.map((p, i) => (
         <motion.span
           key={i}
           aria-hidden
           className={cn('relative block shrink-0', PRINT_SHOW)}
           style={{ width: size, height: size }}
-          initial={{ opacity: 0, y: 6, scale: 0.85 }}
+          initial={outcomes ? { opacity: 0, scale: 0.6 } : { opacity: 0, y: 6, scale: 0.85 }}
           animate={inView ? { opacity: 1, y: 0, scale: 1 } : undefined}
-          transition={{ duration: DUR.panel + 0.06, ease: EASE_OUT, delay: 0.1 + i * step }}
+          transition={{ duration: outcomes ? 0.3 : DUR.panel + 0.06, ease: EASE_OUT, delay: 0.1 + i * step }}
         >
           <svg viewBox="0 0 48 48" className="absolute inset-0 size-full overflow-visible">
             <circle
@@ -222,7 +233,7 @@ export function CountTiles({ items, className }: { items: { label: string; value
     <dl className={cn('grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:@4xl:grid-cols-5', className)}>
       {items.map((it) => (
         <div key={it.label} className={cn('flex min-h-[92px] min-w-0 flex-col justify-between rounded-2xl px-4 pt-3.5 pb-3.5', it.accent ? 'bg-signal' : 'bg-sage')}>
-          <dd className="num text-[30px] leading-none font-semibold tracking-[-0.04em] text-ink 2xl:text-[34px]">
+          <dd className="text-[30px] leading-none font-extrabold tracking-[-0.03em] text-ink tabular-nums">
             {ok(it.value) ? <Count value={it.value} /> : '–'}
           </dd>
           <dt className="mt-2 flex min-w-0 items-center gap-2 text-[13px] leading-5 font-semibold text-ink-2" title={it.label}>
@@ -251,14 +262,14 @@ export function StepFlow({ steps }: { steps: Step[] }) {
       {/* the line: across on wide screens, down on narrow ones */}
       <motion.span
         aria-hidden
-        className={cn('absolute top-[22px] right-[12%] left-[22px] hidden h-[3px] origin-left rounded-full bg-signal lg:@4xl:block', PRINT_SHOW)}
+        className={cn('absolute top-[22px] right-[calc(25%-38px)] left-[22px] hidden h-[3px] origin-left rounded-full bg-forest/30 lg:@4xl:block', PRINT_SHOW)}
         initial={{ scaleX: 0 }}
         animate={inView ? { scaleX: 1 } : undefined}
         transition={{ duration: per * steps.length, ease: 'linear', delay: 0.1 }}
       />
       <motion.span
         aria-hidden
-        className={cn('absolute top-[22px] bottom-10 left-[21px] w-[3px] origin-top rounded-full bg-signal lg:@4xl:hidden', PRINT_SHOW)}
+        className={cn('absolute top-[22px] bottom-10 left-[21px] w-[3px] origin-top rounded-full bg-forest/30 lg:@4xl:hidden', PRINT_SHOW)}
         initial={{ scaleY: 0 }}
         animate={inView ? { scaleY: 1 } : undefined}
         transition={{ duration: per * steps.length, ease: 'linear', delay: 0.1 }}

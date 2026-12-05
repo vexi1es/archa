@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { CommandBlock } from '@/components/validation/CommandBlock';
 import {
   CountTiles,
+  Count,
   Figure,
   Inline,
   ok,
@@ -127,7 +128,7 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
               <p className="text-[15px] font-bold text-ink">
                 <Num>{s.controls}</Num> controls
               </p>
-              <PinRow className="mt-3" size={20} muted pins={Array(s.controls).fill('open')} label={`${s.controls} control points`} />
+              <PinRow className="mt-3" columns={7} muted pins={Array(s.controls).fill('open')} label={`${s.controls} control points`} />
             </div>
           </div>
           <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
@@ -233,7 +234,7 @@ function SoFar({ v, h }: { v: ValidationFull; h: Headline | undefined }) {
         className="grid-cols-3 sm:grid-cols-3 lg:@4xl:grid-cols-3"
         items={[
           { label: 'In the map', value: num('labels_person_points') ?? v.label_source?.person ?? 0 },
-          { label: 'Forest or not', value: types },
+          { label: 'Forest', value: types },
           { label: 'Calibration', value: num('labels_person_calibration_points') },
         ]}
       />
@@ -265,7 +266,7 @@ function TierPlan({ v, p }: { v: ValidationFull; p: People | undefined }) {
             {k === 'high' ? 'Strong change in satellite embeddings' : 'Weak change'}
           </p>
           <p className={cn('mt-2 text-[40px] leading-none font-semibold tracking-[-0.04em]', k === 'high' ? 'text-ivory' : 'text-forest')}>
-            <span className="num">{ha(t[k]?.pixels)}</span> <span className="text-[20px] tracking-normal">ha of the map</span>
+            <span className="font-extrabold tracking-[-0.03em] tabular-nums">{ha(t[k]?.pixels)}</span> <span className="text-[20px] tracking-normal">ha of the map</span>
           </p>
           <p className={cn('mt-3 text-[14.5px] leading-6', k === 'high' ? 'text-ivory/80' : 'text-ink-2')}>
             {k === 'high'
@@ -343,7 +344,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
   // the unit of the validation is the random point (a 10 m pixel), as pre-registered; sites only as a side note
   const k = prec && ok(prec.k) && ok(prec.n) ? prec.k : five ? five.yes : null;
   const n = prec && ok(prec.k) && ok(prec.n) ? prec.n : five ? five.yes + five.no : null;
-  const title = k !== null && n ? `${k} of ${n} points confirmed by people` : 'Checked by people, blind';
+  const title = 'Checked by people, blind';
   void h;
   return (
     <PageShell
@@ -378,6 +379,25 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
       finePrint={<SourceLine />}
     >
       <Reveal>
+        {k !== null && n ? (
+          // the page's one big number, in the pre-registered unit: points
+          <div className="mb-6 min-w-0">
+            <p className="text-[48px] leading-none font-extrabold tracking-[-0.035em] text-forest tabular-nums sm:text-[56px]">
+              <Count value={k} />
+              <span className="ml-[0.2em] text-[0.42em] font-bold tracking-[-0.01em] text-ink-2">
+                of <span className="tabular-nums">{n}</span> points confirmed
+              </span>
+            </p>
+            {prec && ok(prec.value) && ok(prec.lo) && ok(prec.hi) ? (
+              <p className="mt-2.5 text-[15px] leading-6 text-ink-2">
+                Precision by area <span className="font-bold text-ink tabular-nums">{dec(prec.value)}</span>, 95 % interval{' '}
+                <span className="tabular-nums">
+                  {dec(prec.lo)}–{dec(prec.hi)}
+                </span>
+              </p>
+            ) : null}
+          </div>
+        ) : null}
         {pins.length ? (
           <>
             <PinRow pins={pins} label={`${pins.length} points inside the map`} />
@@ -390,9 +410,9 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
           </>
         ) : null}
         <div className="mt-10 grid gap-5 lg:@4xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:@4xl:items-stretch">
-          <Panel className="bg-signal">
+          <Panel>
             <Figure
-              size="lg"
+              size="md"
               label="Precision of the map, by area"
               metric={prec}
               note={
@@ -656,5 +676,5 @@ function SourceLine() {
 }
 
 function Num({ children }: { children: ReactNode }) {
-  return <span className="num">{children}</span>;
+  return <span className="tabular-nums">{children}</span>;
 }

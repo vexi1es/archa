@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 const STEP = 0.12;
 
 function Num({ children }: { children: ReactNode }) {
-  return <span className="num">{children}</span>;
+  return <span className="tabular-nums">{children}</span>;
 }
 
 export function Story({ base, last }: { base: number; last: number }) {

@@ -358,10 +358,10 @@ function MapLegend({ meta }: { meta: Meta }) {
   const colors = yearPalette(years, meta);
 
   return (
-    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3', GLASS)}>
+    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3 max-sm:w-auto max-sm:p-1.5', GLASS)}>
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
-        <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13px] font-semibold text-ink">
+        <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13.5px] font-semibold text-ink">
           Loss sites
         </label>
         <Segmented<ColorBy>
@@ -386,7 +386,8 @@ function MapLegend({ meta }: { meta: Meta }) {
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
-            className="overflow-hidden"
+            // phones: the legend is one 36 px row (the year bars under the map carry the same colours)
+            className="overflow-hidden max-sm:hidden"
           >
             <div className="pt-2.5">
               {colorBy === 'year' ? (
@@ -420,7 +421,7 @@ function MapLegend({ meta }: { meta: Meta }) {
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
             className="mt-3 border-t pt-2.5"
           >
-            <p className="line mb-1.5 text-[12.5px] font-semibold text-ink" title={overlay.title}>
+            <p className="line mb-1.5 text-[12px] font-semibold text-ink" title={overlay.title}>
               {overlay.title}
             </p>
             <LayerLegend layer={overlay} />
@@ -459,8 +460,9 @@ function Caption({ meta }: { meta: Meta }) {
   const caption = meta.sensor?.caption?.trim();
   if (!caption) return null;
   return (
-    <div className={cn('absolute bottom-3 left-3 max-w-[calc(100%-300px)] rounded-full px-3 py-1', GLASS, 'max-md:max-w-[calc(100%-1.5rem)]')}>
-      <p className="line text-[11.5px] font-medium text-ink-2" title={caption}>
+    <div className={cn('absolute bottom-3 left-3 max-w-[calc(100%-300px)] rounded-full px-3 py-1', GLASS, 'max-md:max-w-[calc(100%-4.5rem)] max-md:rounded-xl')}>
+      {/* phones: the caption wraps instead of being cut */}
+      <p className="line text-[11px] font-medium text-ink-2 max-md:whitespace-normal" title={caption}>
         {caption}
       </p>
     </div>
@@ -533,7 +535,7 @@ function PointsLegend() {
   );
   return (
     <div className="mt-3 border-t pt-2.5">
-      <p className="line mb-1.5 text-[12.5px] font-semibold text-ink">Validation points: loss on the ground?</p>
+      <p className="line mb-1.5 text-[12px] font-semibold text-ink">Validation points: loss on the ground?</p>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2">
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'person')}yes</li>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.no, 'person')}no</li>

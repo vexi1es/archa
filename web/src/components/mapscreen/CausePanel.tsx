@@ -141,7 +141,7 @@ export function CausePanel() {
       {failed ? (
         <motion.p
           role="alert"
-          className="mt-1 flex items-center gap-2 text-[13px] text-ink-2"
+          className="mt-1 flex items-center gap-2 text-[13.5px] text-ink-2"
           initial={reduce ? false : { opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: DUR.panel, ease: EASE_OUT }}

@@ -4,7 +4,7 @@ import { isHatch, isYearLegend, layerLegend } from '@/map/layers';
 
 export function LayerLegend({ layer }: { layer: LayerInfo }) {
   const { items, kind } = layerLegend(layer);
-  if (!items.length) return <p className="text-[11.5px] text-ink-3">No legend from the server</p>;
+  if (!items.length) return <p className="text-[12px] text-ink-3">No legend from the server</p>;
   if (isYearLegend(items)) return <YearRamp items={items.map((i) => ({ color: i.color, label: i.label || i.value }))} />;
   if (kind === 'gradient') return <Gradient items={items} />;
   return (

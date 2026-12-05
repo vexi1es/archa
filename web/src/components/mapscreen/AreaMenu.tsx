@@ -164,7 +164,7 @@ function Item({
       {Icon ? <Icon className="size-4 shrink-0 text-ink-3" aria-hidden /> : null}
       <span className="min-w-0 flex-1">
         <span className="line block">{children}</span>
-        {hint ? <span className="line block text-[11.5px] font-normal text-ink-3">{hint}</span> : null}
+        {hint ? <span className="line block text-[12px] font-normal text-ink-3">{hint}</span> : null}
       </span>
       {active ? (
         <span className="grid size-5 shrink-0 place-items-center rounded-full bg-signal text-ink" aria-hidden>

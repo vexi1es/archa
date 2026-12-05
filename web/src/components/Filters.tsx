@@ -24,9 +24,9 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
           Loss years
         </h3>
         {/* the brief's form on one line: "Loss years 2021–2025 (summers 2020→2025)" */}
-        <span className="num line text-[13px] font-semibold text-ink" aria-live="polite">
+        <span className="num line text-[13.5px] font-semibold text-ink" aria-live="polite">
           {formatPeriod(period)}{' '}
-          <span className="text-[11.5px] font-normal text-ink-3">(summers {formatSummers(period)})</span>
+          <span className="text-[12px] font-normal text-ink-3">(summers {formatSummers(period)})</span>
         </span>
       </div>
       <Slider.Root

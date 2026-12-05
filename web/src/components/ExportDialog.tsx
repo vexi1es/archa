@@ -109,7 +109,7 @@ export function ExportDialog() {
             <DialogTitle className="text-[20px] leading-6 font-extrabold tracking-[-0.01em] text-ink">
               Export loss sites
             </DialogTitle>
-            <DialogDescription className="text-[13px] leading-5 text-ink-2">
+            <DialogDescription className="text-[13.5px] leading-5 text-ink-2">
               One zip: the sites as GeoJSON, Shapefile and CSV, with a summary, attribution and metadata.
             </DialogDescription>
           </div>
@@ -184,7 +184,7 @@ function ExportBody({ onDone }: { onDone: () => void }) {
         <div className="px-6 pt-3.5" aria-live="polite">
           {/* one line of a fixed minimum height, so the block keeps its size between counting, count and none */}
           {sel.error ? (
-            <p className="flex min-h-[34px] items-center gap-2.5 text-[13px] leading-5 text-ink">
+            <p className="flex min-h-[34px] items-center gap-2.5 text-[13.5px] leading-5 text-ink">
               <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
               <span className="min-w-0 flex-1 break-words" title={errorMessage(sel.error)}>
                 Couldn't count the sites. {plainError(sel.error)}
@@ -209,7 +209,7 @@ function ExportBody({ onDone }: { onDone: () => void }) {
               <span className="line min-w-0 text-[15px] font-bold text-ink">
                 {count === 1 ? 'site' : 'sites'} will be exported
               </span>
-              <span className="num ml-auto shrink-0 pl-2 text-[13px] text-ink-2">{formatArea(sel.summary.areaHa)}</span>
+              <span className="num ml-auto shrink-0 pl-2 text-[13.5px] text-ink-2">{formatArea(sel.summary.areaHa)}</span>
             </p>
           ) : (
             <p className="flex min-h-[34px] items-center text-[13.5px] leading-5 font-semibold text-ink-2">
@@ -227,7 +227,7 @@ function ExportBody({ onDone }: { onDone: () => void }) {
               className="mt-3 flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/[0.06] p-3"
             >
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-              <p className="min-w-0 flex-1 text-[13px] leading-5 break-words text-ink" title={errorMessage(exporter.error)}>
+              <p className="min-w-0 flex-1 text-[13.5px] leading-5 break-words text-ink" title={errorMessage(exporter.error)}>
                 {/* a 422 carries the server's own words about the request; the rest get a plain sentence */}
                 {exporter.error instanceof ApiError && exporter.error.status === 422
                   ? plainError(exporter.error)
@@ -251,14 +251,14 @@ function ExportBody({ onDone }: { onDone: () => void }) {
           <Button
             variant="ghost"
             onClick={onDone}
-            className="h-10 rounded-xl px-4 text-[14px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
+            className="h-10 rounded-xl px-4 text-[13.5px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
           >
             Cancel
           </Button>
           <Button
             onClick={run}
             disabled={!canExport}
-            className="h-10 min-w-[148px] gap-2 rounded-xl px-4 text-[14px] font-bold duration-(--duration-hover) ease-out active:scale-[0.98]"
+            className="h-10 min-w-[148px] gap-2 rounded-xl px-4 text-[13.5px] font-bold duration-(--duration-hover) ease-out active:scale-[0.98]"
           >
             {exporter.isPending ? (
               <LoaderCircle className="size-[18px] animate-spin" aria-hidden />

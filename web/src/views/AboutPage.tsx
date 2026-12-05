@@ -24,7 +24,7 @@ const BONE = 'bg-ink/[0.06]';
 type Thresholds = { forest_ndvi?: number; loss_dndvi?: number; level?: string };
 
 function Num({ children }: { children: ReactNode }) {
-  return <span className="num">{children}</span>;
+  return <span className="tabular-nums">{children}</span>;
 }
 
 /** Ranges like "July–August" never break at their dash. */

@@ -96,7 +96,7 @@ export const PrioritySection = memo(function PrioritySection({ p }: { p: PatchPr
             <motion.li
               key={i}
               {...rise(i)}
-              className="flex h-7 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13px] leading-5"
+              className="flex h-7 min-w-0 items-center gap-3 border-t border-ink/[0.07] text-[13.5px] leading-5"
             >
               <CutText text={r.label} className="min-w-0 flex-1 text-ink-2" />
               {r.points ? <span className="num shrink-0 font-medium text-ink">{r.points}</span> : null}
@@ -144,13 +144,13 @@ export const CauseSection = memo(function CauseSection({
         <Sketch name={sketch} size={56} />
         <div className="min-w-0 flex-1">
           {/* the cause as we state it; the task's own class stays visible, small */}
-          <p className="text-[16px] leading-[22px] font-extrabold text-balance text-ink">{causeLabel(p)}</p>
-          {conf ? <p className="line text-[12.5px] leading-5 text-ink-3">{conf}</p> : null}
+          <p className="text-[15px] leading-[22px] font-extrabold text-balance text-ink">{causeLabel(p)}</p>
+          {conf ? <p className="line text-[12px] leading-5 text-ink-3">{conf}</p> : null}
         </div>
       </div>
 
       <div className="mt-5 mb-2 flex h-5 min-w-0 items-center gap-3">
-        <h4 className="line min-w-0 flex-1 text-[12.5px] font-bold text-ink-2">Conditions checked</h4>
+        <h4 className="line min-w-0 flex-1 text-[12px] font-bold text-ink-2">Conditions checked</h4>
         {checks?.length ? (
           <span className="shrink-0 text-[12px] text-ink-3">
             <span className="num">{met}</span> of <span className="num">{checks.length}</span> met
@@ -197,7 +197,7 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
         <motion.li
           key={i}
           {...rise(i)}
-          className="flex h-8 min-w-0 items-center gap-2.5 border-t border-ink/[0.07] text-[13px] first:border-t-0"
+          className="flex h-8 min-w-0 items-center gap-2.5 border-t border-ink/[0.07] text-[13.5px] first:border-t-0"
         >
           <span
             aria-hidden
@@ -216,7 +216,7 @@ function Checklist({ items }: { items: ChecklistItem[] }) {
               className={cn('min-w-0 flex-1', c.passed ? 'text-ink' : 'text-ink-3')}
             />
           </span>
-          <span className={cn('num shrink-0 text-[12.5px]', c.passed ? 'text-ink' : 'text-ink-3')}>
+          <span className={cn('num shrink-0 text-[12px]', c.passed ? 'text-ink' : 'text-ink-3')}>
             {typographicMinus(String(c.value ?? '—'))}
           </span>
         </motion.li>
@@ -270,7 +270,7 @@ export function HansenSection({ p }: { p: PatchProps }) {
           ]}
         />
       ) : (
-        <p className="flex h-8 items-center text-[13px] leading-5 text-ink-2">No Hansen loss here</p>
+        <p className="flex h-8 items-center text-[13.5px] leading-5 text-ink-2">No Hansen loss here</p>
       )}
     </Section>
   );
@@ -308,10 +308,10 @@ export function AiEvidenceSection({ p }: { p: PatchProps }) {
     >
       <div className="rounded-xl bg-sage/70 px-3 py-2.5">
         {p.ai_tier ? (
-          <motion.p {...rise(0)} className="text-[13px] leading-5 text-ink">
+          <motion.p {...rise(0)} className="text-[13.5px] leading-5 text-ink">
             <span
               className={cn(
-                'mr-2 inline-flex h-5 items-center rounded-full px-2 align-[1px] text-[11.5px] font-bold',
+                'mr-2 inline-flex h-5 items-center rounded-full px-2 align-[1px] text-[12px] font-bold',
                 strong ? 'bg-signal text-ink' : 'border border-ink/25 text-ink-2',
               )}
             >
@@ -322,7 +322,7 @@ export function AiEvidenceSection({ p }: { p: PatchProps }) {
           </motion.p>
         ) : null}
         {drop !== null ? (
-          <motion.p {...rise(1)} className="mt-1.5 text-[13px] leading-5 text-ink-2">
+          <motion.p {...rise(1)} className="mt-1.5 text-[13.5px] leading-5 text-ink-2">
             Dynamic World tree probability: <span className="num font-semibold text-ink">{typographicMinus((-drop).toFixed(2))}</span> (summer
             2018→2025)
           </motion.p>
@@ -373,13 +373,13 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
     else toast.error("Couldn't copy the coordinates", { description: text });
   };
   const link =
-    'flex h-9 min-w-0 items-center gap-2 rounded-xl border border-ink/15 bg-paper px-3 text-[13px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/25 hover:bg-sage [&_svg]:size-4 [&_svg]:shrink-0';
+    'flex h-9 min-w-0 items-center gap-2 rounded-xl border border-ink/15 bg-paper px-3 text-[13.5px] font-semibold text-ink transition-colors duration-(--duration-hover) hover:border-ink/25 hover:bg-sage [&_svg]:size-4 [&_svg]:shrink-0';
   return (
     <Section title="On the ground" tour="ground">
       {chips.length ? (
         <ul aria-label="Risks for the visit" className="mb-2.5 flex flex-wrap gap-1.5">
           {chips.map((c, i) => (
-            <motion.li key={c} {...rise(i)} className="flex h-7 items-center gap-1.5 rounded-full bg-[#f6dccb] px-2.5 text-[12.5px] font-semibold text-[#7a2e0b]">
+            <motion.li key={c} {...rise(i)} className="flex h-7 items-center gap-1.5 rounded-full bg-[#f6dccb] px-2.5 text-[12px] font-semibold text-[#7a2e0b]">
               <TriangleAlert className="size-3.5" aria-hidden />
               {c}
             </motion.li>
@@ -392,7 +392,7 @@ export function GroundSection({ p, centre }: { p: PatchProps; centre: [number, n
           <a href={waybackUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer" className={cn(link, 'col-span-2')}>
             <History aria-hidden />
             <span className="line min-w-0 flex-1">High-resolution history</span>
-            <span className="shrink-0 text-[11.5px] font-medium text-ink-3">Esri Wayback</span>
+            <span className="shrink-0 text-[12px] font-medium text-ink-3">Esri Wayback</span>
           </a>
           <a href={navigateUrl(centre[0], centre[1])} target="_blank" rel="noopener noreferrer" className={link}>
             <Navigation aria-hidden />

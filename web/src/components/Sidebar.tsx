@@ -8,7 +8,7 @@ import { useMeta } from '@/api/client';
 import { MockBadge } from '@/components/MockBadge';
 import { SCENE } from '@/components/sketch';
 import { PILL } from '@/lib/motion';
-import { ROUTES, useRoute, type Route } from '@/lib/route';
+import { ROUTES, usePassportId, useRoute, type Route } from '@/lib/route';
 import { cn } from '@/lib/utils';
 
 const ICONS: Record<Route, LucideIcon> = { map: MapIcon, validation: BadgeCheck, data: Download, about: Info };
@@ -25,6 +25,8 @@ const ITEM =
 
 export function Sidebar() {
   const route = useRoute();
+  // the passport is a page of its own: no screen is marked as current
+  const passport = usePassportId();
 
   return (
     <aside
@@ -41,7 +43,7 @@ export function Sidebar() {
 
       <nav aria-label="Screens" className="mt-9 flex flex-col gap-1 px-3 max-lg:mt-0 max-lg:flex-row max-lg:px-0">
         {ROUTES.map((r) => {
-          const active = route === r.id;
+          const active = route === r.id && !passport;
           const Icon = ICONS[r.id];
           return (
             <a

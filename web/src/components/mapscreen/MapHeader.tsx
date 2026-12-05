@@ -48,14 +48,14 @@ export function MapHeader() {
   return (
     <header className="flex min-w-0 shrink-0 flex-col">
       <div className="flex h-9 min-w-0 items-center gap-2">
-        <p className="line min-w-0 flex-1 text-[14px] font-semibold text-ink-2" title={where}>
+        <p className="line min-w-0 flex-1 text-[13.5px] font-semibold text-ink-2" title={where}>
           {where}
         </p>
         {changed && !empty ? (
           <Button
             variant="ghost"
             onClick={() => resetFilters([...years])}
-            className="h-9 rounded-full px-3 text-[13px] font-semibold text-ink-2 hover:text-ink"
+            className="h-9 rounded-full px-3 text-[13.5px] font-semibold text-ink-2 hover:text-ink"
           >
             <RotateCcw aria-hidden />
             Reset filters

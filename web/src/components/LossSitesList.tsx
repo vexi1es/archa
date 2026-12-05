@@ -124,10 +124,10 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
     <div data-tour="sites-list" className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pt-3 pb-2.5">
         <div className="flex items-baseline gap-2">
-          <h2 id="sites-title" className="text-[19px] leading-7 font-extrabold tracking-[-0.01em] text-ink">
+          <h2 id="sites-title" className="text-[20px] leading-7 font-extrabold tracking-[-0.01em] text-ink">
             Sites to check
           </h2>
-          {!sel.isLoading && !sel.error ? <span className="num text-[13px] text-ink-3">{formatInt(total)}</span> : null}
+          {!sel.isLoading && !sel.error ? <span className="num text-[13.5px] text-ink-3">{formatInt(total)}</span> : null}
         </div>
         <OneLine
           text="Sorted by area, largest first. Priority is a label, not a ranking."
@@ -187,7 +187,7 @@ export function LossSitesList({ hidden = false }: { hidden?: boolean }) {
               ))}
             </AnimatePresence>
             {total > MAX_ROWS ? (
-              <li role="presentation" className="px-3 py-3 text-[12.5px] text-ink-3">
+              <li role="presentation" className="px-3 py-3 text-[12px] text-ink-3">
                 Top <span className="num">{formatInt(MAX_ROWS)}</span> of <span className="num">{formatInt(total)}</span> shown.
                 Narrow the period or the area to see the rest.
               </li>

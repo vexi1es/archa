@@ -29,8 +29,8 @@ export default function DataPage() {
       lead={
         q.data ? (
           <p>
-            Every file behind the map, <span className="num">{items.length}</span> files,{' '}
-            <span className="num">{formatBytes(total)}</span> in all. Reuse them freely with credit.
+            Every file behind the map, <span className="tabular-nums">{items.length}</span> files,{' '}
+            <span className="tabular-nums">{formatBytes(total)}</span> in all. Reuse them freely with credit.
           </p>
         ) : (
           <p>Every file behind the map, free to reuse with credit.</p>
@@ -94,14 +94,14 @@ function FileList({ rows }: { rows: DownloadItem[] }) {
               </p>
               <p className="line text-[13px] leading-5 text-ink-3" title={`${r.path}. ${r.note}`}>
                 <span className="sm:hidden">
-                  <span className="num">{formatBytes(r.bytes)}</span>, {r.licence}
+                  <span className="tabular-nums">{formatBytes(r.bytes)}</span>, {r.licence}
                 </span>
                 <span className="max-sm:hidden">
                   <span className="num">{r.path}</span>, {r.note}
                 </span>
               </p>
             </div>
-            <span className="num w-16 shrink-0 text-right text-[13.5px] text-ink-2 max-sm:hidden">
+            <span className="w-16 shrink-0 text-right text-[13.5px] text-ink-2 tabular-nums max-sm:hidden">
               {r.approx ? '≈' : ''}
               {formatBytes(r.bytes)}
             </span>

@@ -1,7 +1,7 @@
 // Site passport for inspectors: one printable A4 page per site, opened at #/site/<id>/passport (the card links
 // here). Facts come from GET /api/patches/<id> and /api/meta; the pictures are the server's true-colour tiles.
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer, TriangleAlert } from 'lucide-react';
 import { useMeta, usePatchDetail } from '@/api/client';
 import type { PatchProps } from '@/api/types';
 import { TileSnapshot, pickZoom } from '@/components/passport/TileSnapshot';
@@ -36,10 +36,11 @@ function Chip({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <span
       className={cn(
-        'inline-flex h-7 items-center rounded-full px-3 text-[12.5px] font-bold whitespace-nowrap',
-        on ? 'bg-signal text-ink' : 'bg-sage text-ink-3',
+        'inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold whitespace-nowrap',
+        on ? 'bg-sage text-ink' : 'text-ink-3 ring-1 ring-ink/15',
       )}
     >
+      {on ? <TriangleAlert className="size-3.5 text-[#b4570f]" aria-hidden /> : null}
       {children}
     </span>
   );
