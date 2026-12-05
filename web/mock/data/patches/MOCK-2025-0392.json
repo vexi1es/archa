@@ -1,0 +1,60 @@
+{
+  "feature": {
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[69.969205,41.484311],[69.969181,41.484046],[69.969722,41.483627],[69.970084,41.483512],[69.970667,41.48364],[69.970506,41.483999],[69.969974,41.484333],[69.969579,41.484336],[69.969205,41.484311]]]
+    },
+    "properties": {
+      "id": "MOCK-2025-0392",
+      "year": 2025,
+      "area": 0.7496,
+      "presumed_cause": "fire",
+      "district": "Bostanlyk",
+      "protected_area": "Ugam-Chatkal National Park",
+      "slope_deg": 10.6,
+      "dist_water_m": 2121.7,
+      "dist_road_m": 1769.1,
+      "elev_m": 2071,
+      "northness": -0.51,
+      "priority_score": 3,
+      "priority_level": "Medium",
+      "priority_reasons": "protected area +2; year ≥ 2023 +1",
+      "year_window": "2024-07..2025-08",
+      "year_conf": 0.88,
+      "persistence": "unconfirmed",
+      "month_window": null,
+      "cause_detail": null,
+      "cause_conf": "medium",
+      "ndvi_before": 0.7,
+      "ndvi_after": 0.45,
+      "d_ndvi": -0.25,
+      "d_nbr": -0.5,
+      "d_ndbi": 0.08,
+      "d_brightness": -0.05,
+      "firms_count": 1,
+      "firms_nearest_date": "2024-09-18",
+      "hansen_overlap": 0,
+      "hansen_year": null,
+      "n_obs_min": 7,
+      "method_version": "0.1.0"
+    }
+  },
+  "series": [
+    { "year": 2018, "ndvi": 0.726, "nbr": 0.453, "n_obs": 6 },
+    { "year": 2019, "ndvi": 0.689, "nbr": 0.481, "n_obs": 7 },
+    { "year": 2020, "ndvi": 0.702, "nbr": 0.45, "n_obs": 8 },
+    { "year": 2021, "ndvi": 0.726, "nbr": 0.44, "n_obs": 5 },
+    { "year": 2022, "ndvi": 0.695, "nbr": 0.462, "n_obs": 9 },
+    { "year": 2023, "ndvi": 0.68, "nbr": 0.425, "n_obs": 8 },
+    { "year": 2024, "ndvi": 0.7, "nbr": 0.451, "n_obs": 7 },
+    { "year": 2025, "ndvi": 0.45, "nbr": -0.049, "n_obs": 8 }
+  ],
+  "break_year": 2025,
+  "checklist": [
+    { "rule": "dNBR ≥ 0.27", "passed": true, "value": "0.50" },
+    { "rule": "FIRMS hotspot within 1 km", "passed": true, "value": "1" },
+    { "rule": "ΔNDVI ≤ −0.15", "passed": true, "value": "−0.25" },
+    { "rule": "Persists next summer", "passed": false, "value": "no 2026 data" }
+  ]
+}

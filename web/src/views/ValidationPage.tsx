@@ -1,91 +1,155 @@
-import { useValidation } from '../api/client'
-import { fmtMetric } from '../lib/format'
+// Validation screen (brief §3.4): only numbers from the run files (GET /api/validation).
+// Missing numbers read "not measured" or "n too small", never a bare 0. Every block has its three
+// states: loading (skeleton under its heading), empty with a reason, error with Retry (the whole
+// request, or a block that cannot render its data).
+import type { ReactNode } from 'react';
+import { RotateCw } from 'lucide-react';
+import type { Validation } from '@/api/types';
+import { useValidation } from '@/api/client';
+import { EmptyState, ErrorState, LoadingState } from '@/components/States';
+import { Button } from '@/components/ui/button';
+import { CommandBlock } from '@/components/validation/CommandBlock';
+import { Limitations } from '@/components/validation/Limitations';
+import { BlockBoundary, FadeIn, PageSection, PageShell } from '@/components/validation/PageShell';
+import { SparseCanopySentence } from '@/components/validation/SparseCanopy';
+import { CountsTable, DistrictTable, ForestMaskTable, LossTable } from '@/components/validation/tables';
+import { asList, finite } from '@/components/validation/metric';
 
-const VERSION_LABEL: Record<string, string> = {
-  baseline: 'Plain NDVI difference (task baseline)',
-  improved: 'Archa map',
-  hansen: 'Hansen GFC (global reference)',
-}
+const TITLE = 'Validation';
 
 export default function ValidationPage() {
-  const q = useValidation()
-  if (q.isLoading) return <div className="state">Loading validation…</div>
-  if (q.isError || !q.data) return <div className="state err">Could not load validation results.</div>
-  const v = q.data
+  const q = useValidation();
+  const retry = () => void q.refetch();
+  const v: Validation | null = q.data && typeof q.data === 'object' ? q.data : null;
+
+  if (!v && q.isError && !q.isFetching) {
+    return (
+      <PageShell title={TITLE}>
+        <ErrorState title="Couldn't load the validation results" error={q.error} onRetry={retry} />
+      </PageShell>
+    );
+  }
+
+  if (!v && q.isSuccess) {
+    return (
+      <PageShell title={TITLE}>
+        <EmptyState
+          title="No validation results"
+          reason="The server returned an empty validation file for this run."
+          action={
+            <Button variant="outline" size="sm" onClick={retry}>
+              <RotateCw aria-hidden />
+              Retry
+            </Button>
+          }
+        />
+      </PageShell>
+    );
+  }
+
+  // Loading keeps the section headings in place, so the page does not jump when the numbers arrive.
+  const body = (label: string, render: (v: Validation) => ReactNode, rows = 3) =>
+    v ? (
+      <BlockBoundary label={label} onRetry={retry}>
+        <FadeIn>{render(v)}</FadeIn>
+      </BlockBoundary>
+    ) : (
+      <LoadingState rows={rows} label={`Loading ${label}`} />
+    );
+
   return (
-    <div className="pagewrap">
-      <div className="page">
-        <h1>Can you trust the map?</h1>
-        <p className="muted">
-          Teammates labelled stratified sample points blind, from high-resolution image history, without our map, Hansen or NDVI open.
-          Precision, recall and F1 use stratified estimators (Stehman 2014) with 95% bootstrap intervals; raw counts are shown next to them.
-          A sample estimate is not the accuracy of every pixel in the districts.
-        </p>
-        <h2>Loss 2018 → 2025 · n = {v.n_points}</h2>
-        <table className="t">
-          <thead>
-            <tr><th>Map</th><th>Precision</th><th>Recall</th><th>F1</th><th>False alarms</th><th>Misses</th><th>Uncertain</th></tr>
-          </thead>
-          <tbody>
-            {v.loss.map((r) => (
-              <tr key={r.version}>
-                <td>{VERSION_LABEL[r.version] ?? r.version}</td>
-                <td className="num">{fmtMetric(r.precision)}</td>
-                <td className="num">{fmtMetric(r.recall)}</td>
-                <td className="num">{fmtMetric(r.f1, false)}</td>
-                <td className="num">{r.counts.false_alarms}</td>
-                <td className="num">{r.counts.misses}</td>
-                <td className="num">{r.counts.uncertain}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {v.loss_by_district.length > 0 && (
-          <>
-            <h2>By district</h2>
-            <table className="t">
-              <thead><tr><th>District</th><th>Map</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
-              <tbody>
-                {v.loss_by_district.map((r) => (
-                  <tr key={`${r.district}-${r.version}`}>
-                    <td>{r.district}</td><td>{VERSION_LABEL[r.version] ?? r.version}</td>
-                    <td className="num">{fmtMetric(r.precision)}</td><td className="num">{fmtMetric(r.recall)}</td><td className="num">{fmtMetric(r.f1, false)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-        <h2>Forest mask 2018</h2>
-        {v.forest_mask.length === 0 ? (
-          <p className="muted">not measured</p>
-        ) : (
-          <table className="t">
-            <thead><tr><th>Product</th><th>User's accuracy</th><th>Producer's accuracy</th><th>F1</th></tr></thead>
-            <tbody>
-              {v.forest_mask.map((r) => (
-                <tr key={r.product}><td>{r.product}</td><td className="num">{fmtMetric(r.ua)}</td><td className="num">{fmtMetric(r.pa)}</td><td className="num">{fmtMetric(r.f1, false)}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        <h2>Sparse juniper (Zaamin test)</h2>
-        {v.sparse_canopy.length === 0 ? (
-          <p className="muted">not measured</p>
-        ) : (
-          v.sparse_canopy.map((r) => (
-            <p key={r.product} className="num">
-              {r.product} maps an estimated {r.missed_share.value != null ? `${Math.round(r.missed_share.value * 100)}%` : '—'}
-              {r.missed_share.lo != null && r.missed_share.hi != null ? ` [${Math.round(r.missed_share.lo * 100)}–${Math.round(r.missed_share.hi * 100)}]` : ''} of juniper as non-tree
-              {r.missed_share.k != null ? ` (${r.missed_share.k} of ${r.missed_share.n} juniper points)` : ''}
-            </p>
-          ))
-        )}
-        <h2>Limitations</h2>
-        <ul>{v.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
-        <h2>Reproduce these numbers</h2>
-        <div className="cmd">{v.command}</div>
+    <PageShell title={TITLE}>
+      <PageSection order={0} title="Loss detection" note={v ? <LossNote v={v} /> : undefined}>
+        {body('loss detection', (v) => <LossBlock v={v} />, 4)}
+      </PageSection>
+
+      <PageSection order={1} title="By district">
+        {body('the district scores', (v) => <DistrictBlock v={v} />)}
+      </PageSection>
+
+      <PageSection order={2} title="Forest mask">
+        {body('the forest mask scores', (v) => <ForestMaskBlock v={v} />)}
+      </PageSection>
+
+      <PageSection order={3} title="Sparse canopy (Zaamin test)">
+        {body('the sparse-canopy test', (v) => <SparseCanopyBlock v={v} />, 2)}
+      </PageSection>
+
+      <PageSection order={4} title="Limitations">
+        {body('the limitations', (v) => <Limitations items={asList(v.limitations)} labelsCsv={v.labels_csv} />)}
+      </PageSection>
+
+      <PageSection order={5} title="Reproduce">
+        {body('the command', (v) => <ReproduceBlock v={v} />, 1)}
+      </PageSection>
+    </PageShell>
+  );
+}
+
+/** Said once: the three methods are scored on the same labelled points. */
+function LossNote({ v }: { v: Validation }) {
+  const methods = asList(v.loss).length;
+  if (!methods) return null;
+  const n = finite(v.n_points) && v.n_points > 0 ? v.n_points : null;
+  const who = methods === 1 ? 'Scored' : methods === 3 ? 'All three methods are scored' : `All ${methods} methods are scored`;
+  const same = methods === 1 ? 'on' : 'on the same';
+  return n !== null ? (
+    <>
+      {who} {same} <span className="num">{n}</span> labelled points.
+    </>
+  ) : (
+    <>
+      {who} {same} labelled points (number not reported).
+    </>
+  );
+}
+
+function LossBlock({ v }: { v: Validation }) {
+  const rows = asList(v.loss);
+  if (!rows.length) return <EmptyState title="Not measured" reason="This run reports no loss-detection scores." />;
+  return (
+    <>
+      <LossTable rows={rows} />
+      <h3 className="mt-10 text-[15px] font-bold text-ivory 2xl:text-base">Point counts</h3>
+      <div className="mt-3">
+        <CountsTable rows={rows} />
       </div>
+    </>
+  );
+}
+
+function DistrictBlock({ v }: { v: Validation }) {
+  const rows = asList(v.loss_by_district);
+  if (!rows.length) return <EmptyState title="Not measured by district" reason="This run reports no per-district scores." />;
+  return <DistrictTable rows={rows} />;
+}
+
+function ForestMaskBlock({ v }: { v: Validation }) {
+  const rows = asList(v.forest_mask);
+  if (!rows.length) return <EmptyState title="Not measured" reason="This run reports no forest-mask scores." />;
+  return <ForestMaskTable rows={rows} />;
+}
+
+function SparseCanopyBlock({ v }: { v: Validation }) {
+  const rows = asList(v.sparse_canopy);
+  if (!rows.length) return <EmptyState title="Not measured" reason="This run reports no sparse-canopy test." />;
+  return (
+    <div className="flex max-w-[90ch] flex-col gap-2.5 text-[15px] leading-relaxed text-ivory 2xl:text-base">
+      {rows.map((r, i) => (
+        <p key={`${r.product}-${i}`}>
+          <SparseCanopySentence row={r} />
+        </p>
+      ))}
     </div>
-  )
+  );
+}
+
+function ReproduceBlock({ v }: { v: Validation }) {
+  const command = typeof v.command === 'string' ? v.command.trim() : '';
+  if (!command) {
+    return (
+      <EmptyState title="No command recorded" reason="This run does not report the command that produced these numbers." />
+    );
+  }
+  return <CommandBlock command={command} />;
 }

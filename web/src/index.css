@@ -1,0 +1,273 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/manrope";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------ */
+/* Archa brand. Raw colours become utilities: bg-signal, text-ivory…   */
+/* Data colours live in src/lib/colors.ts (MapLibre needs literals);   */
+/* keep both in sync.                                                  */
+/* ------------------------------------------------------------------ */
+@theme {
+  --color-obsidian: #0b0d0c;
+  --color-ivory: #f2f3ee;
+  --color-deep-forest: #1d4738;
+  --color-signal: #c8f36a;
+  --color-satellite: #87938b;
+  --color-mist: #dce3da;
+
+  /* Panels on Obsidian */
+  --color-panel: #141816;
+  --color-raised: #1a1f1c;
+  --color-hairline: rgb(242 243 238 / 0.09);
+
+  /* Causes: validated categorical set, all pairs, dark surface (dataviz validator) */
+  --color-cause-logging: #338ced;
+  --color-cause-fire: #e76624;
+  --color-cause-natural: #00a888;
+
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-hover: 120ms;
+  --duration-panel: 180ms;
+  --duration-fly: 600ms;
+}
+
+@theme inline {
+  --font-sans: "Manrope Variable", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Light theme (Ivory). Not used by the app today; kept so shadcn parts render sanely. */
+:root {
+  --background: #f2f3ee;
+  --foreground: #0b0d0c;
+  --card: #ffffff;
+  --card-foreground: #0b0d0c;
+  --popover: #ffffff;
+  --popover-foreground: #0b0d0c;
+  --primary: #1d4738;
+  --primary-foreground: #f2f3ee;
+  --secondary: #dce3da;
+  --secondary-foreground: #0b0d0c;
+  --muted: #e6ebe4;
+  --muted-foreground: #55605a;
+  --accent: #dce3da;
+  --accent-foreground: #0b0d0c;
+  --destructive: #c2372f;
+  --border: rgb(11 13 12 / 0.12);
+  --input: rgb(11 13 12 / 0.16);
+  --ring: #1d4738;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #1d4738;
+  --chart-5: #87938b;
+  --radius: 0.75rem;
+  --sidebar: #f2f3ee;
+  --sidebar-foreground: #0b0d0c;
+  --sidebar-primary: #1d4738;
+  --sidebar-primary-foreground: #f2f3ee;
+  --sidebar-accent: #dce3da;
+  --sidebar-accent-foreground: #0b0d0c;
+  --sidebar-border: rgb(11 13 12 / 0.12);
+  --sidebar-ring: #1d4738;
+}
+
+/* Dark theme (Obsidian) — the app theme; <html class="dark">. */
+.dark {
+  --background: #0b0d0c;
+  --foreground: #f2f3ee;
+  --card: #141816;
+  --card-foreground: #f2f3ee;
+  --popover: #1a1f1c;
+  --popover-foreground: #f2f3ee;
+  --primary: #c8f36a;
+  --primary-foreground: #0b0d0c;
+  --secondary: #1e2420;
+  --secondary-foreground: #f2f3ee;
+  --muted: #1a1f1c;
+  --muted-foreground: #87938b;
+  --accent: #1d4738;
+  --accent-foreground: #f2f3ee;
+  --destructive: #f0645c;
+  --border: rgb(242 243 238 / 0.09);
+  --input: rgb(242 243 238 / 0.14);
+  --ring: #c8f36a;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #c8f36a;
+  --chart-5: #87938b;
+  --sidebar: #141816;
+  --sidebar-foreground: #f2f3ee;
+  --sidebar-primary: #c8f36a;
+  --sidebar-primary-foreground: #0b0d0c;
+  --sidebar-accent: #1d4738;
+  --sidebar-accent-foreground: #f2f3ee;
+  --sidebar-border: rgb(242 243 238 / 0.09);
+  --sidebar-ring: #c8f36a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Numbers, IDs and coordinates: Plex Mono with tabular figures */
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: rgb(200 243 106 / 0.35);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(242 243 238 / 0.16) transparent;
+  }
+}
+
+@layer utilities {
+  /* One line, ellipsis — the brief forbids wrapping in rows and cards */
+  .line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  /* "No data" hatch used by legends (it is not "non-forest") */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(242 243 238 / 0.55) 0 1.5px,
+      transparent 1.5px 5px
+    );
+  }
+}
+
+/* Respect "reduce motion": CSS animations/transitions collapse to instant.
+   JS motion (motion/react, MapLibre flyTo) checks the same setting in src/lib/motion.ts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* MapLibre controls in the Obsidian theme                             */
+/* ------------------------------------------------------------------ */
+.archa-map .maplibregl-ctrl-group {
+  background: rgb(20 24 22 / 0.92);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+.archa-map .maplibregl-ctrl-group button {
+  width: 34px;
+  height: 34px;
+  transition: background-color var(--duration-hover) var(--ease-out-quint);
+}
+.archa-map .maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--border);
+}
+.archa-map .maplibregl-ctrl-group button:hover {
+  background-color: rgb(242 243 238 / 0.08);
+}
+.archa-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) brightness(1.4);
+}
+.archa-map .maplibregl-ctrl-scale {
+  background: rgb(11 13 12 / 0.72);
+  border-color: var(--color-ivory);
+  color: var(--color-ivory);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 0 0 4px 4px;
+}
+.archa-map .maplibregl-ctrl-attrib {
+  background: rgb(11 13 12 / 0.72) !important;
+  color: var(--color-satellite);
+  font-size: 10.5px;
+  border-radius: 8px 0 0 0;
+}
+.archa-map .maplibregl-ctrl-attrib a {
+  color: var(--color-mist);
+}
+.archa-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  background: rgb(20 24 22 / 0.92) !important;
+  border: 1px solid var(--border);
+}
+.archa-map .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+.archa-map .maplibregl-canvas:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: -2px;
+}

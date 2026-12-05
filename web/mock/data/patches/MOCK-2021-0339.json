@@ -1,0 +1,61 @@
+{
+  "feature": {
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[70.097433,41.669278],[70.09726,41.66939],[70.09671,41.669248],[70.096278,41.668909],[70.095922,41.668452],[70.096095,41.668285],[70.096395,41.668265],[70.097099,41.668604],[70.097375,41.668883],[70.097557,41.669151],[70.097433,41.669278]]]
+    },
+    "properties": {
+      "id": "MOCK-2021-0339",
+      "year": 2021,
+      "area": 0.8996,
+      "presumed_cause": "logging",
+      "district": "Bostanlyk",
+      "protected_area": "Ugam-Chatkal National Park",
+      "slope_deg": 30.6,
+      "dist_water_m": 455.9,
+      "dist_road_m": 87.2,
+      "elev_m": 1819,
+      "northness": 0.91,
+      "priority_score": 4,
+      "priority_level": "Medium",
+      "priority_reasons": "protected area +2; slope ≥ 25° +1; near water +1",
+      "year_window": "2020-07..2021-08",
+      "year_conf": 0.72,
+      "persistence": "confirmed",
+      "month_window": null,
+      "cause_detail": "construction",
+      "cause_conf": "medium",
+      "ndvi_before": 0.66,
+      "ndvi_after": 0.24,
+      "d_ndvi": -0.42,
+      "d_nbr": -0.18,
+      "d_ndbi": 0.18,
+      "d_brightness": 0.02,
+      "firms_count": 0,
+      "firms_nearest_date": null,
+      "hansen_overlap": 0.56,
+      "hansen_year": 2021,
+      "n_obs_min": 5,
+      "method_version": "0.1.0"
+    }
+  },
+  "series": [
+    { "year": 2018, "ndvi": 0.637, "nbr": 0.479, "n_obs": 5 },
+    { "year": 2019, "ndvi": 0.67, "nbr": 0.437, "n_obs": 8 },
+    { "year": 2020, "ndvi": 0.66, "nbr": 0.464, "n_obs": 5 },
+    { "year": 2021, "ndvi": 0.24, "nbr": 0.284, "n_obs": 6 },
+    { "year": 2022, "ndvi": 0.247, "nbr": 0.283, "n_obs": 9 },
+    { "year": 2023, "ndvi": 0.288, "nbr": 0.299, "n_obs": 2 },
+    { "year": 2024, "ndvi": 0.315, "nbr": 0.308, "n_obs": 8 },
+    { "year": 2025, "ndvi": 0.34, "nbr": 0.31, "n_obs": 3 }
+  ],
+  "break_year": 2021,
+  "checklist": [
+    { "rule": "ΔNDVI ≤ −0.15", "passed": true, "value": "−0.42" },
+    { "rule": "ΔBrightness ≥ 0.03", "passed": false, "value": "0.02" },
+    { "rule": "No FIRMS hotspot within 1 km", "passed": true, "value": "0" },
+    { "rule": "Persists next summer", "passed": true, "value": "yes" },
+    { "rule": "ΔNDBI ≥ 0.10", "passed": true, "value": "0.18" }
+  ]
+}

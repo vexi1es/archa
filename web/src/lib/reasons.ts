@@ -1,0 +1,15 @@
+// "Empty with a reason" texts (brief §3.6), shared by the summary, the Loss sites list and the map.
+import type { Cause, ExportArea } from '@/api/types';
+import { formatPeriod } from '@/lib/format';
+import { areaLabel, type Period } from '@/lib/select';
+
+export function emptyReason(o: {
+  areaMissing: boolean;
+  area: ExportArea | null;
+  period: Period;
+  causes: readonly Cause[];
+}): string {
+  if (o.areaMissing) return `${areaLabel(o.area)} is not in the boundaries file`;
+  if (o.causes.length === 0) return 'No cause is selected';
+  return `No loss patches in ${formatPeriod(o.period)} for ${areaLabel(o.area)}`;
+}

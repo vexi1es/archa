@@ -1,0 +1,41 @@
+point_id,class_2025,class_2018,sublabel,crown_cover,loss_2018_2025,loss_year,loss_cause,imagery_source,imagery_dates,confidence,labeler,comment
+MOCK-P001,11,same,,10-30,no,,,esri_wayback+google_earth,2025-08-11; 2018-07-08,high,mock,mock label for UI development
+MOCK-P002,31,same,terrace,30-60,no,,,esri_wayback+google_earth,2025-08-20; 2018-07-18,medium,mock,mock label for UI development
+MOCK-P003,42,same,,<10,no,,,google_earth,2025-07-03; 2018-07-13,medium,mock,mock label for UI development
+MOCK-P004,41,same,,<10,no,,,esri_wayback,2025-08-13; 2018-07-06,low,mock,mock label for UI development
+MOCK-P005,11,same,,10-30,no,,,s2,2025-08-02; 2018-08-09,high,mock,mock label for UI development
+MOCK-P006,51,12,,<10,yes,2025,degradation,esri_wayback,2025-08-05; 2018-07-22,medium,mock,mock label for UI development
+MOCK-P007,41,11,,<10,yes,2020,unclear,google_earth,2025-08-07; 2018-08-19,low,mock,mock label for UI development
+MOCK-P008,21,11,,<10,yes,2020,logging,esri_wayback,2025-08-17; 2018-08-12,high,mock,mock label for UI development
+MOCK-P009,21,12,,10-30,unclear,,,s2,2025-07-06; 2018-07-02,low,mock,mock label: canopy thinning or shadow
+MOCK-P010,11,same,elfin,<10,no,,,s2,2025-08-01; 2018-07-25,high,mock,mock label for UI development
+MOCK-P011,42,same,,<10,no,,,s2,2025-07-03; 2018-08-22,medium,mock,mock label for UI development
+MOCK-P012,12,same,,>60,no,,,s2,2025-07-25; 2018-08-05,medium,mock,mock label for UI development
+MOCK-P013,11,same,,10-30,no,,,esri_wayback,2025-08-18; 2018-08-27,high,mock,mock label for UI development
+MOCK-P014,31,same,terrace,30-60,no,,,esri_wayback+google_earth,2025-07-01; 2018-07-27,medium,mock,mock label for UI development
+MOCK-P015,41,same,,<10,no,,,esri_wayback+google_earth,2025-08-14; 2018-08-22,low,mock,mock label for UI development
+MOCK-P016,21,12,,<10,yes,2020,construction,s2,2025-08-24; 2018-07-02,medium,mock,mock label for UI development
+MOCK-P017,52,12,,<10,yes,2022,logging,google_earth,2025-07-20; 2018-08-09,low,mock,mock label for UI development
+MOCK-P018,52,12,,<10,yes,2022,unclear,esri_wayback,2025-07-08; 2018-07-19,high,mock,mock label for UI development
+MOCK-P019,21,12,,10-30,unclear,,,esri_wayback+google_earth,2025-07-10; 2018-08-11,low,mock,mock label: canopy thinning or shadow
+MOCK-P020,51,same,,<10,no,,,esri_wayback+google_earth,2025-07-10; 2018-07-01,low,mock,mock label for UI development
+MOCK-P021,31,same,terrace,30-60,no,,,google_earth,2025-07-01; 2018-07-18,medium,mock,mock label for UI development
+MOCK-P022,11,same,elfin,<10,no,,,google_earth,2025-07-10; 2018-07-02,low,mock,mock label for UI development
+MOCK-P023,42,same,,<10,no,,,google_earth,2025-08-10; 2018-08-20,medium,mock,mock label for UI development
+MOCK-P024,51,same,,<10,no,,,esri_wayback,2025-08-24; 2018-07-20,high,mock,mock label for UI development
+MOCK-P025,42,same,,<10,no,,,esri_wayback,2025-08-16; 2018-08-21,medium,mock,mock label for UI development
+MOCK-P026,41,12,,<10,yes,2025,degradation,esri_wayback,2025-08-28; 2018-07-06,high,mock,mock label for UI development
+MOCK-P027,21,12,,<10,yes,2021,construction,esri_wayback,2025-08-02; 2018-07-19,medium,mock,mock label for UI development
+MOCK-P028,51,11,,<10,yes,2025,construction,esri_wayback+google_earth,2025-07-10; 2018-08-04,high,mock,mock label for UI development
+MOCK-P029,21,12,,10-30,unclear,,,google_earth,2025-07-08; 2018-07-21,low,mock,mock label: canopy thinning or shadow
+MOCK-P030,51,same,,<10,no,,,esri_wayback+google_earth,2025-07-11; 2018-08-05,medium,mock,mock label for UI development
+MOCK-P031,12,same,riparian,30-60,no,,,esri_wayback,2025-07-23; 2018-07-27,high,mock,mock label for UI development
+MOCK-P032,31,same,terrace,30-60,no,,,google_earth,2025-08-17; 2018-08-18,low,mock,mock label for UI development
+MOCK-P033,11,same,elfin,<10,no,,,s2,2025-08-21; 2018-07-06,low,mock,mock label for UI development
+MOCK-P034,31,same,terrace,30-60,no,,,esri_wayback,2025-07-03; 2018-08-19,medium,mock,mock label for UI development
+MOCK-P035,11,same,,10-30,no,,,esri_wayback+google_earth,2025-08-06; 2018-07-09,medium,mock,mock label for UI development
+MOCK-P036,41,11,,<10,yes,2025,unclear,google_earth,2025-07-01; 2018-08-21,medium,mock,mock label for UI development
+MOCK-P037,51,12,,<10,yes,2024,unclear,esri_wayback+google_earth,2025-07-14; 2018-08-26,low,mock,mock label for UI development
+MOCK-P038,52,11,,<10,yes,2021,degradation,esri_wayback,2025-08-23; 2018-07-24,medium,mock,mock label for UI development
+MOCK-P039,21,12,,10-30,unclear,,,google_earth,2025-07-28; 2018-08-25,low,mock,mock label: canopy thinning or shadow
+MOCK-P040,51,same,,<10,no,,,s2,2025-07-11; 2018-08-17,low,mock,mock label for UI development

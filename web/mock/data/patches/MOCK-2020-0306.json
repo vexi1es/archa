@@ -1,0 +1,60 @@
+{
+  "feature": {
+    "type": "Feature",
+    "geometry": {
+      "type": "MultiPolygon",
+      "coordinates": [[[[69.925702,41.580686],[69.925427,41.580824],[69.925123,41.580995],[69.924716,41.580919],[69.924398,41.580829],[69.924214,41.580628],[69.924076,41.580289],[69.924496,41.58004],[69.924957,41.580017],[69.925429,41.580026],[69.925511,41.580173],[69.925722,41.580494],[69.925702,41.580686]]],[[[69.926598,41.57942],[69.926186,41.579679],[69.925922,41.579624],[69.925335,41.579361],[69.925326,41.578962],[69.925594,41.5788],[69.926047,41.578705],[69.92654,41.579115],[69.926598,41.57942]]]]
+    },
+    "properties": {
+      "id": "MOCK-2020-0306",
+      "year": 2020,
+      "area": 1.9002,
+      "presumed_cause": "fire",
+      "district": "Bostanlyk",
+      "protected_area": "Ugam-Chatkal National Park",
+      "slope_deg": 37.3,
+      "dist_water_m": 130.2,
+      "dist_road_m": 2148.7,
+      "elev_m": 2291,
+      "northness": 0.97,
+      "priority_score": 6,
+      "priority_level": "High",
+      "priority_reasons": "protected area +2; slope ≥ 25° +1; near water +1; area ≥ 1 ha +1; high confidence +1",
+      "year_window": "2019-07..2020-08",
+      "year_conf": 0.93,
+      "persistence": "confirmed",
+      "month_window": null,
+      "cause_detail": null,
+      "cause_conf": "high",
+      "ndvi_before": 0.57,
+      "ndvi_after": 0.34,
+      "d_ndvi": -0.23,
+      "d_nbr": -0.33,
+      "d_ndbi": 0.09,
+      "d_brightness": -0.02,
+      "firms_count": 5,
+      "firms_nearest_date": "2019-09-09",
+      "hansen_overlap": 0.4,
+      "hansen_year": 2019,
+      "n_obs_min": 2,
+      "method_version": "0.1.0"
+    }
+  },
+  "series": [
+    { "year": 2018, "ndvi": 0.547, "nbr": 0.526, "n_obs": 6 },
+    { "year": 2019, "ndvi": 0.57, "nbr": 0.544, "n_obs": 4 },
+    { "year": 2020, "ndvi": 0.34, "nbr": 0.214, "n_obs": 2 },
+    { "year": 2021, "ndvi": 0.36, "nbr": 0.245, "n_obs": 5 },
+    { "year": 2022, "ndvi": 0.413, "nbr": 0.302, "n_obs": 4 },
+    { "year": 2023, "ndvi": 0.439, "nbr": 0.354, "n_obs": 9 },
+    { "year": 2024, "ndvi": 0.485, "nbr": 0.407, "n_obs": 8 },
+    { "year": 2025, "ndvi": 0.468, "nbr": 0.379, "n_obs": 6 }
+  ],
+  "break_year": 2020,
+  "checklist": [
+    { "rule": "dNBR ≥ 0.27", "passed": true, "value": "0.33" },
+    { "rule": "FIRMS hotspot within 1 km", "passed": true, "value": "5" },
+    { "rule": "ΔNDVI ≤ −0.15", "passed": true, "value": "−0.23" },
+    { "rule": "Persists next summer", "passed": true, "value": "yes" }
+  ]
+}

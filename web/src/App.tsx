@@ -1,38 +1,53 @@
-import { useStore, type View } from './store'
-import MapPage from './views/MapPage'
-import ValidationPage from './views/ValidationPage'
-import AboutPage from './views/AboutPage'
-
-const TABS: { id: View; label: string }[] = [
-  { id: 'map', label: 'Map' },
-  { id: 'validation', label: 'Validation' },
-  { id: 'about', label: 'About' },
-]
+import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { useMeta } from '@/api/client';
+import { Header } from '@/components/Header';
+import { MockBadge } from '@/components/MockBadge';
+import { DUR, EASE_OUT } from '@/lib/motion';
+import { useRoute } from '@/lib/route';
+import { cn } from '@/lib/utils';
+import { useUi } from '@/store/ui';
+import MapPage from '@/views/MapPage';
+import ValidationPage from '@/views/ValidationPage';
+import AboutPage from '@/views/AboutPage';
 
 export default function App() {
-  const view = useStore((s) => s.view)
-  const setView = useStore((s) => s.setView)
+  const route = useRoute();
+  const meta = useMeta();
+  const init = useUi((s) => s.init);
+
+  // Period defaults to every loss year the server reports.
+  useEffect(() => {
+    if (meta.data) init(meta.data.years.loss);
+  }, [meta.data, init]);
+
+  const onMap = route === 'map';
+
   return (
-    <div className="app">
-      <header className="topbar">
-        <a className="brand" href="#/map" onClick={() => setView('map')}>
-          <img src="/favicon.svg" alt="" height={28} />
-          <span className="wordmark">archa</span>
-        </a>
-        <nav className="tabs">
-          {TABS.map((t) => (
-            <button key={t.id} className={view === t.id ? 'tab active' : 'tab'} onClick={() => setView(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        <span className="topbar-note">Forest loss 2018 → 2025, Bostanlyk and Zaamin</span>
-      </header>
-      <main className="main">
-        {view === 'map' && <MapPage />}
-        {view === 'validation' && <ValidationPage />}
-        {view === 'about' && <AboutPage />}
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-background max-lg:h-auto max-lg:min-h-dvh max-lg:overflow-visible">
+      <Header />
+      <main className="relative min-h-0 flex-1">
+        {/* The map stays mounted (and sized) under the other screens, so the camera and tiles survive.
+            `inert` keeps it out of the tab order and away from screen readers meanwhile. */}
+        <div inert={!onMap} className={cn('contents', !onMap && 'max-lg:hidden')}>
+          <MapPage active={onMap} />
+        </div>
+        <AnimatePresence initial={false}>
+          {!onMap ? (
+            <motion.div
+              key={route}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: DUR.panel, ease: EASE_OUT }}
+              className="absolute inset-0 z-20 overflow-y-auto bg-background max-lg:static max-lg:overflow-visible"
+            >
+              {route === 'validation' ? <ValidationPage /> : <AboutPage />}
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
       </main>
+      <MockBadge />
     </div>
-  )
+  );
 }

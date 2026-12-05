@@ -1,47 +1,102 @@
-import type { Cause, Metric } from '../api/types'
+// Number and date formatting (FRONTEND_BRIEF §8). English UI.
+// Hectares with two decimals; below 0.1 ha in m². Percentages only next to their n.
+// Dates "2 Jun 2026" in the UI (ISO only in exports).
+import type { Metric } from '@/api/types';
+import type { Period } from '@/lib/select';
 
-export const CAUSE_LABEL: Record<Cause, string> = {
-  logging: 'Logging',
-  fire: 'Fire',
-  natural_degradation: 'Natural degradation',
+const nf0 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MINUS = '−';
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const ok = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x);
+
+/** "1,234.56 ha", or "560 m²" below 0.1 ha. */
+export function formatArea(ha: number | null | undefined): string {
+  if (!ok(ha)) return '—';
+  if (Math.abs(ha) < 0.1) return `${nf0.format(ha * 10_000)} m²`;
+  return `${nf2.format(ha)} ha`;
 }
 
-// Colour-blind-safe (Okabe–Ito); every cause also has an icon and a label.
-export const CAUSE_COLOR: Record<Cause, string> = {
-  logging: '#E69F00',
-  fire: '#D55E00',
-  natural_degradation: '#56B4E9',
+/** Hectares without the unit, two decimals: "1,234.56". */
+export function formatHa(ha: number | null | undefined): string {
+  return ok(ha) ? nf2.format(ha) : '—';
 }
 
-export const YEAR_COLORS: Record<number, string> = {
-  2019: '#46327E',
-  2020: '#365C8D',
-  2021: '#277F8E',
-  2022: '#1FA187',
-  2023: '#4AC16D',
-  2024: '#A0DA39',
-  2025: '#FDE725',
+export function formatInt(n: number | null | undefined): string {
+  return ok(n) ? nf0.format(n) : '—';
 }
 
-/** Hectares with two decimals; below 0.1 ha in square metres. */
-export function fmtArea(ha: number | null | undefined): string {
-  if (ha == null) return '—'
-  if (ha < 0.1) return `${Math.round(ha * 10000).toLocaleString('en-US')} m²`
-  return `${ha.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha`
+export function formatFixed(x: number | null | undefined, digits = 2): string {
+  if (!ok(x)) return '—';
+  const s = Math.abs(x).toFixed(digits);
+  return x < 0 && Number(s) !== 0 ? MINUS + s : s;
 }
 
-export function fmtNum(v: number | null | undefined, digits = 2): string {
-  return v == null ? '—' : v.toFixed(digits)
+/** "+0.14" / "−0.37" with a true minus sign. */
+export function formatSigned(x: number | null | undefined, digits = 2): string {
+  if (!ok(x)) return '—';
+  const s = Math.abs(x).toFixed(digits);
+  if (Number(s) === 0) return s;
+  return (x < 0 ? MINUS : '+') + s;
 }
 
-/** "k/n = 0.xx [lo, hi]" or "0.xx [lo, hi]"; "not measured" when there is no number. */
-export function fmtMetric(m: Metric | undefined, withCounts = true): string {
-  if (!m || m.status === 'not_measured' || m.value == null) return 'not measured'
-  if (m.status === 'n_too_small') return 'n too small'
-  const ci = m.lo != null && m.hi != null ? ` [${m.lo.toFixed(2)}, ${m.hi.toFixed(2)}]` : ''
-  const kn = withCounts && m.k != null && m.n != null ? `${m.k}/${m.n} = ` : ''
-  return `${kn}${m.value.toFixed(2)}${ci}`
+/** Fraction 0–1 to "12.3%". Show the n next to it (brief §8). */
+export function formatPercent(fraction: number | null | undefined, digits = 1): string {
+  return ok(fraction) ? `${(fraction * 100).toFixed(digits)}%` : '—';
 }
 
-export const causeLabel = (c: Cause, detail: string | null) =>
-  detail === 'construction' ? 'Clearing for construction' : CAUSE_LABEL[c]
+export function formatLat(lat: number): string {
+  return `${Math.abs(lat).toFixed(5)}° ${lat >= 0 ? 'N' : 'S'}`;
+}
+export function formatLon(lon: number): string {
+  return `${Math.abs(lon).toFixed(5)}° ${lon >= 0 ? 'E' : 'W'}`;
+}
+/** "41.55270° N, 70.03215° E" */
+export function formatLatLon(lon: number, lat: number): string {
+  return `${formatLat(lat)}, ${formatLon(lon)}`;
+}
+/** Plain decimal pair for the clipboard: "41.552700, 70.032150" (lat, lon). */
+export function coordsForCopy(lon: number, lat: number): string {
+  return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+}
+
+/** "140 m", "1.24 km" */
+export function formatMeters(m: number | null | undefined): string {
+  if (!ok(m)) return '—';
+  return m < 1000 ? `${nf0.format(m)} m` : `${(m / 1000).toFixed(2)} km`;
+}
+
+/** ISO date or datetime → "2 Jun 2026". Unknown formats are returned unchanged. */
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(iso);
+  if (!m) return iso;
+  const month = MONTHS[Number(m[2]) - 1] ?? m[2];
+  return m[3] ? `${Number(m[3])} ${month} ${m[1]}` : `${month} ${m[1]}`;
+}
+
+/** "2022-07..2023-08" → "Jul 2022 – Aug 2023" */
+export function formatYearWindow(w: string | null | undefined): string {
+  if (!w) return '—';
+  const [a, b] = w.split('..');
+  if (!a || !b) return w;
+  return `${formatDate(a)} – ${formatDate(b)}`;
+}
+
+export function formatPeriod(p: Period): string {
+  return p.from === p.to ? String(p.from) : `${p.from}–${p.to}`;
+}
+
+/**
+ * Validation metric, brief §3.4: "k/n = 0.xx [lo, hi]".
+ * Never prints a bare zero for a missing number: "not measured" / "n too small".
+ */
+export function formatMetric(m: Metric | null | undefined): string {
+  if (!m || m.status === 'not_measured') return 'not measured';
+  if (m.status === 'n_too_small') return ok(m.n) ? `n too small (n = ${m.n})` : 'n too small';
+  if (!ok(m.value)) return 'not measured';
+  const head = ok(m.k) && ok(m.n) ? `${m.k}/${m.n} = ` : '';
+  const ci = ok(m.lo) && ok(m.hi) ? ` [${m.lo.toFixed(2)}, ${m.hi.toFixed(2)}]` : '';
+  return `${head}${m.value.toFixed(2)}${ci}`;
+}

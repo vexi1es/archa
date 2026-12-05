@@ -1,0 +1,60 @@
+{
+  "feature": {
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [[[69.948879,41.489492],[69.948531,41.489609],[69.948123,41.489337],[69.947715,41.488802],[69.947644,41.487979],[69.947637,41.487487],[69.947832,41.487306],[69.948342,41.487214],[69.948711,41.487568],[69.949013,41.488053],[69.949223,41.4887],[69.949255,41.489363],[69.948879,41.489492]]]
+    },
+    "properties": {
+      "id": "MOCK-2019-0352",
+      "year": 2019,
+      "area": 2.6011,
+      "presumed_cause": "fire",
+      "district": "Bostanlyk",
+      "protected_area": "Ugam-Chatkal National Park",
+      "slope_deg": 33.1,
+      "dist_water_m": 49.5,
+      "dist_road_m": 2160.3,
+      "elev_m": 1680,
+      "northness": 0.68,
+      "priority_score": 6,
+      "priority_level": "High",
+      "priority_reasons": "protected area +2; slope ≥ 25° +1; near water +1; area ≥ 1 ha +1; high confidence +1",
+      "year_window": "2018-07..2019-08",
+      "year_conf": 0.89,
+      "persistence": "confirmed",
+      "month_window": null,
+      "cause_detail": null,
+      "cause_conf": "high",
+      "ndvi_before": 0.57,
+      "ndvi_after": 0.31,
+      "d_ndvi": -0.26,
+      "d_nbr": -0.46,
+      "d_ndbi": 0.02,
+      "d_brightness": -0.03,
+      "firms_count": 3,
+      "firms_nearest_date": "2018-10-24",
+      "hansen_overlap": 0.46,
+      "hansen_year": 2019,
+      "n_obs_min": 6,
+      "method_version": "0.1.0"
+    }
+  },
+  "series": [
+    { "year": 2018, "ndvi": 0.57, "nbr": 0.346, "n_obs": 7 },
+    { "year": 2019, "ndvi": 0.31, "nbr": -0.114, "n_obs": 6 },
+    { "year": 2020, "ndvi": 0.343, "nbr": -0.051, "n_obs": 2 },
+    { "year": 2021, "ndvi": 0.385, "nbr": 0.026, "n_obs": 2 },
+    { "year": 2022, "ndvi": 0.418, "nbr": 0.065, "n_obs": 9 },
+    { "year": 2023, "ndvi": 0.461, "nbr": 0.123, "n_obs": 7 },
+    { "year": 2024, "ndvi": null, "nbr": null, "n_obs": 0 },
+    { "year": 2025, "ndvi": 0.467, "nbr": 0.144, "n_obs": 5 }
+  ],
+  "break_year": 2019,
+  "checklist": [
+    { "rule": "dNBR ≥ 0.27", "passed": true, "value": "0.46" },
+    { "rule": "FIRMS hotspot within 1 km", "passed": true, "value": "3" },
+    { "rule": "ΔNDVI ≤ −0.15", "passed": true, "value": "−0.26" },
+    { "rule": "Persists next summer", "passed": true, "value": "yes" }
+  ]
+}
