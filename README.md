@@ -78,7 +78,8 @@ Requirement wording is quoted from the Challenge 4 pack (sections 4, 6 "Expected
 | `cause_group` | Splits `logging` by its evidence: `construction` (built-up or bare-soil rise near a road, `cause_detail = construction`), `other_human_clearing`; plus `fire`, `natural_degradation` |
 | `cause_label` | Plain text of `cause_group`, e.g. "Clearing for construction (presumed)" |
 | `priority_level`, `priority_score`, `priority_reasons` | Field-check priority and the rules that gave it |
-| `district`, `protected_area`, `dist_road_m`, `dist_water_m`, `elev_m`, `slope_deg`, `northness` | GIS context |
+| `district`, `protected_area`, `dist_road_m`, `elev_m`, `slope_deg`, `northness` | GIS context |
+| `dist_water_m` | Metres to permanent water (JRC occurrence > 50 %) on a 30 m grid. 32000 is a cap, not a distance: the search reaches 256 pixels × 30 m, so it means "no permanent water within about 7.7 km" (55 of 226 sites) |
 | `d_ndvi`, `d_nbr`, `d_ndbi`, `firms_count`, `hansen_overlap`, `hansen_year`, `flags`, `persistence` | Evidence behind the year and the cause |
 | `ai_change` | AlphaEarth embedding change 2018→2025 of the site: 1 − mean cosine similarity of the 10 m pixels, 0 (same) to 2, 3 decimals |
 | `ai_tier` | `high` (above the district's stable-forest 99th percentile) or `low`; a second opinion, not validation |
