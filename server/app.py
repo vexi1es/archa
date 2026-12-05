@@ -29,7 +29,7 @@ from shapely.geometry.polygon import orient
 from archa import config
 
 ROOT = config.ROOT
-RESULTS = ROOT / "results"
+RESULTS = Path(os.environ.get("ARCHA_RESULTS_DIR") or ROOT / "results")  # a fixture copy for tests only
 DATA_DIR = Path(os.environ.get("ARCHA_DATA_DIR") or config.DATA)  # only aoi/ is read at run time
 AOI_FILE = DATA_DIR / config.AOI_FILE.relative_to(config.DATA)
 TILE_CACHE = Path(os.environ.get("ARCHA_TILE_CACHE") or DATA_DIR / "tiles")  # <layer>/<z>/<x>/<y>.png
@@ -420,11 +420,21 @@ def tour_state():
                 if best is None or cand < best:
                     best = cand
     values = {}
-    hp = _read_json("headline.json", {}).get("human_v3_points") or {}
+    head = _read_json("headline.json", {})
+    # every headline number that is set, as {headline.<key>} (its ready text); unset (pending) keys are absent
+    for k, v in head.items():
+        if isinstance(v, dict) and v.get("value") is not None and v.get("text"):
+            values[f"headline.{k}"] = str(v["text"])
+    # people's numbers (tools/headline.py writes them under "value"; null until the morning count)
+    hp = (head.get("human_v3_points") or {}).get("value") or {}
     if hp.get("k") is not None and hp.get("n"):
         values["human.k"], values["human.n"] = str(hp["k"]), str(hp["n"])
         if hp.get("lo") is not None and hp.get("hi") is not None:
-            values["human.ci"] = f"{float(hp['lo']) * 100:.0f}–{float(hp['hi']) * 100:.0f} %"
+            values["human.ci"] = f"{float(hp['lo']):.2f}–{float(hp['hi']):.2f}"
+    for tier, key in (("high", "ai_tier_person"), ("other", "ai_tier_low_person")):
+        tv = (head.get(key) or {}).get("value") or {}
+        if tv.get("k") is not None and tv.get("n"):
+            values[f"human.tier_{tier}_k"], values[f"human.tier_{tier}_n"] = str(tv["k"]), str(tv["n"])
     alerts = _read_json("alerts/latest.json", {})
     n_new = sum(int(a.get("n_new") or 0) for a in alerts.get("acquisitions") or [] if a.get("district") == "Bostanlyk")
     if alerts:
@@ -653,7 +663,8 @@ def export(req: ExportRequest):
     return StreamingResponse(buf, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
 
-from server.downloads import router as _pages_router; app.include_router(_pages_router)  # noqa: E402,E702 (Data, Validation, About)
+from server.downloads import router as _pages_router; app.include_router(_pages_router)
+import server.downloads as _pages; _pages.RESULTS = RESULTS  # noqa: E402,E702 (the same results folder)  # noqa: E402,E702 (Data, Validation, About)
 
 if WEB_DIST.exists():
     app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")

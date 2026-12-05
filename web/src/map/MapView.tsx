@@ -769,7 +769,11 @@ export function MapView({ active }: { active: boolean }) {
   // (desaturated, darker) so the mask reads from the back of a room; v3 sites get a pulsing lime ring
   const funnelMask = useMemo(() => Object.keys(overlays).find((id) => overlays[id] && FUNNEL_MASKS.includes(id)) ?? null, [overlays]);
   // the forest map belongs to the same dark stage (it sits between the funnel's gates)
-  const quietStage = useMemo(() => !!funnelMask || Object.keys(overlays).some((id) => overlays[id] && id.startsWith('forest_')), [overlays, funnelMask]);
+  // a site card is never on the dark stage: with a site open, the picture stays in full colour
+  const quietStage = useMemo(
+    () => !selectedId && (!!funnelMask || Object.keys(overlays).some((id) => overlays[id] && (id.startsWith('forest_') || id === 'hansen_loss'))),
+    [overlays, funnelMask, selectedId],
+  );
   useEffect(() => {
     if (!map || !ready || !meta.data) return;
     const ms = prefersReducedMotion() ? 0 : useView.getState().xfadeMs;
@@ -785,6 +789,15 @@ export function MapView({ active }: { active: boolean }) {
     // holes in the pictures (water, no clear view) must not glow pale on the quiet picture
     map.setPaintProperty('bg', 'background-color-transition', { duration: ms, delay: 0 });
     map.setPaintProperty('bg', 'background-color', quiet ? '#3a403c' : BRAND.sage);
+    // the forest map (dark green tiles) is lifted to a light, saturated green on the dark stage, so "this much is
+    // called forest" reads as clearly as the veil and the orange patches
+    for (const id of ['forest_2018', 'forest_2025']) {
+      const lid = `r-${id}`;
+      if (!map.getLayer(lid)) continue;
+      map.setPaintProperty(lid, 'raster-brightness-min', quiet ? 0.42 : 0);
+      map.setPaintProperty(lid, 'raster-saturation', quiet ? 0.55 : 0);
+      map.setPaintProperty(lid, 'raster-contrast', quiet ? 0.15 : 0);
+    }
     for (const id of FUNNEL_MASKS) {
       if (!map.getLayer(`r-${id}`)) continue;
       // the grey baseline as a light veil on the dark picture
