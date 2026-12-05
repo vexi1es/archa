@@ -10,7 +10,7 @@ import { formatBytes, useDownloads, type DownloadItem } from '@/components/valid
 import { cn } from '@/lib/utils';
 
 const GROUPS: { id: string; title: string; icon: SketchName }[] = [
-  { id: 'Loss patches', title: 'Loss patches', icon: 'patch' },
+  { id: 'Loss patches', title: 'Loss sites', icon: 'patch' },
   { id: 'Rasters', title: 'Rasters, 10 m', icon: 'pixels' },
   { id: 'Tables', title: 'Tables', icon: 'layers' },
   { id: 'Validation', title: 'Validation', icon: 'target' },

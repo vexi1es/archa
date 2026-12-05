@@ -375,7 +375,9 @@ function useMapFramePlace(on: boolean): React.CSSProperties {
       const r = el?.getBoundingClientRect();
       const W = window.innerWidth;
       const H = window.innerHeight;
-      const visible = r && r.width > 200 && r.height > 200 && r.bottom > 0 && r.top < H && el?.closest('[inert]') === null;
+      // with the Export dialog open the bar goes to the bottom of the window, below the dialog
+      const visible =
+        !useUi.getState().exportOpen && r && r.width > 200 && r.height > 200 && r.bottom > 0 && r.top < H && el?.closest('[inert]') === null;
       const m = W < 640 ? 8 : 14;
       const next: React.CSSProperties = visible
         ? { left: r.left + m, width: Math.min(r.width - 2 * m, 900), bottom: Math.max(m, H - r.bottom + m) }

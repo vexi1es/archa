@@ -44,28 +44,21 @@ if ($busy) { Write-Host "Port $Port is already in use (pid $($busy.OwningProcess
 $serverArgs = @("-m", "server")
 if (-not $Online) { $serverArgs += "--offline" }
 $env:ARCHA_PORT = "$Port"
-$browserOpened = $false
-Write-Host "Starting the server on $Url (restarts if it exits; Ctrl+C to stop)" -ForegroundColor Cyan
-try {
-    while ($true) {
-        $log = Join-Path $LogDir ("server_{0}.log" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
-        $p = Start-Process -FilePath python -ArgumentList $serverArgs -WorkingDirectory $Root -PassThru -NoNewWindow `
-            -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-        $null = $p.Handle  # keeps the process handle, so ExitCode is known after it ends
-        $up = $false
-        for ($i = 0; $i -lt 60 -and -not $p.HasExited; $i++) {
-            try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $Url).StatusCode -eq 200) { $up = $true; break } } catch { }
+Write-Host "Starting the server on $Url (restarts if it exits; closing this window or Ctrl+C stops it)" -ForegroundColor Cyan
+if (-not $NoBrowser) {
+    # opens the map once the server answers; the server itself runs in this window, so closing the window ends it
+    $null = Start-Job -ArgumentList $Url -ScriptBlock {
+        param($u)
+        for ($i = 0; $i -lt 120; $i++) {
+            try { if ((Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 $u).StatusCode -eq 200) { Start-Process "${u}#/map"; break } } catch { }
             Start-Sleep -Milliseconds 500
         }
-        if ($up) {
-            Write-Host ("  server up (pid {0}), log {1}" -f $p.Id, $log) -ForegroundColor Green
-            if (-not $NoBrowser -and -not $browserOpened) { Start-Process "${Url}#/map"; $browserOpened = $true }
-        }
-        $p.WaitForExit()
-        Write-Host ("  server exited (code {0}) at {1}; restarting in 2 s" -f $p.ExitCode, (Get-Date -Format "HH:mm:ss")) -ForegroundColor Yellow
-        Start-Sleep -Seconds 2
     }
 }
-finally {
-    if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+while ($true) {
+    $log = Join-Path $LogDir ("server_{0}.log" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
+    Write-Host ("  server starting at {0}, log {1}" -f (Get-Date -Format "HH:mm:ss"), $log) -ForegroundColor Green
+    & python @serverArgs *>> $log   # foreground child of this console
+    Write-Host ("  server exited (code {0}) at {1}; restarting in 2 s" -f $LASTEXITCODE, (Get-Date -Format "HH:mm:ss")) -ForegroundColor Yellow
+    Start-Sleep -Seconds 2
 }

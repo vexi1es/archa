@@ -61,7 +61,7 @@ export default function AboutPage() {
 
   return (
     <PageShell
-      title="A map of presumed tree-cover loss"
+      title="A map of candidate tree-cover loss"
       lead={
         <p>
           In Bostanlyk and Zaamin districts, Uzbekistan, from summer <Num>{base}</Num> to summer <Num>{last}</Num>
@@ -135,7 +135,7 @@ const SHOWS: { icon: SketchName; label: string }[] = [
   { icon: 'patch', label: 'How many hectares' },
   { icon: 'calendar', label: 'In which year' },
   { icon: 'presumed', label: 'The presumed cause' },
-  { icon: 'field', label: 'Which patches to check, largest first' },
+  { icon: 'field', label: 'Which sites to check, largest first' },
 ];
 
 function MapShows() {

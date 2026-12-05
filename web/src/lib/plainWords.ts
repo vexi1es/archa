@@ -89,7 +89,10 @@ function whatWhereWhen(p: PlainInput, keep: Keep): string {
 }
 
 function cause(p: PlainInput): string {
-  const fromServer = p.cause_label?.replace(/\s*\(presumed\)\s*$/i, '').trim();
+  const fromServer = ((p as { cause_group?: string | null }).cause_group === 'other_human_clearing'
+    ? 'Other clearing by people'
+    : p.cause_label
+  )?.replace(/\s*\(presumed\)\s*$/i, '').trim();
   const label =
     fromServer || (p.cause_detail === 'construction' ? CONSTRUCTION.label : CAUSES[p.presumed_cause]?.label) || 'unknown';
   return `Presumed cause: ${lowerFirst(label)}.`;

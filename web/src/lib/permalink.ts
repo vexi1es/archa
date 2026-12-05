@@ -183,6 +183,7 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
   if (link.d3 !== null) view.set3d(link.d3);
   if (link.compare !== undefined) view.setCompare(link.compare);
   if (link.sites !== null && link.sites !== ui.showPatches) ui.setShowPatches(link.sites);
+  sitesHiddenByLink = link.sites === false;
   if (link.exportOpen !== null && link.exportOpen !== ui.exportOpen) ui.setExportOpen(link.exportOpen);
   if (link.patch !== ui.selectedId) ui.select(link.patch, 'map'); // 'map': the link moves the camera itself
 
@@ -261,6 +262,8 @@ export function currentHash(): string {
 }
 
 let writtenSite: string | null = null;
+/** sites=0 came from a link: the next change a person makes (layer, picture, area, years) shows the sites again */
+let sitesHiddenByLink = false;
 function write(): void {
   if (!onMap() || useView.getState().touring) return;
   const hash = currentHash();
@@ -339,6 +342,16 @@ export function usePermalink(meta: Meta | undefined): void {
       later();
     };
     const unsubUi = useUi.subscribe((s, p) => {
+      if (
+        sitesHiddenByLink &&
+        !useView.getState().touring &&
+        !s.showPatches &&
+        (s.overlays !== p.overlays || s.basemap !== p.basemap || s.area !== p.area || s.period !== p.period) &&
+        !linkOwnsCamera()
+      ) {
+        sitesHiddenByLink = false;
+        useUi.getState().setShowPatches(true);
+      }
       if (
         s.area !== p.area ||
         s.period !== p.period ||

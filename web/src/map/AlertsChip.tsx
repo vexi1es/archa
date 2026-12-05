@@ -176,7 +176,8 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
       style={{ transformOrigin: 'top left' }}
       className={cn(
         SHEET,
-        'mt-2 flex max-h-[min(620px,calc(100dvh-220px))] w-[372px] flex-col overflow-hidden',
+        // never below the map card: at most the map's height minus the chip row (the list scrolls inside)
+        'mt-2 flex max-h-[min(620px,calc(100dvh-220px),var(--archa-map-h,620px))] w-[372px] flex-col overflow-hidden',
         'max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:mt-0 max-sm:max-h-[78dvh] max-sm:w-auto',
       )}
     >
@@ -259,6 +260,13 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
           <p className="mt-3 text-[13.5px] text-ink-2">No candidates on tree land at this size.</p>
         ) : null}
 
+        {(x as Acquisition & { truncated?: boolean; n_raw?: number }).truncated ? (
+          // honest about coverage: the replay stopped at the raw-polygon cap, so only part of the district was read
+          <p className="mt-3 text-[12px] leading-[18px] text-ink-3">
+            Only part of {x.district} was assessed: the replay stops after the first{' '}
+            {((x as Acquisition & { n_raw?: number }).n_raw ?? 3000).toLocaleString('en-US')} raw polygons.
+          </p>
+        ) : null}
         <p className="mt-3 text-[12px] leading-[18px] text-ink-2">
           <span className="font-semibold text-ink">{a.disclaimer || 'Candidates, none validated'}.</span>{' '}
           {delivery ? (delivery.sent ? `Message sent (${delivery.channel}).` : `Message not sent: ${delivery.channel === 'dry_run' ? 'dry run' : delivery.channel}${delivery.detail ? `, ${delivery.detail}` : ''}.`) : null}
