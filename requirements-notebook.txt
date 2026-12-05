@@ -1,0 +1,7 @@
+# Extra packages for notebooks/archa_results.ipynb only (the pipeline, app and tests need just requirements.txt).
+-r requirements.txt
+matplotlib==3.10.9
+pandas==2.3.3
+nbconvert==7.17.2
+ipykernel==7.3.0
+notebook==7.6.6
