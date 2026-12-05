@@ -4,7 +4,7 @@
 
 One file per district, EPSG:32642 (UTM 42N), 10 m, uint8, DEFLATE, tiled:
     0        inside the district, no mapped loss (includes the few pixels with < 3 clear summer views)
-    19..25   loss first seen in summer 2019..2025 (Hansen-style year coding)
+    19..25   loss with break summer 2019..2025 (largest lasting NDVI drop) (Hansen-style year coding)
     255      outside the district (no data)
 The pixel grid is snapped to multiples of 10 m, the grid of the Earth Engine exports.
 """
@@ -49,7 +49,7 @@ def main(patches_path, aoi_path, out_dir):
                            transform=grid, nodata=255, compress="deflate", tiled=True, blockxsize=512, blockysize=512) as dst:
             dst.write(img, 1)
             dst.update_tags(TITLE=f"Archa forest loss by year, {name} district, summers 2018 to 2025",
-                            VALUES="0 no mapped loss; 19..25 loss first seen in summer 2019..2025; 255 outside the district",
+                            VALUES="0 no mapped loss; 19..25 loss with break summer 2019..2025 (largest lasting NDVI drop); 255 outside the district",
                             METHOD="v3: forest in summer 2018, not forest in summers 2024 and 2025 (docs/runs.md)",
                             SOURCE="rasterised from results/loss_patches.geojson", ATTRIBUTION=ATTRIBUTION)
             dst.build_overviews([2, 4, 8, 16, 32], rasterio.enums.Resampling.mode)

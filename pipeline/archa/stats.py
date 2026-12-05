@@ -115,5 +115,5 @@ def write(results_dir, tables, thresholds):
         for r in tables["by_unit"]:
             w.writerow([r["unit"], r["unit_type"], r["year"], r["loss_ha"]])
         w.writerow([])
-        w.writerow(["# Loss of tree cover still visible in summer 2025, by the summer it first appeared; within the analysed territory."])
+        w.writerow(["# Loss of tree cover still visible in summer 2025, by its break summer (largest lasting NDVI drop); within the analysed territory."])
         w.writerow(["# Boundaries: OpenStreetMap (ODbL), approximate."])
