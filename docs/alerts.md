@@ -2,8 +2,8 @@
 
 The loss map v3 is a one-off answer for 2018 → 2025 and stays frozen. This feature turns it into a monitoring
 tool: every few days it looks for new Sentinel-2 L1C acquisitions over Bostanlyk and Zaamin, and for each clear
-summer acquisition it lists **candidate sites** where forest of the last product summer lost NDVI in that one
-scene. It is the bonus item "automated near-real-time alerts (Telegram/email) on new Sentinel-2 acquisitions"
+summer acquisition it lists **candidate sites** where forest of the last product summer lost NDVI, and by default
+it keeps only the sites that show the same drop on the previous clear acquisition as well and are at least 0.5 ha. It is the bonus item "automated near-real-time alerts (Telegram/email) on new Sentinel-2 acquisitions"
 of the Challenge 4 brief (section 6).
 
 Code: `pipeline/archa/alerts.py` (rules), `tools/watch_new_scenes.py` (command line), `tests/test_alerts.py`
@@ -15,7 +15,7 @@ changed; the module imports the pipeline's thresholds, masks and assets.
 | Step | What | Earth Engine cost |
 |---|---|---|
 | `check` | Acquisition days over each district newer than `data/alerts_state.json` (git-ignored; first run: last 30 days). For each day: MGRS tiles, tile cloud %, whether Cloud Score+ exists yet, the share of the district's forest-2018 pixels inside the footprint (`coverage`) and the share of those that are clear (`valid_share`) after the product's own per-scene masks (`gee/masks.make_masker`: Cloud Score+ cs_cdf ≥ 0.60, snow NDSI > 0.4, terrain self-shadow cos i < 0.25, JRC water), on a 100 m grid like `level.clear_share`. | metadata + one 100 m mean per day; 28 days of summer 2025 for Bostanlyk took 40 s |
-| `detect` | One acquisition day, one district. NDVI of the masked scene (L1C, the product scale) minus the reference. Details below. | a check of the 20 days before, two 20 m reductions and one 10 m vectorisation: about 2 min per district (interactive calls; a 5-minute limit applies) |
+| `detect` | One acquisition day, one district. NDVI of the masked scene (L1C, the product scale) minus the reference, confirmed on the previous clear acquisition, then the size floor. Details below. | a check of the 20 days before, two 20 m reductions and one 10 m vectorisation: about 2 min per district (interactive calls; a 5-minute limit applies) |
 | `notify` | Short message per assessed acquisition; Telegram only with `--send` and both variables; always writes `results/alerts/latest.json` and a GeoJSON of the candidates. | none |
 | `run` | `check` + `detect` for every assessable new acquisition + `notify`. The command to schedule. | as above |
 | `replay` | `detect` + `notify` on a past date, for demonstration. | as `detect` |
@@ -37,15 +37,25 @@ changed; the module imports the pipeline's thresholds, masks and assets.
   drop / reference NDVI ≤ −25 % (`improved.REL_DROP`) AND scene NDVI below the forest threshold, on clear pixels
   only.
 - **Candidate site** = 8-connected group of ≥ 10 pixels at 10 m (0.1 ha, `config.MMU_PIXELS`).
-- **Seen again**: the latest clear acquisition of the same season in the 20 days before (≥ 90 % of the forest
-  in its footprint, passes the guard) is run through the same pixel rule with its own offset. `repeat_share` = share
-  of a site's pixels that are candidates there too; `confirmed` = `repeat_share` ≥ 0.5. Confirmed sites are listed
-  first. This is an attribute, not a filter: the site list is still from one acquisition.
+- **Two-date confirmation (default of `detect`, `run`, `replay`)**: the product's rule "the drop must hold",
+  applied to acquisitions. The previous clear acquisition (latest one of the same season in the 20 days before
+  with ≥ 90 % of the forest in its footprint that passes the guard, or `--confirm-date`) goes through the same pixel
+  rule with its own offset. `repeat_share` = share of a site's pixels that are candidates there too; a site counts
+  only if `repeat_share` ≥ 0.5 (`confirmed`). Without such an acquisition the answer is "no assessment".
+  `--single-date` switches confirmation off.
+- **Size floor**: an alert must be ≥ 0.5 ha (`--min-ha`, `MIN_ALERT_HA`). Sites keep the product's 0.1 ha MMU shape.
+- **Funnel**: every record counts the sites at each step (`funnel`: single date → two dates → size floor), and
+  the GeoJSON keeps every site with its `stage`, so the app can show the narrowing.
 - **New or known**: a site that intersects a patch of the frozen v3 map (`results/loss_patches.geojson`) is listed
   under `known_v3` with the patch ids; only the others count as new.
-- **Guard**: outside June–September, or when the footprint holds < 20 % of the district's forest, or when
+- **Season window: 1 June – 15 August.** Outside it the answer is "no assessment (season)". Evidence: on the
+  late-August scene of 2025-08-28 (98 % clear) the single-date rule flagged **1,917 sites, 621 ha** in Bostanlyk,
+  and 1,780 of them repeated on 2025-08-18; on 2025-07-19 it flagged 334 sites, 72 ha. Late-summer browning and
+  lower sun repeat from scene to scene, so confirmation alone does not remove them; the window does. (First version,
+  commit 927e9c3, `results/alerts/replay_2025-08-28.json` there.)
+- **Guard**: outside the season window, or when the footprint holds < 20 % of the district's forest, or when
   < 50 % of the forest inside the footprint is clear, or when Cloud Score+ is not published yet, the result is
-  **"no assessment"** with the reason, never "no loss". In the snow season `detect` returns before any Earth
+  **"no assessment"** with the reason, never "no loss". Outside the window `detect` returns before any Earth
   Engine call.
 
 Every candidate carries `status: "requires_review"`.
@@ -57,8 +67,10 @@ From the repository root, with Earth Engine authenticated (`EE_PROJECT` as in `.
 ```powershell
 python tools/watch_new_scenes.py check                       # new acquisitions since the state file; updates it
 python tools/watch_new_scenes.py check --since 2025-06-30 --today 2025-08-31 --no-save --district bostanlyk
-python tools/watch_new_scenes.py detect --date 2025-08-28 --district bostanlyk     # dry run
-python tools/watch_new_scenes.py replay --date 2025-08-28 --district bostanlyk     # dry run, keeps replay_<date>.json
+python tools/watch_new_scenes.py detect --date 2025-07-19 --district bostanlyk     # dry run, two dates, >= 0.5 ha
+python tools/watch_new_scenes.py replay --date 2025-07-19 --district bostanlyk zaamin   # dry run, keeps replay_<date>.json
+python tools/watch_new_scenes.py replay --date 2025-07-19 --confirm-date 2025-07-14 --district bostanlyk
+python tools/watch_new_scenes.py detect --date 2025-07-19 --single-date --min-ha 0.1    # the noisy single-date list
 python tools/watch_new_scenes.py run                         # check + detect + notify, dry run
 python tools/watch_new_scenes.py run --send --env-file .env  # the same, and send to Telegram
 python tools/watch_new_scenes.py notify --send --env-file .env   # send the messages of results/alerts/latest.json
@@ -116,30 +128,35 @@ cache, or the run falls back to the last 30 days.
 
 ## Replay on record
 
-All runs on 5 Dec 2026 23:00–23:45 (UTC+5), interactive Earth Engine calls only; outputs in `results/alerts/`.
+Interactive Earth Engine calls only, 5–6 Dec 2026 (UTC+5); outputs in `results/alerts/`.
 
 | Run | Result |
 |---|---|
-| `check --district bostanlyk --since 2025-06-30 --today 2025-08-31 --no-save` → `check_summer2025_bostanlyk.json` | 28 acquisition days: 3 no assessment for cloud (07-09, 07-27, 08-23), 25 assessable, 12 of which cover only a third to two thirds of the forest (the other orbit) |
-| `replay --date 2025-07-19 --district bostanlyk zaamin` → `replay_2025-07-19.json`, `latest.json`, two GeoJSON | **Bostanlyk**: 100 % clear; 334 new candidate sites, 72.2 ha; 170 of them (42.1 ha) seen again on 2025-07-14; 9 more touch v3 patches dated 2019–2024. **Zaamin**: 92 % of the forest in the footprint, 100 % clear; 6 sites, 0.8 ha (4 seen again on 2025-07-17) |
-| `replay --date 2025-08-28 --district bostanlyk` → `replay_2025-08-28.json` | 98 % clear; scene offset −0.074; **1,917 sites, 621 ha**, 1,780 seen again on 2025-08-18: late-August browning and lower sun, not loss. A single late-summer scene against July–August medians is mostly phenology |
-| `check --today 2026-12-05` → `check_2026-12-05.json`, state file written | 13 acquisition days per district since 6 Nov 2026, all **no assessment (outside June–September)**, though some had 75–83 % clear pixels |
+| `replay --date 2025-07-19 --district bostanlyk zaamin` → `replay_2025-07-19.json`, `latest.json`, two GeoJSON | **Bostanlyk** (100 % clear, confirmed by 2025-07-14): **334 sites on the single date → 170 on two dates → 13 at ≥ 0.5 ha** (14.9 ha). Largest: 3.20, 2.26, 1.31, 1.18, 1.15 ha. **Zaamin** (92 % of the forest in the footprint, confirmed by 2025-07-17): 6 → 4 → 0 |
+| `check --district bostanlyk --since 2025-06-30 --today 2025-08-31 --no-save` → `check_summer2025_bostanlyk.json` | 28 acquisition days in July–August 2025: 18 assessable, 2 too cloudy (07-09, 07-27), 8 after 15 August (season) |
+| `check --since 2026-11-05 --today 2026-12-05` → `check_2026-12-05.json`, state file written | 13 acquisition days per district, all **no assessment (season)**, though some had 75–83 % clear pixels |
 
-What it does not do: it did not re-find the two v3 patches the frozen map dates to 2025 (`BOS-2025-0001`, 0.22 ha;
-`ZAA-2025-0001`, 0.26 ha). By construction it cannot re-find v3 patches dated 2019–2024, because their pixels were
-no longer forest in summer 2024 and so are outside the domain. None of the candidates has been looked at in imagery;
-the 3.2 ha site at 41.5405, 69.6994 (drop −0.64, seen twice) is the first one to check.
+Overlap with the product, Bostanlyk 2025-07-19:
+- **v3 (frozen map, offline)**: none of the 13 alerts touches a v3 patch. Of the 179 sites seen on both dates,
+  9 touch v3 patches dated 2019–2024 (all < 0.5 ha). The two v3 patches dated 2025
+  (`BOS-2025-0001`, 0.22 ha; `ZAA-2025-0001`, 0.26 ha) were not re-found. By construction, v3 patches dated
+  2019–2024 cannot be re-found: their pixels were no longer forest in summer 2024, so they are outside the domain.
+- **Baseline NDVI-loss mask 2018→2025** (P0 `loss` band; not in the repository, so read with one Earth Engine
+  `reduceRegions` over the polygons, 11 s): 12 of the 13 alerts lie ≥ 93 % inside it, the 13th (0.9 ha) does not;
+  166 of the 179 two-date sites lie mostly inside it. The alerts therefore agree with the product's own
+  summer-composite baseline, but v3 did not keep them. v3 also requires the drop in summer 2024, and 2025-only
+  drops are on its watch list. Whether they are real loss or the baseline's typical false alarms (meadows,
+  orchards) has not been checked in imagery.
 
 ## Limits
 
-- **Single-scene noise.** One acquisition is compared with July–August medians. Haze, thin cloud missed by Cloud
-  Score+, sun angle in late summer and drought browning all lower NDVI. The 2025-08-28 replay shows how far this
-  goes: 621 ha of candidates in one scene, against 93 ha in the whole 2018–2025 v3 map. Mid-July
-  scenes are far quieter (72 ha); treat late-August and September alerts with suspicion. "Seen again" does not
-  filter phenology, which repeats too. The scene offset removes the part common to
-  the whole district, not local effects. Candidates are leads for a look at the imagery, not loss.
-- **Snow season.** From October to May the districts' forests are under snow or leaf-off; there is no assessment,
-  by design. A real monitoring year has about four useful months.
+- **Scene noise.** Each acquisition is compared with July–August medians. Haze, thin cloud missed by Cloud
+  Score+, sun angle and drought browning all lower NDVI. Two-date confirmation halves the mid-July list (334 → 170)
+  and the size floor leaves 13. Phenology repeats between scenes, which is why the season ends on 15 August
+  (621 ha on 2025-08-28 against 93 ha in the whole 2018–2025 v3 map). The scene offset removes only the part
+  common to the whole district. Alerts are leads for a look at the imagery, not loss.
+- **Short season.** Assessment runs from 1 June to 15 August: about ten weeks a year, with no assessment from
+  mid-August to May, by design.
 - **Unvalidated.** No candidate has been checked against imagery or on the ground. The product map v3 itself was
   checked (45 % of decided points real loss in the AI check, human check pending); the alerts have no accuracy
   figure at all.
@@ -155,41 +172,53 @@ the 3.2 ha site at 41.5405, 69.6994 (drop −0.64, seen twice) is the first one 
   "schema": "archa-alerts/1",
   "generated_at": "2026-12-06T01:23:45+00:00",  // UTC
   "mode": "replay",                              // "live" (run) | "replay" | "detect"
-  "disclaimer": "Candidates from a single acquisition, not validated",
+  "disclaimer": "Candidates seen on two acquisitions, none validated",   // single-date mode: "Candidates from a single acquisition, not validated"
   "method": { "level": "L1C", "forest_ndvi_l1c": 0.3845, "loss_dndvi_l1c": -0.122, "mmu_ha": 0.1,
-              "season_months": [6, 7, 8, 9], "valid_min": 0.5, "reference": "...", "domain": "...",
-              "scene_offset": "...", "candidate": "...", "masks": "...", "known": "..." },
+              "season": "06-01..08-15", "min_alert_ha": 0.5, "confirmation": "...", "valid_min": 0.5,
+              "reference": "...", "domain": "...", "scene_offset": "...", "candidate": "...", "masks": "...", "known": "..." },
   "acquisitions": [
     {
-      "district": "Bostanlyk", "key": "bostanlyk", "date": "2025-08-28",
+      "district": "Bostanlyk", "key": "bostanlyk", "date": "2025-07-19",
       "status": "assessed",                    // "assessed" | "no_assessment"
-      "reason": null,                          // text when status is "no_assessment"
+      "reason": null,                          // text when status is "no_assessment" (starts with "season:" outside the window)
+      "mode": "two_dates",                     // "two_dates" (default) | "single_date"
+      "min_alert_ha": 0.5,
       "reference_summer": 2024,
       "coverage": 1.0,                         // forest inside the footprint / district forest (0-1)
       "valid_share": 0.98,                     // clear / forest inside the footprint (0-1)
       "domain_ha": 12345.6, "scene_offset": -0.03,
       "n_raw": 120, "truncated": false,        // polygons from Earth Engine; truncated at 3000
-      "n_new": 100, "n_known_v3": 20, "new_area_ha": 45.6,
-      "confirm_date": "2025-08-18",            // previous clear acquisition used for "seen again", or null
-      "n_new_confirmed": 60, "new_confirmed_area_ha": 30.1,
-      "geojson": "results/alerts/candidates_bostanlyk_2025-08-28.geojson",
-      "candidates": [                          // new sites: confirmed first, then largest first
-        { "id": "ALR-BOS-20250828-001", "area_ha": 1.23, "lon": 70.01, "lat": 41.61,
+      "confirm_date": "2025-07-14", "confirm_scene_offset": -0.0038,   // null in single-date mode
+      "funnel": {                              // new sites (not touching v3) after each step; n and area_ha
+        "single_date": {"n": 334, "area_ha": 72.18},
+        "two_dates":   {"n": 170, "area_ha": 42.1},    // null in single-date mode
+        "size_floor":  {"n": 13,  "area_ha": 14.86},    // = the alerts
+        "known_v3": {"single_date": {"n": 9, "area_ha": 1.9}, "alerts": {"n": 0, "area_ha": 0}}
+      },
+      "n_new": 13, "new_area_ha": 14.86, "n_known_v3": 0,   // alerts only
+      "geojson": "results/alerts/candidates_bostanlyk_2025-07-19.geojson",   // every site, with its stage
+      "candidates": [                          // the alerts, largest first
+        { "id": "ALR-BOS-20250719-0001", "area_ha": 3.2, "lon": 69.70, "lat": 41.54, "stage": "alert",
           "mean_drop": -0.31,                  // mean offset-corrected NDVI change, L1C scale
           "valid_share": 0.97,                 // clear share of the forest within 100 m (cloud-edge check)
-          "repeat_share": 0.8, "confirmed": true,  // share of pixels also dropped in confirm_date; >= 0.5
+          "repeat_share": 1.0, "confirmed": true,  // share of pixels also dropped on confirm_date; >= 0.5
           "status": "requires_review",
           "links": { "scene": "https://browser.dataspace.copernicus.eu/...", "map": "https://www.openstreetmap.org/..." } }
       ],
-      "known_v3": [ { "id": "KNOWN-BOS-20250828-001", "v3_ids": ["BOS-2023-0002"], "v3_years": [2023], "...": "as above" } ]
+      "known_v3": [ { "id": "KNOWN-BOS-20250719-0001", "v3_ids": ["BOS-2019-0015"], "v3_years": [2019], "...": "as above; alerts that touch v3" } ]
     }
   ],
   "messages": ["Archa forest alert: Bostanlyk, ..."],
-  "delivery": [ { "district": "Bostanlyk", "date": "2025-08-28", "channel": "dry_run", "sent": false, "detail": "printed only" } ]
+  "delivery": [ { "district": "Bostanlyk", "date": "2025-07-19", "channel": "dry_run", "sent": false, "detail": "printed only" } ]
 }
 ```
 
-A "no assessment" record has the same keys with empty lists (`coverage`, `domain_ha`, `scene_offset` may be
-missing). The GeoJSON next to it holds the polygons (EPSG:4326) with the same properties plus `kind`
+A "no assessment" record has the same keys with empty lists and `funnel: null` (`coverage`, `domain_ha`,
+`scene_offset` may be missing). The GeoJSON next to it holds **every** site of the acquisition (EPSG:4326) with the
+same properties plus `stage` (`single_date` | `two_dates` | `alert`, the last step it passed), `kind`
 (`new` | `known_v3`), `district`, `date` and `scene_link`.
+
+The message (Telegram or printed) reads: district and date; "N candidates on two dates (…; X on this date alone),
+M above 0.5 ha; none validated."; the five largest alerts with area, coordinates and a Copernicus Browser link;
+the count of alerts touching v3; "Candidates seen on two acquisitions, none validated."
 `results/alerts/replay_<date>.json` is a copy of `latest.json` from a replay; `check_*.json` are `check` lists.

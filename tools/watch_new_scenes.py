@@ -1,10 +1,13 @@
 """Near-real-time forest alerts on new Sentinel-2 acquisitions (docs/alerts.md).
 
     python tools/watch_new_scenes.py check   [--district bostanlyk zaamin] [--since YYYY-MM-DD] [--today YYYY-MM-DD] [--no-save]
-    python tools/watch_new_scenes.py detect  --date YYYY-MM-DD [--district bostanlyk]
+    python tools/watch_new_scenes.py detect  --date YYYY-MM-DD [--district bostanlyk] [--confirm-date YYYY-MM-DD]
     python tools/watch_new_scenes.py notify  [--send]          (messages of results/alerts/latest.json)
     python tools/watch_new_scenes.py run     [--send]          (check + detect + notify: the scheduled command)
-    python tools/watch_new_scenes.py replay  --date YYYY-MM-DD [--district bostanlyk] [--send]
+    python tools/watch_new_scenes.py replay  --date YYYY-MM-DD [--district bostanlyk] [--confirm-date YYYY-MM-DD] [--send]
+
+detect, run and replay: by default a site counts only if it is also detected on the previous clear acquisition
+(two-date confirmation) and is at least 0.5 ha; --single-date and --min-ha change that.
 
 Run from the repository root. Earth Engine project: $EE_PROJECT (pipeline/archa/config.py).
 Telegram: sent ONLY with --send AND both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID set in the environment.
@@ -59,18 +62,20 @@ def cmd_check(args):
         out = ROOT / args.out
         out.parent.mkdir(parents=True, exist_ok=True)
         doc = {"schema": alerts.SCHEMA + "/check", "checked_on": today.isoformat(), "since": args.since,
-               "valid_min": alerts.VALID_MIN, "season_months": list(alerts.SEASON_MONTHS), "acquisitions": rows}
+               "valid_min": alerts.VALID_MIN, "season": alerts.method()["season"], "acquisitions": rows}
         out.write_text(json.dumps(doc, indent=2), encoding="utf-8")
         print("written", out)
     return rows
 
 
-def detect_many(keys, date):
+def detect_many(keys, date, args):
     recs = []
+    confirm = alerts.parse_date(args.confirm_date) if getattr(args, "confirm_date", None) else None
     for key in keys:
         t0 = time.time()
-        rec = alerts.detect(key, date)
-        print(f"{rec['district']} {rec['date']}: {rec['status']}, new {rec['n_new']}, known v3 {rec['n_known_v3']}, "
+        rec = alerts.detect(key, date, two_dates=not args.single_date, confirm_date=confirm, min_ha=args.min_ha)
+        funnel = rec["funnel"] and " -> ".join(f"{k} {v['n']}" for k, v in rec["funnel"].items() if k != "known_v3" and v)
+        print(f"{rec['district']} {rec['date']}: {rec['status']}, {funnel or ''}, alerts touching v3 {rec['n_known_v3']}, "
               f"clear {rec['valid_share']}, {time.time() - t0:.0f} s" + (f" ({rec['reason']})" if rec["reason"] else ""))
         recs.append(rec)
     return recs
@@ -78,14 +83,14 @@ def detect_many(keys, date):
 
 def cmd_detect(args):
     init_ee()
-    recs = detect_many(args.district, alerts.parse_date(args.date))
+    recs = detect_many(args.district, alerts.parse_date(args.date), args)
     alerts.notify(recs, "detect")
 
 
 def cmd_replay(args):
     init_ee()
     date = alerts.parse_date(args.date)
-    recs = detect_many(args.district, date)
+    recs = detect_many(args.district, date, args)
     alerts.notify(recs, "replay", send=args.send, stem=f"replay_{date.isoformat()}")
 
 
@@ -97,10 +102,11 @@ def cmd_run(args):
     recs = []
     for a in rows:
         if a["assessable"]:
-            recs += detect_many([a["key"]], alerts.parse_date(a["date"]))
+            recs += detect_many([a["key"]], alerts.parse_date(a["date"]), args)
         else:
             recs.append({"district": a["district"], "key": a["key"], "date": a["date"], "status": "no_assessment",
                          "reason": a["reason"], "valid_share": a["valid_share"], "n_new": 0, "n_known_v3": 0,
+                         "mode": "single_date" if args.single_date else "two_dates", "funnel": None,
                          "candidates": [], "known_v3": []})
     if not recs:
         print("no new acquisitions since the last run")
@@ -147,6 +153,11 @@ def main():
     u.add_argument("--district", **districts)
     u.add_argument("--send", action="store_true", help="send to Telegram (needs both variables)")
     u.set_defaults(func=cmd_run)
+    for sp in (d, r, u):
+        sp.add_argument("--single-date", action="store_true", help="no two-date confirmation (noisy)")
+        sp.add_argument("--min-ha", type=float, default=alerts.MIN_ALERT_HA, help="size floor of an alert, ha")
+    for sp in (d, r):
+        sp.add_argument("--confirm-date", help="confirm with this acquisition instead of the previous clear one")
     for sp in (r, n, u):
         sp.add_argument("--env-file", help="read TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID from this file (e.g. .env)")
     args = p.parse_args()

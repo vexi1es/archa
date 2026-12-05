@@ -28,7 +28,10 @@ V3_PATCHES = config.ROOT / "results" / "loss_patches.geojson"  # the frozen map,
 DISTRICTS = {"bostanlyk": "Bostanlyk", "zaamin": "Zaamin"}  # key = asset suffix (p0_<key>, series_<key>)
 CODES = {"bostanlyk": "BOS", "zaamin": "ZAA"}
 
-SEASON_MONTHS = (6, 7, 8, 9)  # June-September: leaf-on, mostly snow-free forest
+# Assessment window: 1 June .. 15 August. Before: snow and leaf-out; after: late-summer browning. The 2025-08-28
+# replay flagged 621 ha (1,917 sites) in one scene, the 2025-07-19 replay 72 ha (docs/alerts.md).
+SEASON = ((6, 1), (8, 15))
+MIN_ALERT_HA = 0.5  # size floor for an alert (the product's 0.1 ha MMU still shapes the sites)
 VALID_MIN = 0.5  # at least half of the forest pixels inside the footprint must be clear, else "no assessment"
 COVER_MIN = 0.2  # the acquisition footprint must hold at least this share of the district's forest
 LOOKBACK_DAYS = 30  # first run without a state file looks this far back
@@ -36,18 +39,19 @@ CHECK_SCALE = 100  # m; the same grid as level.clear_share
 REPEAT_MIN = 0.5  # a site is "seen again" when >= half its pixels also dropped in the previous clear acquisition
 CONFIRM_WINDOW_DAYS = 20  # look this far back for that previous clear acquisition
 CONFIRM_COVER_MIN = 0.9  # and take only one that covers (almost) all of the district's forest
-CHECK_BATCH = 4
+CHECK_BATCH = 4  # acquisition days per Earth Engine request
 # Reference NDVI for the drop: "multiyear" = per-pixel median of the product's July-August composites from 2018 to
 # the last summer before the scene; "last" = that last summer alone. Chosen after the 2025-08-28 replay (docs/alerts.md):
 # against summer 2024 alone, the greenest summer of the series, a normal dry August flagged 772 ha.
-REFERENCE = os.environ.get("ARCHA_ALERTS_REFERENCE", "multiyear")  # acquisition days per Earth Engine request
+REFERENCE = os.environ.get("ARCHA_ALERTS_REFERENCE", "multiyear")
 DETECT_SCALE = config.SCALE  # 10 m, the product grid
 STATS_SCALE = 20  # m; valid share of the forest domain (the series grid)
 CONTEXT_BUFFER_M = 100  # valid share around each candidate (cloud-edge check)
 MAX_FEATURES = 3000
 SCENE_BANDS = ["B3", "B4", "B8", "B11"]  # NDVI (B4, B8) and the snow test (B3, B8, B11)
 SETTLEMENT = {"radius_m": 100, "dw_built": 0.15}  # = improved.V3_SETTLEMENT
-DISCLAIMER = "Candidates from a single acquisition, not validated"
+DISCLAIMER = "Candidates from a single acquisition, not validated"  # single-date mode
+DISCLAIMER_TWO = "Candidates seen on two acquisitions, none validated"  # default (two-date confirmation)
 HANSEN = "UMD/hansen/global_forest_change_2025_v1_13"
 WORLDCOVER_2020 = "ESA/WorldCover/v100"
 
@@ -66,7 +70,7 @@ def reference_summer(date):
     A 2025 scene is compared with summer 2024; any scene from 2026 on with summer 2025 (the last product summer).
     """
     year = date.year
-    if date.month < SEASON_MONTHS[0]:
+    if date.month < SEASON[0][0]:
         year -= 1  # spring scenes belong to the previous summer's window
     ref = min(year - 1, config.END_YEAR)
     if ref < config.BASE_YEAR:
@@ -80,8 +84,9 @@ def guard(date, valid_share, coverage=None):
     valid_share: clear forest pixels / forest pixels inside the acquisition footprint;
     coverage: forest pixels inside the footprint / all forest pixels of the district.
     """
-    if date.month not in SEASON_MONTHS:
-        return "outside June-September (snow season, leaf-off): no assessment, not 'no loss'"
+    if not in_season(date):
+        return ("season: outside 1 June - 15 August (snow, leaf-off or late-summer browning): "
+                "no assessment, not 'no loss'")
     if coverage is not None and coverage < COVER_MIN:
         return (f"the acquisition covers only {coverage:.0%} of the district's forest (limit {COVER_MIN:.0%}): "
                 "no assessment, not 'no loss'")
@@ -91,6 +96,11 @@ def guard(date, valid_share, coverage=None):
         return (f"snow or cloud: only {valid_share:.0%} of forest pixels clear (limit {VALID_MIN:.0%}): "
                 "no assessment, not 'no loss'")
     return None
+
+
+def in_season(date):
+    (m0, d0), (m1, d1) = SEASON
+    return (m0, d0) <= (date.month, date.day) <= (m1, d1)
 
 
 def parse_date(text):
@@ -169,7 +179,10 @@ def method():
         "forest_ndvi_l1c": round(t_forest, 4),
         "loss_dndvi_l1c": round(t_loss, 4),
         "mmu_ha": config.MMU_PIXELS * config.SCALE ** 2 / 10000,
-        "season_months": list(SEASON_MONTHS),
+        "season": "%02d-%02d..%02d-%02d" % (SEASON[0] + SEASON[1]),
+        "min_alert_ha": MIN_ALERT_HA,
+        "confirmation": ("default: a site counts only if >= 50 % of its pixels are candidate pixels in the previous "
+                         "clear acquisition too (same season, <= 20 days before, >= 90 % of the forest in its footprint)"),
         "valid_min": VALID_MIN,
         "reference": (f"{REFERENCE}: per-pixel median of the product's July-August NDVI composites from 2018 to the last "
                       "summer before the scene (series_<district> asset, >= 3 clear views)" if REFERENCE == "multiyear" else
@@ -421,7 +434,7 @@ def previous_clear(key, date, lister=None):
     """The latest assessable acquisition of the same season in the CONFIRM_WINDOW_DAYS before `date` that covers
     nearly all of the district's forest, or None."""
     lister = lister or list_acquisitions_ee
-    start = max(date - dt.timedelta(days=CONFIRM_WINDOW_DAYS + 1), dt.date(date.year, SEASON_MONTHS[0], 1) - dt.timedelta(days=1))
+    start = max(date - dt.timedelta(days=CONFIRM_WINDOW_DAYS + 1), dt.date(date.year, *SEASON[0]) - dt.timedelta(days=1))
     for a in reversed(lister(key, start, date - dt.timedelta(days=1))):
         d = parse_date(a["date"])
         if guard(d, a["valid_share"], a.get("coverage")) is None and (a.get("coverage") or 0) >= CONFIRM_COVER_MIN:
@@ -429,19 +442,37 @@ def previous_clear(key, date, lister=None):
     return None
 
 
-def detect(key, date, stats_fn=None, vectors_fn=None, v3=None, confirm=True, lister=None):
+def _stage(c, two_dates, min_ha):
+    """'alert' when the site passes every active filter, else the last filter it passed."""
+    if two_dates and not c["confirmed"]:
+        return "single_date"
+    if c["area_ha"] < min_ha:
+        return "two_dates" if two_dates else "single_date"
+    return "alert"
+
+
+def _count(items):
+    return {"n": len(items), "area_ha": round(sum(c["area_ha"] for c in items), 2)}
+
+
+def detect(key, date, stats_fn=None, vectors_fn=None, v3=None, two_dates=True, lister=None, confirm_date=None,
+           min_ha=None):
     """One acquisition, one district: an acquisition record (schema in docs/alerts.md).
 
-    With confirm=True the previous clear acquisition (previous_clear) is looked up and each site gets
-    repeat_share and confirmed; the site list is still from this one acquisition.
+    Default (two_dates=True): a site counts only if it is also detected on the previous clear acquisition
+    (previous_clear, or confirm_date); without one the answer is "no assessment". Then the size floor min_ha.
+    The record keeps the counts of each step in `funnel`; `candidates` holds the alerts only.
     """
     stats_fn = stats_fn or detect_stats_ee
     vectors_fn = vectors_fn or detect_vectors_ee
+    min_ha = MIN_ALERT_HA if min_ha is None else min_ha
     ref_year = reference_summer(date)
     rec = {"district": DISTRICTS[key], "key": key, "date": date.isoformat(), "reference_summer": ref_year,
-           "valid_share": None, "status": "no_assessment", "reason": None,
-           "n_new": 0, "n_known_v3": 0, "n_raw": 0, "truncated": False, "candidates": [], "known_v3": []}
-    if date.month not in SEASON_MONTHS:  # no Earth Engine call in the snow season
+           "mode": "two_dates" if two_dates else "single_date", "min_alert_ha": min_ha,
+           "valid_share": None, "status": "no_assessment", "reason": None, "confirm_date": None,
+           "n_new": 0, "n_known_v3": 0, "n_raw": 0, "truncated": False, "funnel": None,
+           "candidates": [], "known_v3": []}
+    if not in_season(date):  # no Earth Engine call outside the season
         rec["reason"] = guard(date, None)
         return rec
     st = stats_fn(key, date, ref_year)
@@ -457,20 +488,32 @@ def detect(key, date, stats_fn=None, vectors_fn=None, v3=None, confirm=True, lis
     offset = st.get("median_drop") or 0.0
     rec["scene_offset"] = round(offset, 4)
     prev = None
-    rec["confirm_date"] = None
-    if confirm:
-        d2 = previous_clear(key, date, lister)
-        if d2 is not None:
-            st2 = stats_fn(key, d2, ref_year)
-            prev = (d2, st2.get("median_drop") or 0.0)
-            rec["confirm_date"] = d2.isoformat()
+    if two_dates:
+        d2 = confirm_date or previous_clear(key, date, lister)
+        if d2 is None:
+            rec["reason"] = (f"no earlier clear acquisition within {CONFIRM_WINDOW_DAYS} days in the season to confirm "
+                             "the drop: no assessment, not 'no loss'")
+            return rec
+        st2 = stats_fn(key, d2, ref_year)
+        prev = (d2, st2.get("median_drop") or 0.0)
+        rec["confirm_date"] = d2.isoformat()
+        rec["confirm_scene_offset"] = round(prev[1], 4)
     n, feats = vectors_fn(key, date, ref_year, offset, prev)
     new, known = classify(feats, key, date, v3 if v3 is not None else load_v3(DISTRICTS[key]))
-    rec.update({"status": "assessed", "n_raw": n, "truncated": n >= MAX_FEATURES, "n_new": len(new),
-                "n_known_v3": len(known), "candidates": new, "known_v3": known,
-                "new_area_ha": round(sum(c["area_ha"] for c in new), 2),
-                "n_new_confirmed": sum(c["confirmed"] for c in new),
-                "new_confirmed_area_ha": round(sum(c["area_ha"] for c in new if c["confirmed"]), 2)})
+    for c in new + known:
+        c["stage"] = _stage(c, two_dates, min_ha)
+    two = [c for c in new if c["confirmed"]] if two_dates else None
+    alerts = [c for c in new if c["stage"] == "alert"]
+    alerts_known = [c for c in known if c["stage"] == "alert"]
+    alerts.sort(key=lambda c: -c["area_ha"])
+    alerts_known.sort(key=lambda c: -c["area_ha"])
+    rec.update({
+        "status": "assessed", "n_raw": n, "truncated": n >= MAX_FEATURES,
+        "funnel": {"single_date": _count(new), "two_dates": None if two is None else _count(two),
+                   "size_floor": _count(alerts),
+                   "known_v3": {"single_date": _count(known), "alerts": _count(alerts_known)}},
+        "n_new": len(alerts), "new_area_ha": _count(alerts)["area_ha"], "n_known_v3": len(alerts_known),
+        "candidates": alerts, "known_v3": alerts_known, "_sites": new + known})
     return rec
 
 
@@ -480,25 +523,26 @@ def reference_label(ref_year):
     return f"summer {ref_year}"
 
 
-def message(rec, top=3):
-    """Plain-text alert for one acquisition record."""
+def message(rec, top=5):
+    """Plain-text alert for one acquisition record: honest totals, then the `top` largest alerts."""
     head = f"Archa forest alert: {rec['district']}, Sentinel-2 acquisition {rec['date']}"
     if rec["status"] != "assessed":
         return f"{head}\nNo assessment: {rec['reason']}."
-    lines = [head,
-             f"New candidate sites: {rec['n_new']}, {rec['new_area_ha']:.1f} ha (vs {reference_label(rec['reference_summer'])}; scene covers "
-             f"{rec.get('coverage', 1):.0%} of the forest, {rec['valid_share']:.0%} of it clear)"]
-    if rec.get("confirm_date"):
-        lines.append(f"Seen again in the previous clear acquisition ({rec['confirm_date']}): {rec['n_new_confirmed']} "
-                     f"sites, {rec['new_confirmed_area_ha']:.1f} ha; listed first")
+    f = rec["funnel"]
+    floor = f"{rec['min_alert_ha']:g} ha"
+    lines = [head, f"Forest NDVI drop vs {reference_label(rec['reference_summer'])}; scene covers "
+                   f"{rec.get('coverage', 1):.0%} of the forest, {rec['valid_share']:.0%} of it clear."]
+    if f["two_dates"] is not None:
+        lines.append(f"{f['two_dates']['n']} candidates on two dates ({rec['confirm_date']} and {rec['date']}; "
+                     f"{f['single_date']['n']} on this date alone), {f['size_floor']['n']} above {floor}; none validated.")
     else:
-        lines.append("No earlier clear acquisition this season to compare with")
+        lines.append(f"{f['single_date']['n']} candidates on this single date, {f['size_floor']['n']} above {floor}; "
+                     "none validated.")
     for i, c in enumerate(rec["candidates"][:top], 1):
-        seen = " (seen again)" if c.get("confirmed") else ""
-        lines.append(f"{i}. {c['area_ha']:.2f} ha{seen} at {c['lat']:.5f}, {c['lon']:.5f}: {c['links']['scene']}")
+        lines.append(f"{i}. {c['area_ha']:.2f} ha at {c['lat']:.5f}, {c['lon']:.5f}: {c['links']['scene']}")
     if rec["n_known_v3"]:
-        lines.append(f"Also {rec['n_known_v3']} site(s) overlapping patches already in the loss map v3.")
-    lines.append(DISCLAIMER + ".")
+        lines.append(f"Also {rec['n_known_v3']} such site(s) touch patches already in the loss map v3.")
+    lines.append((DISCLAIMER_TWO if rec["mode"] == "two_dates" else DISCLAIMER) + ".")
     return "\n".join(lines)
 
 
@@ -525,20 +569,22 @@ def send_telegram(text, token, chat_id, post=None):
 
 def strip_geometry(rec):
     """Acquisition record for latest.json: candidates without polygons (those go to the GeoJSON file)."""
-    out = dict(rec)
+    out = {k: v for k, v in rec.items() if not k.startswith("_")}
     for k in ("candidates", "known_v3"):
         out[k] = [{kk: vv for kk, vv in c.items() if kk != "geometry"} for c in rec.get(k, [])]
     return out
 
 
 def geojson(rec):
+    """All sites of the acquisition (every stage), so a map can show the narrowing single date -> two dates -> floor."""
     feats = []
-    for kind, items in (("new", rec.get("candidates", [])), ("known_v3", rec.get("known_v3", []))):
-        for c in items:
-            props = {k: v for k, v in c.items() if k not in ("geometry", "links")}
-            props.update({"kind": kind, "district": rec["district"], "date": rec["date"],
-                          "scene_link": c["links"]["scene"]})
-            feats.append({"type": "Feature", "geometry": c["geometry"], "properties": props})
+    for c in rec.get("_sites") or rec.get("candidates", []) + rec.get("known_v3", []):
+        if c.get("geometry") is None:
+            continue
+        props = {k: v for k, v in c.items() if k not in ("geometry", "links")}
+        props.update({"kind": "known_v3" if c.get("v3_ids") else "new", "district": rec["district"],
+                      "date": rec["date"], "scene_link": c["links"]["scene"]})
+        feats.append({"type": "Feature", "geometry": c["geometry"], "properties": props})
     return {"type": "FeatureCollection", "features": feats}
 
 
@@ -561,7 +607,8 @@ def notify(records, mode, out_dir=None, send=False, env=None, post=None, now=Non
         gj_name = None
         if rec["status"] == "assessed":
             gj_name = f"candidates_{rec['key']}_{rec['date']}.geojson"
-            (out_dir / gj_name).write_text(json.dumps(geojson(rec), ensure_ascii=False), encoding="utf-8")
+            if rec.get("_sites") is not None:  # fresh detection; a re-notify from latest.json keeps the file
+                (out_dir / gj_name).write_text(json.dumps(geojson(rec), ensure_ascii=False), encoding="utf-8")
         rec["geojson"] = gj_name and f"results/alerts/{gj_name}"
         if cfg and rec["status"] == "assessed":
             ok, detail = send_telegram(text, cfg[0], cfg[1], post)
@@ -575,7 +622,7 @@ def notify(records, mode, out_dir=None, send=False, env=None, post=None, now=Non
         "schema": SCHEMA,
         "generated_at": now.isoformat(timespec="seconds"),
         "mode": mode,
-        "disclaimer": DISCLAIMER,
+        "disclaimer": DISCLAIMER_TWO if all(r.get("mode", "two_dates") == "two_dates" for r in records) else DISCLAIMER,
         "method": method(),
         "acquisitions": [strip_geometry(r) for r in records],
         "messages": msgs,
