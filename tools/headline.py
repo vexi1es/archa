@@ -382,8 +382,14 @@ def build(inp):
             word = "preliminary "
             psrc = "results/product_points.csv (person column), Wilson interval"
         if n:
-            text = f"{word}precision {k}/{n} = {k / n:.2f}, Wilson 95 % CI {lo:.2f}–{hi:.2f}, n = {n} blind human points inside the map"
-            put("v3_precision_human", round(k / n, 4), text, psrc)
+            if human_only and prec.get("value") is not None:
+                # the scorer's estimate is by area (three cells); its interval belongs to that value, not to k / n
+                text = (f"{word}precision by area {prec['value']:.2f}, 95 % interval {interval_text(lo, hi)[5:]} "
+                        f"(Wilson limits of the cells combined); {k} of {n} blind human points inside the map are real loss")
+                put("v3_precision_human", prec["value"], text, psrc)
+            else:
+                text = f"{word}precision {k}/{n} = {k / n:.2f}, Wilson 95 % CI {lo:.2f}–{hi:.2f}, n = {n} blind human points inside the map"
+                put("v3_precision_human", round(k / n, 4), text, psrc)
             lines.append(f"- **Product map, checked by people:** {text}.")
         if pp:
             yes = [r["point_id"] for r in pp if r.get("person") == "yes"]

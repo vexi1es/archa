@@ -63,7 +63,9 @@ def test_human_labels_not_measured_are_preliminary_with_n(inputs):
     out, block = headline.build({**inputs, "validation": v, "product_points": None, "person_labels": None,
                                  "validation_points": []})
     assert out["validation_state"]["value"] == "human"
-    assert "preliminary precision 12/30" in block and "n = 30 blind human points inside the map" in block
+    assert "preliminary precision by area 0.40, 95 % interval 0.25–0.58" in block
+    assert "12 of 30 blind human points inside the map are real loss" in block
+    assert out["v3_precision_human"]["value"] == 0.4  # the area estimate, the value its interval belongs to
     assert "Recall of the product map: not measured yet (12 reference-loss points so far)" in block
     assert "1.00" not in block
     assert "≥50-point manual validation requirement is met across" in block
