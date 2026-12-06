@@ -388,6 +388,13 @@ def hansen_section(inp):
                                                   f"({headline.pct(overlap_ha / total) if total else '–'})"],
         ["Same loss year (patches with a Hansen year)", f"{same_year} of {with_year}"],
     ])
+    ref = next((r for r in (inp.get("hansen") or []) if r.get("district") == "Both" and r.get("hansen_years") == "2019–2025"
+                and str(r.get("hansen_treecover2000_min")) == "10" and r.get("our_map") == "v3"), None)
+    if ref:
+        L += ["", "`hansen_overlap` is a per-patch share computed with the patch tables in Earth Engine and rounded to "
+              f"0.01, so these totals are a little lower than the pixel comparison at 10 m for the same years "
+              f"({float(ref['overlap_ha']):.2f} ha in {ref['v3_patches_with_hansen_pixel'].split('/')[0]} patches, "
+              "`results/hansen_comparison.csv`)."]
     L += ["", "Low overlap does not by itself show an error of either map: Hansen is a 30 m Landsat product with its own "
           "tree-cover definition. Which map is right at a point is decided "
           "by the human labels in section 2: the row \"Hansen GFC loss\" scores Hansen with the same estimator on the sample "

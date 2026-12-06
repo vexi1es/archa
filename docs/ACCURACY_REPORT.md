@@ -182,6 +182,8 @@ Findings and caveats, as written with the comparison (`docs/hansen_comparison.md
 | v3 area that Hansen also maps as loss | 10.55 ha of 93.21 ha (11 %) |
 | Same loss year (patches with a Hansen year) | 16 of 16 |
 
+`hansen_overlap` is a per-patch share computed with the patch tables in Earth Engine and rounded to 0.01, so these totals are a little lower than the pixel comparison at 10 m for the same years (10.80 ha in 17 patches, `results/hansen_comparison.csv`).
+
 Low overlap does not by itself show an error of either map: Hansen is a 30 m Landsat product with its own tree-cover definition. Which map is right at a point is decided by the human labels in section 2: the row "Hansen GFC loss" scores Hansen with the same estimator on the sample outside the tuning box plus 500 m, like the baseline, v2 and every recall and F1 (only v3's precision also includes S8, drawn inside v3 only, amendment 18), and stratum S2 of the loss sample (Hansen loss that we do not map) measures what v3 misses.
 
 ## 4. Cross-checks (not validation)
@@ -219,7 +221,7 @@ Drop of the Dynamic World P(trees) per patch, summer 2018 → summer 2025 (`resu
 | AI tier high | 111 of 122 | – |
 | AI tier low | 74 of 104 | – |
 
-- Dynamic World cross-check (independent model, display only): mean P(trees) fell by at least 0.10 (ten percentage points) between summer 2018 and summer 2025 in 185 of 226 patches, 85.6 of 93.21 ha.
+- Dynamic World cross-check (a separate model, but not independent of v3: its 2018 P(trees) ≥ 0.5 is one of v3's three alternative tree priors; display only): mean P(trees) fell by at least 0.10 (ten percentage points) between summer 2018 and summer 2025 in 185 of 226 patches, 85.6 of 93.21 ha.
 - Any fall (> 0): 223 patches, 92.72 ha; median fall 0.261. Bostanlyk 171 of 201, Zaamin 14 of 25.
 - Agreement between models is not accuracy: Dynamic World is also learned from Sentinel-2; accuracy comes from people's labels.
 

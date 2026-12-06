@@ -2,7 +2,7 @@
 
     PYTHONPATH=pipeline python tools/dw_trees_drop.py
 
-A second, independent learned model (GOOGLE/DYNAMICWORLD/V1, CC-BY 4.0, Google and the World Resources Institute),
+A second learned model, not independent of v3 (its July–August 2018 P(trees) is one of v3's tree priors): GOOGLE/DYNAMICWORLD/V1 (CC-BY 4.0, Google and the World Resources Institute),
 named by the organizers as a cross-check. Display only: it is not part of the AI evidence tier rule and never changes
 the map. For each summer (1 July .. 31 August, config.SUMMER) the per-pixel mean of the band "trees" over all
 Dynamic World images; per patch the mean over its 10 m pixels (EPSG:32642);
@@ -76,7 +76,7 @@ def main():
                 "of": sum(r["district"] == d for r in ok)} for d in ("Bostanlyk", "Zaamin")}
     drops = sorted(float(r["dw_trees_drop"]) for r in ok)
     summary = [
-        f"Dynamic World cross-check (independent model, display only): mean P(trees) fell by at least {THRESHOLD:.2f} "
+        f"Dynamic World cross-check (a separate model, but not independent of v3: its 2018 P(trees) ≥ 0.5 is one of v3's three alternative tree priors; display only): mean P(trees) fell by at least {THRESHOLD:.2f} "
         f"(ten percentage points) between summer 2018 and summer 2025 in {len(drop)} of {len(ok)} patches, {ha(drop)} of {ha(ok)} ha.",
         f"Any fall (> 0): {len(anyd)} patches, {ha(anyd)} ha; median fall {drops[len(drops) // 2]:.3f}. "
         f"Bostanlyk {by_d['Bostanlyk']['patches']} of {by_d['Bostanlyk']['of']}, Zaamin {by_d['Zaamin']['patches']} of {by_d['Zaamin']['of']}.",

@@ -43,7 +43,7 @@
  },
  "missing": [],
  "summary": [
-  "Dynamic World cross-check (independent model, display only): mean P(trees) fell by at least 0.10 (ten percentage points) between summer 2018 and summer 2025 in 185 of 226 patches, 85.6 of 93.21 ha.",
+  "Dynamic World cross-check (a separate model, but not independent of v3: its 2018 P(trees) ≥ 0.5 is one of v3's three alternative tree priors; display only): mean P(trees) fell by at least 0.10 (ten percentage points) between summer 2018 and summer 2025 in 185 of 226 patches, 85.6 of 93.21 ha.",
   "Any fall (> 0): 223 patches, 92.72 ha; median fall 0.261. Bostanlyk 171 of 201, Zaamin 14 of 25.",
   "Agreement between models is not accuracy: Dynamic World is also learned from Sentinel-2; accuracy comes from people's labels."
  ],
