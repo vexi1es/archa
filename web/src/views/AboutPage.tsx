@@ -207,9 +207,10 @@ function MethodSteps({ meta, loading, h }: { meta: Meta | undefined; loading: bo
       .
     </>,
     <>
-      Held two summers: NDVI stays below the forest threshold in both summer <Num>{last - 1}</Num> and summer{' '}
-      <Num>{last}</Num>, with a drop of at least <Num>25</Num>% of the <Num>{base}</Num> value. A drop seen only in{' '}
-      <Num>{last}</Num> is not counted yet.
+      Held two summers: in both summer <Num>{last - 1}</Num> and summer <Num>{last}</Num> NDVI is below the forest
+      threshold and has dropped by at least the baseline's <Num>0.15</Num> since <Num>{base}</Num>, with at least{' '}
+      <Num>3</Num> clear views in <Num>{last - 1}</Num>; by <Num>{last}</Num> the drop is also at least <Num>25</Num>% of
+      the <Num>{base}</Num> value. A drop seen only in <Num>{last}</Num> is not counted yet.
     </>,
     <>
       Patches of at least <Keep><Num>0.1</Num> ha</Keep>, areas in <Num>{crs}</Num>. Year: the summer with the largest drop
@@ -314,7 +315,7 @@ function AiParts({ ai }: { ai: AiEvidence | undefined }) {
               : <Num>{tier.high.patches}</Num> of <Num>{tier.all.n}</Num> sites are strong
             </>
           ) : null}
-          . The rule was fixed{when ? ` on ${when.day} at ${when.time}` : ''}, before people's labels; it removes no site.
+          . The rule was fixed{when ? ` on ${when.day} at ${when.time}` : ''}, before any label by people inside the map; it removes no site.
         </>
       ),
     },
