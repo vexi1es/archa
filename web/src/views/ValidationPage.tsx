@@ -16,6 +16,7 @@ import {
   CountTiles,
   Count,
   Figure,
+  aiRead,
   Inline,
   ok,
   Panel,
@@ -319,6 +320,12 @@ function AiExperiment({ v }: { v: ValidationFull }) {
                 <PinKey state="open">not loss or unclear</PinKey>
               </p>
             </>
+          ) : ai > 0 && person > 0 ? (
+            // amendment 19: AI-read labels may still sit behind the scores; say so, never call it validation
+            <p className="text-[20px] leading-snug font-extrabold text-ink-2">
+              <Num>{ai}</Num> of <Num>{ai + person}</Num> decided labels behind the scores are still the AI labeller's alone;
+              every number that uses them is an AI experiment, not validation.
+            </p>
           ) : (
             <p className="text-[20px] leading-snug font-extrabold text-ink-2">The AI labeller's reading is no longer used in the scores.</p>
           )}
@@ -349,8 +356,11 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
   const pins: PinState[] = (p?.pins ?? []).map((x) => (x.person === 'yes' || x.person === 'no' || x.person === 'unclear' ? x.person : 'open'));
   const sites = p?.sites && p.sites.checked > 0 ? p.sites : null;
   // the unit of the validation is the random point (a 10 m pixel), as pre-registered; sites only as a side note
-  const k = prec && ok(prec.k) && ok(prec.n) ? prec.k : five ? five.yes : null;
-  const n = prec && ok(prec.k) && ok(prec.n) ? prec.n : five ? five.yes + five.no : null;
+  // a precision with any AI-read label behind it is never the big number: then the people-only tally is
+  const aiPrec = aiRead(prec);
+  const fromPrec = !aiPrec && !!prec && ok(prec.k) && ok(prec.n);
+  const k = fromPrec ? prec!.k! : five ? five.yes : null;
+  const n = fromPrec ? prec!.n! : five ? five.yes + five.no : null;
   const title = 'Checked by people, blind';
   void h;
   return (
@@ -395,7 +405,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
                 of <span className="tabular-nums">{n}</span> points confirmed
               </span>
             </p>
-            {prec && ok(prec.value) && ok(prec.lo) && ok(prec.hi) ? (
+            {!aiPrec && prec && ok(prec.value) && ok(prec.lo) && ok(prec.hi) ? (
               <p className="mt-2.5 text-[15px] leading-6 text-ink-2">
                 Precision by area <span className="font-bold text-ink tabular-nums">{dec(prec.value)}</span>, 95 % interval{' '}
                 <span className="tabular-nums">
@@ -426,7 +436,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
                 prec && ok(prec.worst) && ok(prec.best) ? (
                   <>
                     If every unclear point is no loss <Num>{dec(prec.worst)}</Num>, if loss <Num>{dec(prec.best)}</Num>.
-                    {prec.status !== 'measured' ? ' Too few points for a firm number.' : ''}
+                    {(prec.status_n ?? prec.status) !== 'measured' ? ' Too few points for a firm number.' : ''}
                   </>
                 ) : undefined
               }
@@ -435,9 +445,10 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
           <div className="flex min-w-0 flex-col justify-between gap-4">
             <CountTiles
               items={[
-                { label: 'Yes, loss', value: five?.yes ?? v3?.counts.correct, tone: 'yes' },
-                { label: 'No loss', value: five?.no ?? v3?.counts.false_alarms, tone: 'no' },
-                { label: 'Unclear', value: five?.unclear ?? v3?.counts.uncertain, tone: 'unclear' },
+                // people only: the run's counts include AI-read labels while the precision is (partly) AI-read
+                { label: 'Yes, loss', value: five?.yes ?? (aiPrec ? null : v3?.counts.correct), tone: 'yes' },
+                { label: 'No loss', value: five?.no ?? (aiPrec ? null : v3?.counts.false_alarms), tone: 'no' },
+                { label: 'Unclear', value: five?.unclear ?? (aiPrec ? null : v3?.counts.uncertain), tone: 'unclear' },
                 { label: 'Read once', value: five?.yes_once ?? null },
                 { label: 'Read twice', value: five?.yes_twice ?? null },
               ]}
@@ -511,13 +522,14 @@ function RecallF1({ row }: { row: LossRow | undefined }) {
         <Figure label="F1" metric={row?.f1} unit="loss points" requireInterval />
       </Panel>
       <p className="text-[13px] leading-5 text-ink-3 lg:@4xl:col-span-2">
-        Area-weighted over the whole frame. They count as measured only with at least <Num>10</Num> loss points found
-        outside the map{r && ok(r.misses) ? (
+        Area-weighted over both districts except the tuning zone plus <Num>500</Num> m (S8 was drawn inside the map only).
+        They count as measured only with at least <Num>10</Num> loss points found outside the map
+        {r && ok(r.misses) ? (
           <>
-            ; this run has <Num>{r.misses}</Num>
+            {' '}(this run has <Num>{r.misses}</Num>)
           </>
-        ) : null}
-        .
+        ) : null}{' '}
+        and a <Num>95</Num> % floor of at least half the estimate.
       </p>
     </div>
   );
@@ -591,6 +603,7 @@ function ForestMask({ v }: { v: ValidationFull }) {
 function Hansen({ v, p }: { v: ValidationFull; p: People | undefined }) {
   const hansen = rowOf(v, 'hansen');
   const ours = v3Of(v);
+  const outside = (ours?.precision as (Metric & { outside_box?: Metric }) | undefined)?.outside_box ?? null;
   const table = p?.hansen ?? null;
   const cols = table?.length ? Object.keys(table[0]) : [];
   return (
@@ -598,10 +611,18 @@ function Hansen({ v, p }: { v: ValidationFull; p: People | undefined }) {
       <Rows
         head={['Map', 'Precision', 'Recall']}
         template="minmax(0,1.4fr) minmax(0,1.4fr)"
-        rows={[
-          { name: 'Archa', row: ours },
-          { name: 'Hansen GFC, loss 2019–2025', row: hansen },
-        ].filter((x) => x.row)}
+        // one frame for both rows (amendment 18): Archa's precision outside the tuning zone when the run has it;
+        // otherwise each row says which frame it is on
+        rows={(outside
+          ? [
+              { name: 'Archa, outside the tuning zone', row: ours ? { ...ours, precision: outside } : ours },
+              { name: 'Hansen GFC, loss 2019–2025, outside the tuning zone', row: hansen },
+            ]
+          : [
+              { name: 'Archa (whole map, tuning zone included)', row: ours },
+              { name: 'Hansen GFC, loss 2019–2025 (outside the tuning zone)', row: hansen },
+            ]
+        ).filter((x) => x.row)}
         name={(x) => x.name}
         cells={(x) => [<Inline key="p" metric={x.row!.precision} />, <Inline key="r" metric={x.row!.recall} requireInterval />]}
       />
@@ -685,7 +706,7 @@ function limits(v: ValidationFull): string[] {
     else if (/reference window of four or more years/i.test(t))
       out.push(`${n ?? 'Some'} loss points could not be dated closely enough on the imagery to test the mapped year.`);
     else if (/^Recall and F1 are area-weighted/i.test(t))
-      out.push('How much real loss the map misses is an estimate over the whole area; it counts only once enough missed loss has been found outside the map.');
+      out.push('How much real loss the map misses is an estimate over both districts except the tuning zone plus 500 m; it counts only once enough missed loss has been found outside the map.');
     else if (/^Stratum sizes/i.test(t)) continue;
     else if (/come from the blind AI labeller/i.test(t)) {
       const m = /^(\d+) of (\d+)/.exec(t);
