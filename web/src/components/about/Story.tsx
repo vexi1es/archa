@@ -92,11 +92,11 @@ export function Story({ base, last }: { base: number; last: number }) {
             <figcaption className="mt-4 flex items-start gap-3 px-1">
               <span
                 aria-hidden
-                className="num mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-forest text-[13px] font-semibold text-signal"
+                className="num grid size-6 shrink-0 place-items-center rounded-full bg-forest text-caption font-semibold text-signal"
               >
                 {i + 1}
               </span>
-              <p className="text-[20px] leading-snug font-extrabold tracking-[-0.01em] text-balance text-ink 2xl:text-[22px]">
+              <p className="pt-0.5 text-body font-semibold text-balance text-ink">
                 <span className="sr-only">{s.kicker}: </span>
                 {s.caption}
               </p>

@@ -1,13 +1,15 @@
-// Building blocks of the Validation screen. A number is typeset as three separate elements: the value, its
-// 95 % interval and the "k of n" it rests on; a status is a small note under them, never a prefix. A metric
+// Building blocks of the Validation screen. Every rate reads "k/n = 0.xx [lo, hi]" with its 95% interval named
+// next to it (SPEC §4 G); an area-weighted share that is not k/n says so ("10/23 · weighted by area 0.49 […]")
+// instead of printing a false equation. A status is a small note under the figures, never a prefix. A metric
 // without an interval (an unbounded recall) shows no value at all: "not measured" and the count it rests on.
+// A count that is still zero because people have not labelled yet shows "—" and "waiting for labels", never a 0.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { animate, motion, useInView, useReducedMotion } from 'motion/react';
 import type { Metric } from '@/api/types';
 import { MINI, Sketch, type SketchName } from '@/components/sketch';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { PRINT_SHOW, REVEAL, VIEWPORT } from './PageShell';
+import { PRINT_SHOW, REVEAL, TYPE, VIEWPORT } from './PageShell';
 
 export const ok = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 
@@ -25,7 +27,7 @@ export function Count({ value, format = (x) => String(Math.round(x)), className 
       if (reduce) setShown(value);
       return;
     }
-    const c = animate(0, value, { duration: 0.7, ease: EASE_OUT, onUpdate: setShown });
+    const c = animate(0, value, { duration: DUR.data, ease: EASE_OUT, onUpdate: setShown });
     return () => c.stop();
   }, [inView, value, reduce]);
   return (
@@ -57,7 +59,42 @@ export function statusNote(m: Metric | null | undefined): string | null {
   return m.status === 'measured' ? null : (STATUS_NOTE[m.status] ?? null);
 }
 
-/** Value / interval / k of n, from one metric of the run. */
+type RateMetric = (Metric & { k?: number; n?: number }) | null | undefined;
+
+/**
+ * "38/51 = 0.75 [0.61, 0.85]". When the share is weighted by area and so is not k/n, the equation would be false:
+ * "10/23 · weighted by area 0.49 [0.29, 0.67]". Without k and n: "0.49 [0.29, 0.67]".
+ */
+export function Rate({ metric, className }: { metric: RateMetric; className?: string }) {
+  const m = metric;
+  if (!m || !ok(m.value)) return null;
+  const hasKn = ok(m.k) && ok(m.n) && m.n > 0;
+  const plain = hasKn && Math.abs(m.k! / m.n! - m.value) < 0.005;
+  const hasCi = ok(m.lo) && ok(m.hi);
+  return (
+    <span className={cn('num', className)}>
+      {hasKn ? (
+        <>
+          <span className="whitespace-nowrap">
+            {m.k}/{m.n}
+          </span>
+          <span className="font-sans">{plain ? ' = ' : ' · weighted by area '}</span>
+        </>
+      ) : null}
+      <span className="whitespace-nowrap">
+        <span className="font-semibold text-ink">{dec(m.value)}</span>
+        {hasCi ? (
+          <span title="95% interval">
+            {' '}
+            <span className="sr-only">95% interval </span>[{dec(m.lo!)}, {dec(m.hi!)}]
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** Value, then the rate line "k/n = 0.xx [lo, hi]" and "95% interval", from one metric of the run. */
 export function Figure({
   label,
   metric,
@@ -68,7 +105,7 @@ export function Figure({
   className,
 }: {
   label: ReactNode;
-  metric: (Metric & { k?: number; n?: number }) | null | undefined;
+  metric: RateMetric;
   /** what n counts: "points", "loss points" */
   unit?: string;
   size?: 'lg' | 'md' | 'sm';
@@ -82,49 +119,38 @@ export function Figure({
   const hasCi = !!m && ok(m.lo) && ok(m.hi);
   const ai = aiRead(m);
   const show = !!m && !ai && ok(m.value) && m.status !== 'not_measured' && (!requireInterval || hasCi);
-  const kn =
-    show && m && ok(m.k) && ok(m.n) && m.n > 0 ? (
-      <>
-        <span className="font-semibold text-ink tabular-nums">{m.k}</span> of <span className="font-semibold text-ink tabular-nums">{m.n}</span>{' '}
-        {unit}
-      </>
-    ) : !ai && m && ok(m.n) && m.n > 0 ? (
-      <>
-        rests on <span className="font-semibold text-ink tabular-nums">{m.n}</span> {unit}
-      </>
-    ) : null;
-  const big = { lg: 'text-[52px] sm:text-[60px] 2xl:text-[68px]', md: 'text-[40px] 2xl:text-[46px]', sm: 'text-[30px]' }[size];
+  const big = size === 'sm' ? cn('num', TYPE.title) : TYPE.stat;
   const small = statusNote(m);
   return (
     <div className={cn('min-w-0', className)}>
-      <p className="line text-[14px] leading-5 font-bold text-ink-2 2xl:text-[15px]">{label}</p>
+      <p className={cn('line font-semibold text-ink-2', TYPE.body)}>{label}</p>
       {show ? (
-        <div className="mt-1.5 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <Count value={m!.value!} format={(x) => (m!.value! < 0.005 ? dec(m!.value!) : x.toFixed(2))} className={cn('leading-none font-extrabold tracking-[-0.03em] text-forest tabular-nums', big)} />
-          {hasCi ? (
-            <span className="text-[15px] leading-6 whitespace-nowrap text-ink-2 tabular-nums" title="95 % interval">
-              <span className="sr-only">95 % interval </span>
-              {dec(m!.lo!)}–{dec(m!.hi!)}
-            </span>
-          ) : null}
-        </div>
+        <>
+          <Count value={m!.value!} format={(x) => (m!.value! < 0.005 ? dec(m!.value!) : x.toFixed(2))} className={cn('mt-2 block text-forest', big)} />
+          <p className={cn('mt-2 text-ink-2', TYPE.body)}>
+            <Rate metric={m} />
+          </p>
+          <p className={cn('mt-1 text-ink-3', TYPE.caption)}>
+            {ok(m!.n) && m!.n > 0 ? `${unit} · ` : ''}
+            {hasCi ? '95% interval in brackets' : 'no interval'}
+          </p>
+        </>
       ) : (
-        <p
-          className={cn(
-            'mt-1.5 leading-none font-extrabold tracking-[-0.02em] text-ink-3',
-            size === 'lg' ? 'text-[34px]' : size === 'md' ? 'text-[26px]' : 'text-[20px]',
-          )}
-        >
-          {ai ? 'Not validation' : 'Not measured'}
-        </p>
+        <>
+          <p className={cn('mt-2 text-ink-3', TYPE.title)}>{ai ? 'Not validation' : 'Not measured'}</p>
+          {!ai && m && ok(m.n) && m.n > 0 ? (
+            <p className={cn('mt-2 text-ink-2', TYPE.body)}>
+              rests on <span className="num font-semibold text-ink">{m.n}</span> {unit}
+            </p>
+          ) : null}
+        </>
       )}
-      {kn ? <p className="mt-2 text-[14px] leading-5 text-ink-2">{kn}</p> : null}
       {ai ? (
-        <p className="mt-1 text-[12.5px] leading-[18px] text-ink-3">{small}</p>
+        <p className={cn('mt-1 text-ink-3', TYPE.caption)}>{small}</p>
       ) : note !== undefined ? (
-        note ? <p className="mt-1 text-[12.5px] leading-[18px] text-ink-3">{note}</p> : null
+        note ? <p className={cn('mt-1 text-ink-3', TYPE.caption)}>{note}</p> : null
       ) : show && small ? (
-        <p className="mt-1 text-[12.5px] leading-[18px] text-ink-3">{small}</p>
+        <p className={cn('mt-1 text-ink-3', TYPE.caption)}>{small}</p>
       ) : null}
     </div>
   );
@@ -158,7 +184,7 @@ export function PinRow({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, VIEWPORT);
-  // people's outcomes fill one by one (40 ms apart, 300 ms each); waiting pins just appear
+  // people's outcomes fill one by one (40 ms apart); waiting pins just appear
   const outcomes = pins.some((p) => p === 'yes' || p === 'no' || p === 'unclear');
   const reduce = useReducedMotion();
   const step = outcomes ? 0.04 : Math.min(0.03, 1.2 / Math.max(pins.length, 1));
@@ -177,9 +203,9 @@ export function PinRow({
           aria-hidden
           className={cn('relative block shrink-0', PRINT_SHOW)}
           style={{ width: size, height: size }}
-          initial={outcomes ? { opacity: 0, scale: 0.6 } : { opacity: 0, y: 6, scale: 0.85 }}
+          initial={outcomes ? { opacity: 0, scale: 0.6 } : { opacity: 0, y: 6 }}
           animate={inView ? { opacity: 1, y: 0, scale: 1 } : undefined}
-          transition={{ duration: outcomes ? 0.3 : DUR.panel + 0.06, ease: EASE_OUT, delay: 0.1 + i * step }}
+          transition={{ duration: outcomes ? DUR.data : DUR.panel, ease: EASE_OUT, delay: 0.1 + i * step }}
         >
           {breathe && p === 'open' && !reduce ? (
             <motion.span
@@ -252,21 +278,45 @@ export function PinKey({ state, children }: { state: PinState; children: ReactNo
   );
 }
 
-/** A row of counts: big number over a one-line label. */
-export function CountTiles({ items, className }: { items: { label: string; value: number | null | undefined; accent?: boolean; tone?: PinState }[]; className?: string }) {
+export interface TileItem {
+  label: string;
+  value: number | null | undefined;
+  accent?: boolean;
+  tone?: PinState;
+  /** before people label: a 0 (or no value) shows "—" with this line, e.g. "waiting for labels (07:00–08:30)" */
+  pending?: string;
+}
+
+/** A row of counts: the number over a one-line label. */
+export function CountTiles({ items, className }: { items: TileItem[]; className?: string }) {
   return (
-    <dl className={cn('grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:@4xl:grid-cols-5', className)}>
-      {items.map((it) => (
-        <div key={it.label} className={cn('flex min-h-[92px] min-w-0 flex-col justify-between rounded-2xl px-4 pt-3.5 pb-3.5', it.accent ? 'bg-signal' : 'bg-sage')}>
-          <dd className="text-[30px] leading-none font-extrabold tracking-[-0.03em] text-ink tabular-nums">
-            {ok(it.value) ? <Count value={it.value} /> : '–'}
-          </dd>
-          <dt className="mt-2 flex min-w-0 items-center gap-2 text-[13px] leading-5 font-semibold text-ink-2" title={it.label}>
-            {it.tone ? <PinKey state={it.tone}>{''}</PinKey> : null}
-            <span className="line">{it.label}</span>
-          </dt>
-        </div>
-      ))}
+    <dl className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3 lg:@4xl:grid-cols-5', className)}>
+      {items.map((it) => {
+        const waiting = !!it.pending && (!ok(it.value) || it.value === 0);
+        return (
+          <div key={it.label} className={cn('flex min-h-[88px] min-w-0 flex-col justify-between gap-2 rounded-xl px-4 py-3', it.accent ? 'bg-signal' : 'bg-sage')}>
+            <dd className={cn('num', TYPE.title, waiting ? 'text-ink-3' : 'text-ink')}>
+              {waiting ? (
+                <>
+                  <span aria-hidden>—</span>
+                  <span className="sr-only">none yet</span>
+                </>
+              ) : ok(it.value) ? (
+                <Count value={it.value} />
+              ) : (
+                '—'
+              )}
+            </dd>
+            <dt className="min-w-0">
+              <span className={cn('flex min-w-0 items-center gap-2 font-semibold text-ink-2', TYPE.small)} title={it.label}>
+                {it.tone ? <PinKey state={it.tone}>{''}</PinKey> : null}
+                <span className="line">{it.label}</span>
+              </span>
+              {waiting ? <span className={cn('mt-0.5 block text-ink-3', TYPE.caption)}>{it.pending}</span> : null}
+            </dt>
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -281,20 +331,20 @@ export interface Step {
 export function StepFlow({ steps }: { steps: Step[] }) {
   const ref = useRef<HTMLOListElement>(null);
   const inView = useInView(ref, VIEWPORT);
-  const per = 0.22;
+  const per = 0.12;
   return (
-    <ol ref={ref} className="relative grid gap-4 lg:@4xl:grid-cols-4 lg:@4xl:gap-5">
+    <ol ref={ref} className="relative grid gap-4 lg:@4xl:grid-cols-4">
       {/* the line: across on wide screens, down on narrow ones */}
       <motion.span
         aria-hidden
-        className={cn('absolute top-[22px] right-[calc(25%-38px)] left-[22px] hidden h-[3px] origin-left rounded-full bg-forest/30 lg:@4xl:block', PRINT_SHOW)}
+        className={cn('absolute top-[19px] right-[calc(25%-38px)] left-5 hidden h-[3px] origin-left rounded-full bg-forest/30 lg:@4xl:block', PRINT_SHOW)}
         initial={{ scaleX: 0 }}
         animate={inView ? { scaleX: 1 } : undefined}
         transition={{ duration: per * steps.length, ease: 'linear', delay: 0.1 }}
       />
       <motion.span
         aria-hidden
-        className={cn('absolute top-[22px] bottom-10 left-[21px] w-[3px] origin-top rounded-full bg-forest/30 lg:@4xl:hidden', PRINT_SHOW)}
+        className={cn('absolute top-5 bottom-10 left-[19px] w-[3px] origin-top rounded-full bg-forest/30 lg:@4xl:hidden', PRINT_SHOW)}
         initial={{ scaleY: 0 }}
         animate={inView ? { scaleY: 1 } : undefined}
         transition={{ duration: per * steps.length, ease: 'linear', delay: 0.1 }}
@@ -304,28 +354,27 @@ export function StepFlow({ steps }: { steps: Step[] }) {
           <motion.span
             aria-hidden
             className={cn(
-              'num relative z-10 grid size-[46px] shrink-0 place-items-center rounded-full bg-forest text-[16px] font-semibold text-signal ring-4 ring-background',
+              'num relative z-10 grid size-10 shrink-0 place-items-center rounded-full bg-forest font-semibold text-signal ring-4 ring-background',
+              TYPE.body,
               PRINT_SHOW,
             )}
-            initial={{ scale: 0.6, opacity: 0 }}
-            animate={inView ? { scale: 1, opacity: 1 } : undefined}
-            transition={{ type: 'spring', stiffness: 420, damping: 22, delay: 0.1 + i * per }}
+            initial={{ opacity: 0 }}
+            animate={inView ? { opacity: 1 } : undefined}
+            transition={{ duration: DUR.panel, ease: EASE_OUT, delay: 0.1 + i * per }}
           >
             {i + 1}
           </motion.span>
           <motion.div
-            className={cn('flex min-w-0 flex-1 flex-col gap-3 rounded-3xl bg-sage p-5 sm:p-6', PRINT_SHOW)}
-            initial={{ opacity: 0, y: 10 }}
+            className={cn('flex min-w-0 flex-1 flex-col gap-3 rounded-3xl bg-sage p-5 2xl:p-6', PRINT_SHOW)}
+            initial={{ opacity: 0, y: 8 }}
             animate={inView ? { opacity: 1, y: 0 } : undefined}
             transition={{ ...REVEAL, delay: 0.16 + i * per }}
           >
-            <div className="flex min-w-0 items-center gap-3.5">
-              <Sketch name={s.icon} size={56} className="size-12 2xl:size-14" />
-              <h3 className="min-w-0 text-[18px] leading-tight font-extrabold tracking-[-0.01em] text-ink 2xl:text-[20px]">
-                {s.title}
-              </h3>
+            <div className="flex min-w-0 items-center gap-3">
+              <Sketch name={s.icon} size={48} className="size-12" />
+              <h3 className={cn('min-w-0 text-ink', TYPE.title)}>{s.title}</h3>
             </div>
-            <div className="text-[14.5px] leading-6 text-ink-2 2xl:text-[15px]">{s.body}</div>
+            <div className={cn('text-ink-2', TYPE.body)}>{s.body}</div>
           </motion.div>
         </li>
       ))}
@@ -333,9 +382,9 @@ export function StepFlow({ steps }: { steps: Step[] }) {
   );
 }
 
-/** A sage panel. */
+/** A page card: paper with a hairline (SPEC §2.8 Card). */
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('min-w-0 rounded-3xl bg-sage p-6 sm:p-8', className)}>{children}</div>;
+  return <div className={cn('min-w-0 rounded-3xl border border-ink/10 bg-paper p-5 2xl:p-6', className)}>{children}</div>;
 }
 
 /** Rows of a small table that stay one line each on a phone: the name on top, the figures under it. */
@@ -354,44 +403,47 @@ export function Rows<T>({
   template: string;
 }) {
   return (
-    <div role="table" className="min-w-0 border-t-2 border-ink">
-      <div
-        role="row"
-        className="hidden gap-4 border-b border-ink/10 py-2.5 text-[12.5px] leading-5 font-bold text-ink-3 lg:@3xl:grid"
-        style={{ gridTemplateColumns: `minmax(0,1.6fr) ${template}` }}
-      >
-        {head.map((h, i) => (
-          <span role="columnheader" key={i} className="line">
-            {h}
-          </span>
-        ))}
-      </div>
-      {rows.map((r, i) => (
+    <div className="min-w-0">
+      <div role="table" className="min-w-0 border-t-2 border-ink">
         <div
           role="row"
-          key={i}
-          className="grid gap-x-4 gap-y-1.5 border-b border-ink/10 py-3.5 lg:@3xl:items-baseline [&>*]:min-w-0 lg:@3xl:[grid-template-columns:var(--cols)]"
-          style={{ ['--cols' as string]: `minmax(0,1.6fr) ${template}` }}
+          className={cn('hidden gap-4 border-b border-ink/10 py-2 font-semibold text-ink-3 lg:@3xl:grid', TYPE.caption)}
+          style={{ gridTemplateColumns: `minmax(0,1.6fr) ${template}` }}
         >
-          <span role="cell" className="line text-[15px] leading-6 font-bold text-ink">
-            {name(r)}
-          </span>
-          <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 lg:@3xl:contents">
-            {cells(r).map((c, j) => (
-              <span role="cell" key={j} className="min-w-0 text-[14.5px] leading-6 text-ink-2">
-                <span className="mr-1.5 text-[12px] text-ink-3 lg:@3xl:hidden">{head[j + 1]}</span>
-                {c}
-              </span>
-            ))}
-          </div>
+          {head.map((h, i) => (
+            <span role="columnheader" key={i} className="line">
+              {h}
+            </span>
+          ))}
         </div>
-      ))}
+        {rows.map((r, i) => (
+          <div
+            role="row"
+            key={i}
+            className="grid gap-x-4 gap-y-1.5 border-b border-ink/10 py-3 lg:@3xl:items-baseline [&>*]:min-w-0 lg:@3xl:[grid-template-columns:var(--cols)]"
+            style={{ ['--cols' as string]: `minmax(0,1.6fr) ${template}` }}
+          >
+            <span role="cell" className={cn('line font-semibold text-ink', TYPE.body)}>
+              {name(r)}
+            </span>
+            <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 lg:@3xl:contents">
+              {cells(r).map((c, j) => (
+                <span role="cell" key={j} className={cn('min-w-0 text-ink-2', TYPE.body)}>
+                  <span className={cn('mr-1.5 text-ink-3 lg:@3xl:hidden', TYPE.caption)}>{head[j + 1]}</span>
+                  {c}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className={cn('mt-2 text-ink-3', TYPE.caption)}>Rates read k/n = share [95% interval].</p>
     </div>
   );
 }
 
-/** "0.74 · 0.60–0.83 · 38 of 51" as three spans, for table cells. */
-export function Inline({ metric, requireInterval = false }: { metric: (Metric & { k?: number; n?: number }) | null | undefined; requireInterval?: boolean }) {
+/** "38/51 = 0.75 [0.61, 0.85]" for table cells; "not measured (n pts)" when there is no usable value. */
+export function Inline({ metric, requireInterval = false }: { metric: RateMetric; requireInterval?: boolean }) {
   const m = metric;
   const hasCi = !!m && ok(m.lo) && ok(m.hi);
   if (aiRead(m)) return <span className="text-ink-3">AI-read, not validation</span>;
@@ -410,19 +462,11 @@ export function Inline({ metric, requireInterval = false }: { metric: (Metric & 
   }
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
-      <span className="num font-semibold text-ink">{dec(m.value)}</span>
-      {hasCi ? (
-        <span className="num text-[13px] whitespace-nowrap text-ink-3" title="95 % interval">
-          {dec(m.lo!)}–{dec(m.hi!)}
-        </span>
-      ) : null}
-      {ok(m.k) && ok(m.n) ? (
-        <span className="text-[13px] whitespace-nowrap text-ink-3">
-          <span className="num">{m.k}</span> of <span className="num">{m.n}</span>
-        </span>
-      ) : null}
+      <Rate metric={m} className="text-ink-2" />
       {m.status === 'n_too_small' || m.status === 'indicative' ? (
-        <span className="text-[13px] whitespace-nowrap text-ink-3">{m.status === 'n_too_small' ? 'n too small' : 'indicative'}</span>
+        <span className={cn('whitespace-nowrap text-ink-3', TYPE.caption)}>
+          {m.status === 'n_too_small' ? 'too few points yet' : 'indicative'}
+        </span>
       ) : null}
     </span>
   );

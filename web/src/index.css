@@ -50,6 +50,57 @@
   --color-prio-high: #c8f36a;
   --color-prio-medium: #dce3da;
 
+  /* ---- v2 colour roles (audit/v2/SPEC §2.1). New and edited code uses these names only.
+     The older names above (paper, sage, sage-2, hairline, signal, lime-ink, panel, raised,
+     prio-*) and the shadcn names stay as aliases until the lead's sweep (§2.12). ---- */
+  --color-bg: #f2f3ee; /* page background (Ivory) */
+  --color-surface: #fafaf6; /* cards, popovers, dialog; map overlays at /94 */
+  --color-surface-2: #e3e9e0; /* hover, selected row, inner panel, segmented track on paper */
+  --color-surface-3: #d3dccf; /* chart tracks, bars out of range, skeleton blocks */
+  --color-line: rgb(11 13 12 / 0.1); /* hairlines, card borders, dividers */
+  --color-line-strong: rgb(11 13 12 / 0.2); /* inputs, secondary buttons, dashed frames */
+  --color-accent: #c8f36a; /* Signal Lime: current selection, primary button, active nav, High */
+  --color-accent-hover: #b8e356; /* primary button hover only */
+  --color-accent-ink: #39531a; /* text and icons on lime tints (on full lime use ink) */
+  --color-on-forest: #f2f3ee; /* text on the Deep Forest sidebar */
+  --color-danger: #b8322a; /* error text and error icon only */
+  /* ink, ink-2, ink-3, forest, satellite (never text) and cause-* above are roles too */
+
+  /* ---- v2 type scale (SPEC §2.2): `text-title` sets size, line-height, weight and tracking
+     at once; font-*, leading-* and tracking-* next to it still win. Weights 500–800 only. ---- */
+  --text-display: clamp(30px, calc(1.25vw + 14px), 38px); /* the one H1 of a page */
+  --text-display--line-height: 1.2;
+  --text-display--font-weight: 800;
+  --text-display--letter-spacing: -0.025em;
+  --text-heading: 24px; /* section headings on Validation, Data, About, passport */
+  --text-heading--line-height: 32px;
+  --text-heading--font-weight: 800;
+  --text-heading--letter-spacing: -0.02em;
+  --text-title: 20px; /* card titles, dialog title, key number in a card header */
+  --text-title--line-height: 28px;
+  --text-title--font-weight: 700;
+  --text-title--letter-spacing: -0.01em;
+  --text-lead: 16px; /* subline under a page H1, About body */
+  --text-lead--line-height: 24px;
+  --text-lead--font-weight: 500;
+  --text-lead--letter-spacing: 0em;
+  --text-body: 14px; /* default UI text, buttons, row line 1, menu items */
+  --text-body--line-height: 20px;
+  --text-body--font-weight: 500;
+  --text-body--letter-spacing: 0em;
+  --text-small: 13px; /* row line 2, chart captions, legend labels, helper lines */
+  --text-small--line-height: 18px;
+  --text-small--font-weight: 500;
+  --text-small--letter-spacing: 0em;
+  --text-caption: 12px; /* map chrome, notes, tooltips, badges, axis ticks: the floor for reading */
+  --text-caption--line-height: 16px;
+  --text-caption--font-weight: 500;
+  --text-caption--letter-spacing: 0.01em;
+  --text-stat: 44px; /* hero numbers on Validation and About; pair with `num` */
+  --text-stat--line-height: 48px;
+  --text-stat--font-weight: 600;
+  --text-stat--letter-spacing: -0.03em;
+
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
@@ -64,6 +115,21 @@
   --duration-small: 160ms;
   --duration-sheet: 240ms;
   --duration-data: 320ms;
+
+  /* skeleton pulse 1 → 0.6 over 1.2 s, and a fade that waits 300 ms so fast answers never flash a
+     skeleton (SPEC §2.8). The reduced-motion block below turns both into a plain, static appearance. */
+  --animate-skeleton: archa-pulse 1.2s ease-in-out infinite;
+  --animate-appear-late: archa-appear 180ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+  @keyframes archa-pulse {
+    50% {
+      opacity: 0.6;
+    }
+  }
+  @keyframes archa-appear {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 @theme inline {
@@ -87,7 +153,7 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
+  /* --color-accent is the Signal Lime role now (@theme above), no longer shadcn's sage */
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -100,13 +166,16 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* fixed radii (SPEC §2.4): sm checkbox/swatch · md thumbs, inputs, tooltips, menu items ·
+     lg rail group · xl inner panels, popover, toast, legend · 2xl dialog · 3xl/4xl page cards ·
+     rounded-full for buttons, segmented, badges, pills */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 24px;
+  --radius-4xl: 24px;
 }
 
 /* The app theme: Ivory, like the deck. */
@@ -124,11 +193,11 @@
   --secondary-foreground: #0b0d0c;
   --muted: #e3e9e0;
   --muted-foreground: #5c6761;
-  --accent: #e3e9e0;
+  --accent: #c8f36a; /* alias of the accent role (lime); Tailwind's bg-accent reads @theme */
   --accent-foreground: #0b0d0c;
   --destructive: #b8322a;
-  --border: rgb(11 13 12 / 0.11);
-  --input: rgb(11 13 12 / 0.18);
+  --border: rgb(11 13 12 / 0.1); /* = line */
+  --input: rgb(11 13 12 / 0.2); /* = line-strong */
   --ring: #1d4738;
   --chart-1: #2f7fd8;
   --chart-2: #d9601f;
@@ -180,13 +249,49 @@
   }
 }
 
-/* Small uppercase label in Deep Forest, as on every deck slide ("02 / PROBLEM & END USER"). */
+/* Small uppercase label in Deep Forest, as on every deck slide ("02 / PROBLEM & END USER").
+   SPEC §2.2: section labels only, one per block, never stacked over a title; add text-forest. */
 @utility caps {
   font-size: 11px;
   line-height: 16px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+/* Elevation (SPEC §2.5): one recipe per level, no blur. Longhand borders on purpose so that
+   border-dashed / border-ink/60 / shadow-none / bg-* written next to them still win.
+   elev-0  page cards, inner panels (flat paper with a hairline)
+   elev-1  everything over the map: tabs, year, rail, legend, notes, scale, caption, coordinates
+   elev-2  popover, menu, select, toast
+   elev-3  dialog, tour caption (overlay bg-ink/30) */
+@utility elev-0 {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--color-line);
+  background-color: var(--color-surface);
+}
+@utility elev-1 {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--color-line);
+  /* surface at 94% as an rgb literal, not color-mix(): the computed value stays rgba(), which the
+     page-lint contrast check can read (it skips oklab() and would compare against the layer below) */
+  background-color: rgb(250 250 246 / 0.94);
+  box-shadow:
+    0 1px 2px rgb(11 13 12 / 0.06),
+    0 4px 12px rgb(11 13 12 / 0.08);
+}
+@utility elev-2 {
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--color-line);
+  background-color: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(11 13 12 / 0.12);
+}
+@utility elev-3 {
+  background-color: var(--color-surface);
+  box-shadow: 0 24px 64px rgb(11 13 12 / 0.2);
 }
 
 @layer utilities {
@@ -217,14 +322,16 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* MapLibre controls: paper glass over the imagery                     */
+/* MapLibre controls: paper over the imagery, the elev-1 recipe (no blur: a blur over the   */
+/* repainting WebGL canvas costs a GPU pass every frame, and it is decoration, SPEC §2.5)   */
 /* ------------------------------------------------------------------ */
 .archa-map .maplibregl-ctrl-group {
-  background: rgb(250 250 246 / 0.92);
-  border: 1px solid rgb(11 13 12 / 0.1);
+  background: rgb(250 250 246 / 0.94);
+  border: 1px solid var(--color-line);
   border-radius: 12px;
-  box-shadow: 0 6px 20px rgb(11 13 12 / 0.12);
-  backdrop-filter: blur(8px);
+  box-shadow:
+    0 1px 2px rgb(11 13 12 / 0.06),
+    0 4px 12px rgb(11 13 12 / 0.08);
   overflow: hidden;
 }
 .archa-map .maplibregl-ctrl-group button {
@@ -239,28 +346,35 @@
   background-color: rgb(11 13 12 / 0.06);
 }
 .archa-map .maplibregl-ctrl-scale {
-  background: rgb(250 250 246 / 0.88);
-  border-color: var(--color-ink);
+  background: rgb(250 250 246 / 0.94);
+  border: 1px solid var(--color-line-strong);
+  box-shadow:
+    0 1px 2px rgb(11 13 12 / 0.06),
+    0 4px 12px rgb(11 13 12 / 0.08);
   color: var(--color-ink);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 16px;
   padding: 1px 6px;
-  border-radius: 0 0 4px 4px;
+  border-radius: 8px;
 }
 .archa-map .maplibregl-ctrl-attrib {
-  background: rgb(250 250 246 / 0.85) !important;
+  background: rgb(250 250 246 / 0.94) !important;
   color: var(--color-ink-3);
-  /* the app's text floor is 11 px; MapLibre's own font stack would break the Manrope look */
+  /* 12 px = text-caption, the reading floor; MapLibre's own font stack would break the Manrope look */
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   border-radius: 8px 0 0 0;
 }
 .archa-map .maplibregl-ctrl-attrib a {
   color: var(--color-ink-2);
 }
 .archa-map .maplibregl-ctrl-attrib.maplibregl-compact {
-  background: rgb(250 250 246 / 0.92) !important;
-  border: 1px solid rgb(11 13 12 / 0.1);
+  background: rgb(250 250 246 / 0.94) !important;
+  border: 1px solid var(--color-line);
+  box-shadow:
+    0 1px 2px rgb(11 13 12 / 0.06),
+    0 4px 12px rgb(11 13 12 / 0.08);
 }
 .archa-map .maplibregl-canvas:focus-visible {
   outline: 2px solid var(--color-forest);

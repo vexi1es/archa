@@ -1,20 +1,38 @@
-/* Place names over the map (PlaceLabels.tsx): ivory text with a dark halo, readable on imagery and in 3D. */
+/* Place names over the map (PlaceLabels.tsx), SPEC §2.2 text-caption (12/16): ink with a crisp light halo
+   drawn from zero-blur text shadows, so the names read on pictures and on the plain ground. No blur, no glow.
+   One size for every kind; weight and ink tone carry the hierarchy (towns > villages > peaks, reservoirs). */
 .archa-place-box { pointer-events: none; }
 .archa-place {
+  --halo: #f2f3ee;
   display: block;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
   white-space: nowrap;
   font-family: var(--font-sans, "Manrope Variable", "Manrope", system-ui, sans-serif);
-  color: #f2f3ee;
-  text-shadow: 0 0 2px rgb(11 13 12 / 0.9), 0 0 6px rgb(11 13 12 / 0.55), 0 1px 1px rgb(11 13 12 / 0.8);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
   letter-spacing: 0.01em;
+  color: var(--color-ink, #0b0d0c);
+  text-shadow:
+    -1px -1px 0 var(--halo), 0 -1px 0 var(--halo), 1px -1px 0 var(--halo),
+    -1px 0 0 var(--halo), 1px 0 0 var(--halo),
+    -1px 1px 0 var(--halo), 0 1px 0 var(--halo), 1px 1px 0 var(--halo),
+    0 -1.5px 0 var(--halo), 0 1.5px 0 var(--halo), -1.5px 0 0 var(--halo), 1.5px 0 0 var(--halo);
 }
 .archa-place.is-shown { opacity: 1; }
-.archa-place-town { font-size: 13px; font-weight: 800; }
-.archa-place-village { font-size: 11.5px; font-weight: 600; color: #e9ece4; }
-.archa-place-reservoir { font-size: 12px; font-weight: 600; font-style: italic; color: #d6eef4; }
-.archa-place-peak { font-size: 11px; font-weight: 600; color: #e9ece4; padding-bottom: 2px; }
-.archa-place-peak::before { content: "▲ "; font-size: 8px; vertical-align: 1px; color: #c8f36a; }
+.archa-place-town { font-weight: 800; }
+.archa-place-village { color: var(--color-ink-2, #2e3732); }
+.archa-place-reservoir { font-style: italic; color: var(--color-ink-2, #2e3732); }
+.archa-place-peak { color: var(--color-ink-2, #2e3732); }
+/* the summit mark: 10 px wide and centred, so the marker can put its middle on the summit */
+.archa-place-mark { display: inline-block; width: 10px; margin-right: 3px; text-align: center; font-size: 9px; color: var(--color-ink, #0b0d0c); }
+.archa-place-ele {
+  margin-left: 4px;
+  font-family: var(--font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--color-ink-3, #5c6761);
+}
 @media (prefers-reduced-motion: reduce) { .archa-place { transition: none; } }

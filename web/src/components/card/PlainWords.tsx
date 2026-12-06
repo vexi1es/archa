@@ -1,5 +1,5 @@
-// "In plain words" in the patch card, right under the pictures: what was lost, where and when, the presumed cause and
-// "Requires field check." are always shown; "Why we think so" opens the evidence. The text comes from a fixed
+// "In plain words" in the site card, right under the pictures: what was lost, where and when, the presumed cause and
+// "Field check needed." are always shown; "Why we think so" opens the evidence. The text comes from a fixed
 // template in the browser (lib/plainWords.ts): no network, no key, no language model.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useId, useMemo, useState } from 'react';
@@ -15,7 +15,7 @@ export function PlainWords({ p }: { p: PatchProps }) {
   const whyId = useId();
   return (
     <Section title="In plain words">
-      <p className="text-[13.5px] leading-[1.55] text-pretty text-ink">{text.summary}</p>
+      <p className="text-body text-pretty text-ink">{text.summary}</p>
       {text.why ? (
         <>
           <AnimatePresence initial={false}>
@@ -28,7 +28,7 @@ export function PlainWords({ p }: { p: PatchProps }) {
                 animate={{ height: 'auto', opacity: 1, transition: { duration: reduce ? 0 : DUR.panel, ease: EASE_OUT } }}
                 exit={{ height: 0, opacity: 0, transition: { duration: reduce ? 0 : exitDur(DUR.panel), ease: EASE_EXIT } }}
               >
-                <p className="pt-2 text-[13.5px] leading-[1.55] text-pretty text-ink-2">{text.why}</p>
+                <p className="pt-2 text-small text-pretty text-ink-2">{text.why}</p>
               </motion.div>
             ) : null}
           </AnimatePresence>
@@ -37,7 +37,7 @@ export function PlainWords({ p }: { p: PatchProps }) {
             aria-expanded={open}
             aria-controls={open ? whyId : undefined}
             onClick={() => setOpen((v) => !v)}
-            className="mt-1.5 -ml-1 rounded-md px-1 py-0.5 text-[12px] font-semibold text-forest underline-offset-[3px] transition-colors duration-(--duration-hover) outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-2 rounded-sm text-small font-semibold text-forest underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {open ? 'Hide the evidence' : 'Why we think so'}
           </button>

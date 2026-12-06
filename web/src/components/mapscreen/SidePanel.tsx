@@ -18,6 +18,13 @@ const LEAVE = { duration: exitDur(DUR.sheet), ease: EASE_IN_OUT };
 /** Reduced motion: nothing drifts, the two layers only cross-fade. */
 const FADE = { duration: 0.15, ease: EASE_OUT };
 
+/** The last input was a key (not a pointer): only then does the moved focus show its ring. */
+let lastInputWasKey = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', () => (lastInputWasKey = true), true);
+  window.addEventListener('pointerdown', () => (lastInputWasKey = false), true);
+}
+
 export function SidePanel() {
   const selectedId = useUi((s) => s.selectedId);
   const select = useUi((s) => s.select);
@@ -63,9 +70,10 @@ export function SidePanel() {
     const a = document.activeElement;
     const ours = !a || a === document.body || aside.contains(a);
     if (!ours) return; // a click on the map or in the header keeps its focus
-    // The card is already in the DOM (AnimatePresence mounts it in this commit); preventScroll keeps the slide clean.
+    // The card is already in the DOM (AnimatePresence mounts it in this commit); preventScroll keeps the fade clean.
+    // After a mouse or touch open no focus ring is painted (SPEC §2.7); after a key it is.
     const target = open ? '[data-card-back]' : '[role=listbox]';
-    aside.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+    aside.querySelector<HTMLElement>(target)?.focus({ preventScroll: true, focusVisible: lastInputWasKey } as FocusOptions);
   }, [open]);
 
   const go = useCallback(
@@ -95,7 +103,7 @@ export function SidePanel() {
   return (
     <aside
       ref={asideRef}
-      aria-label="Loss sites"
+      aria-label="Sites to check"
       className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border bg-paper max-lg:h-[80vh] max-lg:flex-none"
     >
       <motion.div

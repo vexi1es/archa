@@ -1,5 +1,8 @@
-// Small radio switch with a sliding active background (ink pill, ivory text).
-// `shape="pill"` is the rounded glass version used on top of the map.
+// The one segmented control (audit/v2 SPEC §2.8): a radio group with roving focus and a black thumb (ink pill,
+// ivory text, deck slide 06) that glides between options on the PILL spring via `layoutId`.
+// Track: rounded-full, 3 px inset; on paper `bg-surface-2`, on the map `elev-1`.
+// Sizes: md 36 px (items 30 px) · sm 32 px (items 26 px). Item text: text-small semibold, ink-2 → ink on hover.
+// `shape` is the older name: shape="pill" means surface="map", shape="box" means surface="paper".
 import type { KeyboardEvent, ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { PILL } from '@/lib/motion';
@@ -22,6 +25,8 @@ export function Segmented<T extends string>({
   layoutId,
   className,
   shape = 'box',
+  size = 'md',
+  surface,
   prefix,
 }: {
   value: T;
@@ -32,11 +37,17 @@ export function Segmented<T extends string>({
   /** unique per instance: drives the sliding background */
   layoutId: string;
   className?: string;
+  /** older name for the surface: "pill" = on the map, "box" = on paper */
   shape?: 'box' | 'pill';
+  /** md 36 px, sm 32 px */
+  size?: 'md' | 'sm';
+  /** paper (bg-surface-2 track) or map (elev-1 track); defaults from `shape` */
+  surface?: 'paper' | 'map';
   /** decorative content before the options (an icon) */
   prefix?: ReactNode;
 }) {
-  const pill = shape === 'pill';
+  const onMap = (surface ?? (shape === 'pill' ? 'map' : 'paper')) === 'map';
+  const sm = size === 'sm';
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = options.findIndex((o) => o.value === value);
     const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
@@ -54,9 +65,10 @@ export function Segmented<T extends string>({
       aria-label={label}
       onKeyDown={onKeyDown}
       className={cn(
-        'flex shrink-0 items-center border bg-paper',
-        // phones: 44 px targets
-        pill ? 'h-9 gap-0.5 rounded-full p-1 max-sm:h-11' : 'h-8 rounded-lg p-0.5 max-sm:h-11',
+        'flex shrink-0 items-center gap-0.5 rounded-full p-[3px]',
+        // phones: 44 px targets (team, round 5)
+        sm ? 'h-8 max-sm:h-11' : 'h-9 max-sm:h-11',
+        onMap ? 'elev-1' : 'bg-surface-2',
         className,
       )}
     >
@@ -76,15 +88,15 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               // focus lands on the checked option, which is the ink pill: a paper gap keeps the ring readable
-              'relative h-full font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-paper',
-              pill ? 'rounded-full px-3 text-[13.5px]' : 'rounded-md px-2.5 text-[12px]',
-              active ? 'text-ivory' : 'text-ink-2 hover:text-ink',
+              'relative h-full rounded-full text-small font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-1 focus-visible:ring-offset-surface',
+              sm ? 'px-2.5' : 'px-3',
+              active ? 'text-bg' : 'text-ink-2 hover:text-ink',
             )}
           >
             {active ? (
               <motion.span
                 layoutId={layoutId}
-                className={cn('absolute inset-0 bg-ink', pill ? 'rounded-full' : 'rounded-md')}
+                className="absolute inset-0 rounded-full bg-ink"
                 // the one spring for every pill: no bounce, and a second click mid-glide carries on from where it is
                 transition={PILL}
               />

@@ -9,10 +9,11 @@ export function emptyReason(o: {
   period: Period;
   causes: readonly Cause[];
 }): string {
-  if (o.areaMissing) return `${areaLabel(o.area)} is not in the boundaries file`;
+  if (o.areaMissing) return `No boundary for ${areaLabel(o.area)}`;
   if (o.causes.length === 0) return 'No cause is selected';
   // "for Drawn area" reads like a place name; the drawn polygon gets an article instead
   const label = areaLabel(o.area);
   const where = label === 'Drawn area' ? 'the drawn area' : label;
-  return `No loss patches in ${formatPeriod(o.period)} for ${where}`;
+  // DECISIONS 06:55: the object is a "site" on screen, never a "patch"
+  return `No sites in ${formatPeriod(o.period)} for ${where}`;
 }

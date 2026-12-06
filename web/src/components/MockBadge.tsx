@@ -8,7 +8,8 @@ export function MockBadge() {
       role="note"
       aria-label="Mock data: not real results"
       title="npm run dev:mock: generated data, not real results"
-      className="shrink-0 rounded-md border border-[#f2c230]/60 bg-[repeating-linear-gradient(135deg,#2a2208_0_8px,#1c1705_8px_16px)] px-2.5 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#f2c230]"
+      // SPEC §2.11: elev-1 and caption text; the deck's dashed ink outline marks it as "not the real thing"
+      className="shrink-0 rounded-full elev-1 border-dashed border-ink/60 px-3 py-1 font-mono text-caption font-semibold tracking-wider text-ink"
     >
       MOCK DATA
     </div>

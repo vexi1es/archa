@@ -10,13 +10,32 @@ export const FRAME_PADDING = { top: 64, right: 64, bottom: 52, left: 32 };
 
 type Padding = { top: number; right: number; bottom: number; left: number };
 
-/** Room around one patch: tabs on top, the tool rail on the right, the caption below;
- *  the legend (bottom right) is avoided by measuring it at move time. */
+/** Room around one site or a drawn area (critic CR-10): tabs and notes on top, the tool rail on the right, the
+ *  caption below, and the legend (bottom right, `[data-map-legend]`) measured at move time. The legend is cleared
+ *  from below or from the right, whichever leaves the target more room; not on screen (hidden while drawing,
+ *  not mounted yet) → 120 px at the bottom, where it comes back. */
 export function patchPadding(map: MlMap): Padding {
   const frame = map.getContainer().getBoundingClientRect();
-  const legend = document.querySelector('section[aria-label="Legend"]')?.getBoundingClientRect();
-  const right = legend && legend.width > 0 ? Math.round(frame.right - legend.left + 16) : 64;
-  return { top: 72, right: Math.max(64, Math.min(right, frame.width / 2)), bottom: 60, left: 48 };
+  const el = document.querySelector('[data-map-legend]') ?? document.querySelector('section[aria-label="Legend"]');
+  const legend = el?.getBoundingClientRect();
+  const top = 72;
+  const left = 48;
+  let right = 64;
+  let bottom = 120;
+  if (legend && legend.width > 0 && legend.height > 0) {
+    const below = Math.round(frame.bottom - legend.top + 16);
+    const beside = Math.round(frame.right - legend.left + 16);
+    const roomBelow = (frame.width - left - right) * (frame.height - top - below);
+    const roomBeside = (frame.width - left - beside) * (frame.height - top - 60);
+    if (roomBeside > roomBelow) {
+      right = Math.max(right, beside);
+      bottom = 60;
+    } else bottom = Math.max(60, below);
+  }
+  // never more padding than the frame has room for (cameraForBounds would give up and the camera stay put)
+  right = Math.min(right, Math.max(64, frame.width - left - 80));
+  bottom = Math.min(bottom, Math.max(60, frame.height - top - 80));
+  return { top, right, bottom, left };
 }
 
 /** The one camera move. A short hop (Δzoom < 2 and under 6 screens) eases, so the zoom never dips;
@@ -42,6 +61,32 @@ export function moveCamera(map: MlMap, b: BBox, padding: Padding = FRAME_PADDING
   const opts = { center: cam.center, zoom: cam.zoom, bearing: 0, pitch: 0, duration: flightMs(dz, screens), essential: true };
   if (dz < 2 && screens < 6) map.easeTo(opts);
   else map.flyTo(opts);
+}
+
+/** False once the map was removed (page unmount, HMR): its style is gone and every style call would throw. */
+export const mapAlive = (map: MlMap): boolean => !!(map as unknown as { style?: unknown }).style;
+
+/**
+ * Runs a style edit (addSource, addLayer …) now or, if MapLibre is rebuilding its style ("Style is not done
+ * loading": a worker restart, a lost WebGL context), once the style is usable again, so a late edit can never
+ * throw out of an effect and blank the app. Gives up quietly after a few tries or when the map is gone.
+ */
+export function whenStyleReady(map: MlMap, edit: () => void, tries = 3): void {
+  try {
+    edit();
+  } catch (e) {
+    if (tries <= 0 || !mapAlive(map)) {
+      console.warn('[archa] map style edit skipped', e);
+      return;
+    }
+    const retry = () => {
+      map.off('style.load', retry);
+      map.off('idle', retry);
+      whenStyleReady(map, edit, tries - 1);
+    };
+    map.on('style.load', retry);
+    map.on('idle', retry);
+  }
 }
 
 /** The visible map as [W, S, E, N], rounded to ~1 m. */

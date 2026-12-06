@@ -1,19 +1,25 @@
-// Near-real-time alerts (experimental): the latest check from results/alerts/latest.json via /api/alerts/latest.
-// The chip opens a small panel with what was checked, the alert funnel, the candidates ("Show on map" flies there and
+// Near-real-time scan (experimental): the latest check from results/alerts/latest.json via /api/alerts/latest.
+// The chip opens a small panel with what was checked, the funnel, the candidates ("Show on map" flies there and
 // marks the place with a dashed ivory ring, never a loss-site look), and whether the message was sent or only
 // printed. Every number comes from the file. `alerts=1` in the hash opens the panel (deep links, tour steps).
 // Nothing renders when the server answers 204 (no check has run).
+// The chip is the first note of the map's note stack (MapChrome, top left under the layer tabs), so the picture
+// note and the drawing hint stack under it; the panel hangs from the chip over the map. On screen it says "scan",
+// not "alerts" or "check" (a check is a visit in the field: DECISIONS §1, critic CR-29).
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Marker } from 'maplibre-gl';
-import { BellDot, ChevronDown, Crosshair, X } from 'lucide-react';
-import { useView } from '@/map/viewStore';
+import { CalendarClock, ChevronDown, Crosshair, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Segmented } from '@/components/Segmented';
 import { formatDate, formatInt } from '@/lib/format';
-import { EASE_OUT, flyMs } from '@/lib/motion';
+import { DUR, EASE_EXIT, EASE_OUT, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
 import { useMapInstance } from '@/map/mapRef';
+import { useMapNotes } from '@/map/MissingTiles';
+import { useView } from '@/map/viewStore';
+import { useUi } from '@/store/ui';
 
 interface Stage {
   n: number;
@@ -55,9 +61,13 @@ function season(s?: string): string | null {
   return `${Number(m[2])} ${MONTHS[Number(m[1]) - 1]} – ${Number(m[4])} ${MONTHS[Number(m[3]) - 1]}`;
 }
 const ha1 = (x: number) => `${x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ha`;
-const SHEET = 'rounded-2xl border bg-paper shadow-[0_18px_40px_-18px_rgb(11_13_12/0.45)]';
+/** SPEC §2.5 elev-2: a sheet over the map, like a popover */
+const SHEET = 'rounded-xl elev-2';
 
 export function AlertsChip() {
+  // while drawing, the drawing hint is the only note
+  const drawing = useUi((s) => s.drawing);
+  const slot = useMapNotes();
   const q = useQuery({
     queryKey: ['alerts-latest'],
     queryFn: async () => {
@@ -99,12 +109,13 @@ export function AlertsChip() {
 
   const a = q.data;
   const acq = a?.acquisitions?.filter((x) => x && x.district && x.date) ?? [];
-  if (!a || !acq.length) return null;
+  if (!a || !acq.length || drawing || !slot) return null;
   const date = acq[0].date;
   const newTotal = acq.reduce((s, x) => s + (x.n_new ?? 0), 0);
 
-  return (
-    <div ref={rootRef} className="pointer-events-auto absolute top-[112px] left-3 z-20 max-sm:top-[104px]">
+  return createPortal(
+    // first in the stack, whatever order the notes mounted in; the panel hangs from the chip, over the notes below
+    <div ref={rootRef} data-map-note="last-scan" style={{ order: -2 }} className="pointer-events-auto relative max-w-full">
       <button
         type="button"
         data-tour="alerts-chip"
@@ -112,19 +123,20 @@ export function AlertsChip() {
         aria-controls="alerts-panel"
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'flex h-8 max-w-[min(420px,calc(100vw-6rem))] items-center gap-2 rounded-full border bg-paper/92 px-3 text-[12px] text-ink-2 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md transition-colors duration-(--duration-hover) outline-none hover:bg-paper focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11',
-          open && 'bg-paper text-ink',
+          'flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-lg elev-1 px-2.5 text-caption text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11',
+          open && 'text-ink',
         )}
       >
-        <BellDot className="size-3.5 shrink-0 text-forest" aria-hidden />
+        <CalendarClock className="size-3.5 shrink-0 text-forest" aria-hidden />
         <span className="line min-w-0">
-          Alerts check, scene of {formatDate(date)}: <span className="font-semibold text-ink tabular-nums">{formatInt(newTotal)}</span>{' '}
+          Last scan {formatDate(date)}: <span className="num font-semibold text-ink">{formatInt(newTotal)}</span>{' '}
           {newTotal === 1 ? 'candidate' : 'candidates'}
         </span>
         <ChevronDown className={cn('size-3.5 shrink-0 transition-transform duration-(--duration-panel)', open && 'rotate-180')} aria-hidden />
       </button>
       <AnimatePresence>{open ? <Panel a={a} acq={acq} onClose={() => setOpen(false)} /> : null}</AnimatePresence>
-    </div>
+    </div>,
+    slot,
   );
 }
 
@@ -168,44 +180,43 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
     <motion.section
       id="alerts-panel"
       data-tour="alerts-panel"
-      aria-label="Alerts check"
-      // grows from the chip: one move, 360 ms
-      initial={{ opacity: 0, scale: 0.92, y: -6 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.96, y: -4, transition: { duration: 0.18 } }}
-      transition={{ duration: 0.36, ease: EASE_OUT }}
+      aria-label="Last scan"
+      // grows from the chip (SPEC §3 small: 160 in, 110 out)
+      initial={{ opacity: 0, scale: 0.97, y: -4 }}
+      animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: DUR.small, ease: EASE_OUT } }}
+      exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
       style={{ transformOrigin: 'top left' }}
       className={cn(
         SHEET,
-        // never below the map card: at most the map's height minus the chip row (the list scrolls inside)
-        'mt-2 flex max-h-[min(620px,calc(100dvh-220px),var(--archa-map-h,620px))] w-[372px] flex-col overflow-hidden',
+        // hangs from the chip and ends above the map card's bottom edge (the list scrolls inside)
+        'absolute top-full left-0 z-30 mt-2 flex max-h-[min(620px,calc(100dvh-220px),calc(var(--archa-map-h,620px)-112px))] w-[372px] flex-col overflow-hidden',
         // in a tour the caption bar holds the bottom of the map: the sheet ends above it
-        touringNow && 'max-h-[min(620px,calc(var(--archa-map-h,620px)-150px))]',
-        'max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:mt-0 max-sm:max-h-[78dvh] max-sm:w-auto',
+        touringNow && 'max-h-[min(620px,calc(var(--archa-map-h,620px)-250px))]',
+        'max-sm:fixed max-sm:inset-x-2 max-sm:top-auto max-sm:bottom-2 max-sm:mt-0 max-sm:max-h-[78dvh] max-sm:w-auto',
       )}
     >
-      <header className="flex items-start gap-3 border-b px-4 pt-3.5 pb-3">
+      <header className="flex items-start gap-3 border-b border-line px-4 pt-3.5 pb-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] leading-5 font-extrabold text-ink">Alerts check</h2>
-          <p className="mt-0.5 text-[12px] leading-[18px] text-ink-3">
+          <h2 className="text-body font-bold text-ink">Last scan</h2>
+          <p className="mt-0.5 text-caption text-ink-3">
             {a.mode === 'replay' ? 'Replay of' : 'Check of'} the Sentinel-2 scene of {formatDate(x.date)}
             {a.mode === 'replay' && sea ? `: the watcher runs in the season (${sea}), so it replays a summer scene.` : '.'}
           </p>
-        {(x as Acquisition & { truncated?: boolean; n_raw?: number }).truncated ? (
-          // honest about coverage: the replay stopped at the raw-polygon cap, so only part of the district was read
-          <p className="mt-1 text-[12px] leading-[18px] text-ink-3">
-            A partial run: the list stops at the first{' '}
-            {((x as Acquisition & { n_raw?: number }).n_raw ?? 3000).toLocaleString('en-US')} raw polygons, so{' '}
-            {x.district === 'Bostanlyk' ? 'the eastern 43 % of Bostanlyk' : `part of ${x.district}`} was not assessed and
-            these counts are a lower bound.
-          </p>
-        ) : null}
+          {(x as Acquisition & { truncated?: boolean; n_raw?: number }).truncated ? (
+            // honest about coverage: the replay stopped at the raw-polygon cap, so only part of the district was read
+            <p className="mt-1 text-caption text-ink-3">
+              A partial run: the list stops at the first{' '}
+              {((x as Acquisition & { n_raw?: number }).n_raw ?? 3000).toLocaleString('en-US')} raw polygons, so{' '}
+              {x.district === 'Bostanlyk' ? 'the eastern 43 % of Bostanlyk' : `part of ${x.district}`} was not assessed and
+              these counts are a lower bound.
+            </p>
+          ) : null}
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close alerts"
-          className="-mt-1 -mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-ink-3 outline-none hover:bg-sage hover:text-ink focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"
+          aria-label="Close the last scan"
+          className="-mt-1 -mr-1.5 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11"
         >
           <X className="size-4" aria-hidden />
         </button>
@@ -223,18 +234,18 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
         ) : null}
 
         {x.status !== 'assessed' ? (
-          <p className="mt-3 text-[13.5px] text-ink-2">No assessment{x.reason ? `: ${x.reason}` : ''}.</p>
+          <p className="mt-3 text-small text-ink-2">No assessment{x.reason ? `: ${x.reason}` : ''}.</p>
         ) : (
           <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-x-3 gap-y-1">
             {rows.map((r, i) => {
               const last = i === rows.length - 1;
               return (
                 <div key={r.label} className="contents">
-                  <dt className={cn('line text-[12px]', last ? 'font-semibold text-ink' : 'text-ink-3')}>{r.label}</dt>
-                  <dd className={cn('text-right tabular-nums', last ? 'text-[15px] font-extrabold text-forest' : 'text-[13.5px] text-ink-2')}>
+                  <dt className={cn('line text-caption', last ? 'font-semibold text-ink' : 'text-ink-3')}>{r.label}</dt>
+                  <dd className={cn('num text-right', last ? 'text-body font-bold text-forest' : 'text-small text-ink-2')}>
                     {r.s ? formatInt(r.s.n) : '—'}
                   </dd>
-                  <dd className="text-right text-[12px] text-ink-3 tabular-nums">{r.s ? ha1(r.s.area_ha) : ''}</dd>
+                  <dd className="num text-right text-caption text-ink-3">{r.s ? ha1(r.s.area_ha) : ''}</dd>
                 </div>
               );
             })}
@@ -242,25 +253,25 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
         )}
 
         {x.candidates?.length ? (
-          <ul className="mt-3 flex flex-col border-t">
+          <ul className="mt-3 flex flex-col border-t border-line">
             {x.candidates.map((c, i) => (
-              <li key={c.id ?? i} className="flex min-w-0 items-center gap-3 border-b py-2">
-                <span className="w-5 shrink-0 text-[12px] text-ink-3 tabular-nums">{i + 1}</span>
+              <li key={c.id ?? i} className="flex min-w-0 items-center gap-3 border-b border-line py-2">
+                <span className="num w-5 shrink-0 text-caption text-ink-3">{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="line text-[13.5px] font-semibold text-ink tabular-nums">
+                  <p className="line num text-small font-semibold text-ink">
                     {ha1(c.area_ha)}
                     {typeof c.mean_drop === 'number' ? (
                       <span className="font-normal text-ink-3"> NDVI {c.mean_drop.toFixed(2).replace('-', '−')}</span>
                     ) : null}
                   </p>
-                  <p className="line num text-[11px] text-ink-3">
+                  <p className="line num text-caption text-ink-3">
                     {c.lat.toFixed(5)}, {c.lon.toFixed(5)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => show(c)}
-                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold text-ink outline-none hover:bg-sage focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
+                  className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 text-caption font-semibold text-ink transition-colors duration-(--duration-hover) outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring max-sm:h-11"
                 >
                   <Crosshair className="size-3.5" aria-hidden />
                   Show on map
@@ -269,22 +280,22 @@ function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: ()
             ))}
           </ul>
         ) : x.status === 'assessed' ? (
-          <p className="mt-3 text-[13.5px] text-ink-2">No candidates on tree land at this size.</p>
+          <p className="mt-3 text-small text-ink-2">No candidates on tree land at this size.</p>
         ) : null}
 
-        <p className="mt-3 text-[12px] leading-[18px] text-ink-2">
+        <p className="mt-3 text-caption text-ink-2">
           <span className="font-semibold text-ink">{a.disclaimer || 'Candidates, none validated'}.</span>{' '}
           {delivery ? (delivery.sent ? `Message sent (${delivery.channel}).` : `Message not sent: ${delivery.channel === 'dry_run' ? 'dry run' : delivery.channel}${delivery.detail ? `, ${delivery.detail}` : ''}.`) : null}
         </p>
         {message ? (
-          <details className="group mt-2 rounded-xl bg-sage/70 px-3 py-2 text-[12px] text-ink-2">
+          <details className="group mt-2 rounded-lg bg-surface-2 px-3 py-2 text-caption text-ink-2">
             <summary className="cursor-pointer font-semibold text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-ring">
               Message text
             </summary>
-            <pre className="mt-2 max-h-48 overflow-auto font-sans text-[11px] leading-[16px] whitespace-pre-wrap text-ink-2">{message}</pre>
+            <pre className="mt-2 max-h-48 overflow-auto font-sans text-caption whitespace-pre-wrap text-ink-2">{message}</pre>
           </details>
         ) : null}
-        <p className="mt-3 text-[11px] text-ink-3">
+        <p className="mt-3 text-caption text-ink-3">
           Experimental. How it works: <span className="num">docs/alerts.md</span>
         </p>
       </div>

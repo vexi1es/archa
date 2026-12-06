@@ -1,14 +1,18 @@
-// Before / after snapshots (brief §3.2 item 4): two small, non-interactive MapLibre maps side by side
-// with the truecolor_2018 and truecolor_2025 tiles named in meta.layers, in a sage frame like the deck's maps.
+// Before / after satellite pictures (brief §3.2 item 4, SPEC v2 §4 E): the truecolor_2018 and truecolor_2025
+// tiles named in meta.layers, side by side in two equal rounded frames.
 // - The same integer zoom and the same centre (polygon centroid) on both.
-// - Nearest-neighbour resampling: with linear filtering 1–2 px linear cuts disappear.
-// - No brightness/contrast paint: the tiles carry one colour stretch for both years.
-// - The patch drawn as on the deck, outline only: a lime edge with ink dashes, which stays visible on dark forest
-//   and on bright bare ground alike. No fill: the ground inside is the evidence (audit F-23).
-// - Tiles fade in over 150 ms instead of popping in.
-// - The year of each frame in a small black pill; sensor and dates written under the pair (jury rule).
-// Drawn without WebGL: each frame is a few cached tile <img>s placed by CSS plus an SVG outline. No MapLibre map
-// per card (two WebGL contexts per opened card leaked GPU memory and cost a long frame on every open).
+// - No brightness/contrast change: the tiles carry one colour stretch for both years.
+// - The site drawn as on the deck, outline only: a 2 px lime edge with fine ink dashes, which stays visible on
+//   dark forest and on bright bare ground alike. No fill: the ground inside is the evidence (audit F-23).
+// - Tiles fade in over 150 ms instead of popping in; under them an earth-coloured ground (team, round 5), so a
+//   hole in the composite reads as shade, not as a pale block.
+// - The year of each frame in a small black pill; sensor, dates and CRS written under the pair (jury rule):
+//   "Sentinel-2 L1C, Jul–Aug 2018 / 2025 · EPSG:32642".
+// - A frame whose tiles are all missing says so in the middle, with the map's own words: "No picture at this
+//   zoom" when the server has none of them cached, "No picture here" when every tile failed.
+// Drawn without WebGL (team, round 5): each frame is a few cached tile <img>s placed by CSS plus an SVG outline.
+// No MapLibre map per card (two WebGL contexts per opened card leaked GPU memory and cost a long frame on every
+// open).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { useMeta } from '@/api/client';
@@ -20,6 +24,10 @@ import { BRAND } from '@/lib/colors';
 import { geometryBBox, polygonCentroid, type AreaGeometry } from '@/lib/geo';
 import { PICTURE_MAXZOOM, tileUrl } from '@/map/layers';
 
+/** The CRS of the areas, when meta does not name it (the project's UTM 42N, as on the map caption). */
+const DEFAULT_CRS = 'EPSG:32642';
+/** Earth-coloured ground under the tiles (team, round 5). */
+const EARTH = '#7a6a55';
 
 const MIN_ZOOM = 12;
 const MAX_ZOOM = 16;
@@ -69,21 +77,29 @@ function truecolorPair(meta: Meta): { before: LayerInfo | null; after: LayerInfo
   return { before: pick(base, 'truecolor_2018'), after: pick(last, 'truecolor_2025') };
 }
 
+/** The CRS for the caption: meta.sensor.area_crs, else the EPSG code in meta.sensor.caption, else the project's. */
+function crsOf(meta: Meta): string {
+  const named = typeof meta.sensor?.area_crs === 'string' ? meta.sensor.area_crs.trim() : '';
+  if (named) return named;
+  const inCaption = /EPSG:\s?\d{4,5}/i.exec(String(meta.sensor?.caption ?? ''))?.[0];
+  return inCaption ? inCaption.replace(/\s/g, '').toUpperCase() : DEFAULT_CRS;
+}
+
 /**
- * The pair's exact box without the two WebGL maps: the same frame, two square tiles and a caption line of the
- * caption's height. Shown while meta loads, and by the card until its slide and the map flight are over.
+ * The pair's exact box without the pictures: two square frames and a caption line of the caption's height.
+ * Shown while meta loads, and by the card until its slide and the map flight are over.
  */
-export function SnapshotSkeleton({ label = 'Loading snapshots' }: { label?: string }) {
+export function SnapshotSkeleton({ label = 'Loading pictures' }: { label?: string }) {
   return (
-    <div role="status" aria-live="polite" className="m-0 rounded-2xl bg-sage p-2">
+    <div role="status" aria-live="polite" className="m-0">
       <span className="sr-only">{label}</span>
       <div className="grid grid-cols-2 gap-2">
-        <Skeleton className="aspect-square rounded-xl bg-sage-2" />
-        <Skeleton className="aspect-square rounded-xl bg-sage-2" style={{ animationDelay: '110ms' }} />
+        <Skeleton className="aspect-square rounded-xl bg-surface-3/70" />
+        <Skeleton className="aspect-square rounded-xl bg-surface-3/70" style={{ animationDelay: '110ms' }} />
       </div>
-      {/* same height as the figcaption: leading-4 inside mt-2 / mb-0.5 */}
-      <div className="mx-1 mt-2 mb-0.5 flex h-4 items-center">
-        <Skeleton className="h-3 w-3/5 rounded-full bg-sage-2" style={{ animationDelay: '220ms' }} />
+      {/* same height as the figcaption: text-caption (16 px line) after mt-2 */}
+      <div className="mt-2 flex h-4 items-center">
+        <Skeleton className="h-3 w-3/5 rounded-full bg-surface-3/70" style={{ animationDelay: '220ms' }} />
       </div>
     </div>
   );
@@ -94,7 +110,7 @@ export function SnapshotPair({ geometry, patchId }: { geometry: AreaGeometry; pa
 
   if (meta.isPending) return <SnapshotSkeleton />;
   if (meta.isError) {
-    return <ErrorState error={meta.error} onRetry={() => void meta.refetch()} title="Couldn't load the snapshots" />;
+    return <ErrorState error={meta.error} onRetry={() => void meta.refetch()} title="Couldn't load the pictures" />;
   }
 
   const { before, after } = truecolorPair(meta.data);
@@ -103,22 +119,17 @@ export function SnapshotPair({ geometry, patchId }: { geometry: AreaGeometry; pa
     return (
       <EmptyState
         sketch="satellite"
-        title="No snapshots"
-        reason={`This run lists no true-colour imagery for the ${missing} year, so there is nothing to compare.`}
+        title="No pictures"
+        reason={`This run lists no satellite picture for the ${missing} year, so there is nothing to compare.`}
       />
     );
   }
 
   const years = [yearOf(before.id), yearOf(after.id)].filter(Number.isFinite);
-  return (
-    <SnapshotFrames
-      before={before}
-      after={after}
-      caption={snapshotCaption(meta.data.sensor, years)}
-      geometry={geometry}
-      patchId={patchId}
-    />
-  );
+  const parts = snapshotCaption(meta.data.sensor, years);
+  // "Sentinel-2 L1C, Jul–Aug 2018 / 2025 · EPSG:32642"
+  const caption = parts.length ? `${parts.join(', ')} · ${crsOf(meta.data)}` : '';
+  return <SnapshotFrames before={before} after={after} caption={caption} geometry={geometry} patchId={patchId} />;
 }
 
 function SnapshotFrames({
@@ -130,14 +141,14 @@ function SnapshotFrames({
 }: {
   before: LayerInfo;
   after: LayerInfo;
-  caption: string[];
+  caption: string;
   geometry: AreaGeometry;
   patchId: string;
 }) {
   const gridRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
 
-  // Map width in CSS px (both maps are equal). 0 while a hidden screen holds the card: keep the last.
+  // Frame width in CSS px (both frames are equal). 0 while a hidden screen holds the card: keep the last.
   useEffect(() => {
     const box = gridRef.current?.querySelector('[data-snapshot-map]');
     if (!(box instanceof HTMLElement)) return;
@@ -152,18 +163,17 @@ function SnapshotFrames({
   }, []);
 
   const view = useMemo(() => snapshotView(geometry, size || 160), [geometry, size]);
-  // "Sentinel-2 L1C, Jul–Aug 2018 / 2025": one line; the full text is in the title if a narrow panel cuts it
-  const text = caption.join(', ');
 
   return (
-    <figure className="m-0 rounded-2xl bg-sage p-2">
+    <figure className="m-0">
       <div ref={gridRef} className="grid grid-cols-2 gap-2">
         <SnapshotFrame layer={before} geometry={geometry} view={view} patchId={patchId} />
         <SnapshotFrame layer={after} geometry={geometry} view={view} patchId={patchId} />
       </div>
-      {text ? (
-        <figcaption className="num line mx-1 mt-2 mb-0.5 text-[11px] leading-4 text-ink-3" title={text}>
-          {text}
+      {caption ? (
+        // one line; the full text is in the title if a narrow panel cuts it
+        <figcaption className="line mt-2 text-caption text-ink-3 tabular-nums" title={caption}>
+          {caption}
         </figcaption>
       ) : null}
     </figure>
@@ -173,6 +183,26 @@ function SnapshotFrames({
 /** Outer rings of the outline, in lon/lat. */
 function rings(g: AreaGeometry): number[][][] {
   return g.type === 'Polygon' ? [g.coordinates[0]] : g.coordinates.map((p) => p[0]);
+}
+
+/**
+ * True when the server says none of these tiles is on its disk and it cannot fetch them (the same question the
+ * main map asks for its "not cached" note). Any other answer, or no answer, is false: the note is a courtesy.
+ */
+async function allMissing(layerId: string, tiles: number[][]): Promise<boolean> {
+  if (!tiles.length) return false;
+  try {
+    const r = await fetch('/api/tiles/missing', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ layer: layerId, tiles }),
+    });
+    if (!r.ok) return false;
+    const d = (await r.json()) as { missing?: unknown; total?: unknown; live?: unknown };
+    return d.live !== true && typeof d.missing === 'number' && typeof d.total === 'number' && d.total > 0 && d.missing >= d.total;
+  } catch {
+    return false;
+  }
 }
 
 function SnapshotFrame({
@@ -189,6 +219,8 @@ function SnapshotFrame({
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState(0);
   const [state, setState] = useState({ key: '', loaded: 0, failed: 0 });
+  /** plan key the server answered "none cached" for */
+  const [uncached, setUncached] = useState('');
   const year = yearOf(layer.id);
   const label = Number.isFinite(year) ? String(year) : layer.title;
 
@@ -220,22 +252,24 @@ function SnapshotFrame({
     const y0 = Math.floor((cy - half) / 256);
     const y1 = Math.floor((cy + half) / 256);
     const tpl = tileUrl(layer.tiles);
-    const tiles: { key: string; url: string; left: number; top: number }[] = [];
+    const tiles: { key: string; zxy: number[]; url: string; left: number; top: number }[] = [];
     for (let x = x0; x <= x1; x++)
       for (let y = y0; y <= y1; y++) {
         if (x < 0 || y < 0 || x >= n || y >= n) continue;
         tiles.push({
           key: `${tz}/${x}/${y}`,
+          zxy: [tz, x, y],
           url: tpl.replace('{z}', String(tz)).replace('{x}', String(x)).replace('{y}', String(y)),
-          left: (x * 256 - cx) * k + size / 2,
-          top: (y * 256 - cy) * k + size / 2,
+          // whole pixels, and tiles 1 px larger below: fractional edges drew a light line where tiles meet
+          left: Math.floor((x * 256 - cx) * k + size / 2),
+          top: Math.floor((y * 256 - cy) * k + size / 2),
         });
       }
     const px = (c: number[]) => [(mercX(c[0]) * n * 256 - cx) * k + size / 2, (mercY(c[1]) * n * 256 - cy) * k + size / 2];
     const d = rings(geometry)
       .map((r) => r.map((c, i) => `${i ? 'L' : 'M'}${px(c).map((v) => v.toFixed(1)).join(' ')}`).join('') + 'Z')
       .join('');
-    return { tiles, tile: 256 * k, d, key: `${layer.id}|${tz}|${x0},${y0}|${patchId}` };
+    return { tiles, tile: Math.ceil(256 * k) + 1, d, key: `${layer.id}|${tz}|${x0},${y0}|${patchId}` };
   }, [size, view, layer, geometry, patchId]);
 
   const key = plan?.key ?? '';
@@ -243,17 +277,31 @@ function SnapshotFrame({
   const count = (kind: 'loaded' | 'failed') => () =>
     setState((st) => (st.key === key ? { ...st, [kind]: st[kind] + 1 } : { key, loaded: 0, failed: 0, [kind]: 1 }));
   const failed = state.key === key ? state.failed : 0;
-  const noImagery = total > 0 && failed >= total;
+
+  // An empty answer for a missing tile is not an error to the <img>: ask the server once per view, as the map does.
+  const layerId = layer.id;
+  const zxy = useMemo(() => plan?.tiles.map((t) => t.zxy) ?? [], [plan]);
+  useEffect(() => {
+    if (!key || !zxy.length) return;
+    let alive = true;
+    void allMissing(layerId, zxy).then((none) => {
+      if (alive) setUncached((u) => (none ? key : u === key ? '' : u));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [key, zxy, layerId]);
+
+  const noImagery: null | 'here' | 'zoom' = total > 0 && failed >= total ? 'here' : key && uncached === key ? 'zoom' : null;
 
   return (
     <div
       ref={boxRef}
       role="img"
-      aria-label={`True-colour image ${label} around patch ${patchId}`}
+      aria-label={`Satellite picture, summer ${label}, around site ${patchId}`}
       data-snapshot-map
       className="relative aspect-square overflow-hidden rounded-xl"
-      // earth-coloured ground: a hole in the composite reads as shade, not as a pale block
-      style={{ backgroundColor: '#7a6a55' }}
+      style={{ backgroundColor: EARTH }}
     >
       {plan
         ? plan.tiles.map((t) => (
@@ -264,7 +312,11 @@ function SnapshotFrame({
               draggable={false}
               decoding="async"
               onLoad={count('loaded')}
-              onError={count('failed')}
+              onError={(e) => {
+                // a broken <img> still draws its edge: hide it, so a missing tile leaves only the ground colour
+                e.currentTarget.style.visibility = 'hidden';
+                count('failed')();
+              }}
               className="pointer-events-none absolute max-w-none animate-in fade-in-0 duration-150 select-none"
               style={{ left: t.left, top: t.top, width: plan.tile, height: plan.tile }}
             />
@@ -272,19 +324,19 @@ function SnapshotFrame({
         : null}
       {plan ? (
         <svg className="pointer-events-none absolute inset-0" width={size} height={size} aria-hidden>
-          {/* outline only, as on the deck: a lime edge under ink dashes; the ground inside is the evidence */}
-          <path d={plan.d} fill="none" stroke={BRAND.signal} strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
-          <path d={plan.d} fill="none" stroke={BRAND.obsidian} strokeWidth={1.5} strokeDasharray="2.4 1.8" strokeLinejoin="round" />
+          {/* outline only, as on the deck: a 2 px lime edge under fine ink dashes; the ground inside is the evidence */}
+          <path d={plan.d} fill="none" stroke={BRAND.signal} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path d={plan.d} fill="none" stroke={BRAND.obsidian} strokeWidth={1} strokeDasharray="2.4 1.8" strokeLinejoin="round" />
         </svg>
       ) : null}
-      <span className="num pointer-events-none absolute top-2 left-2 rounded-full bg-ink px-2 text-[11px] leading-5 font-semibold whitespace-nowrap text-ivory">
+      <span className="num pointer-events-none absolute top-2 left-2 flex h-5 items-center rounded-full bg-ink px-2 text-caption font-semibold whitespace-nowrap text-bg">
         {label}
       </span>
       {noImagery ? (
-        <div className="pointer-events-none absolute inset-0 grid place-items-center p-1.5">
-          <span className="flex max-w-full items-center gap-1 rounded-full bg-paper/90 px-2 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap text-ink-2">
-            <ImageOff className="size-3 shrink-0" aria-hidden />
-            <span className="line">No imagery here</span>
+        <div className="pointer-events-none absolute inset-0 grid place-items-center p-2">
+          <span className="elev-1 flex max-w-full flex-col items-center gap-1 rounded-lg px-2.5 py-1.5 text-center text-caption text-ink-2">
+            <ImageOff className="size-3.5 shrink-0 text-ink-3" aria-hidden />
+            {noImagery === 'zoom' ? 'No picture at this zoom' : 'No picture here'}
           </span>
         </div>
       ) : null}

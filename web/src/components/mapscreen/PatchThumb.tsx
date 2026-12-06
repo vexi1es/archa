@@ -73,7 +73,7 @@ function plan(f: PatchFeature, layer: LayerInfo, size: number): ThumbPlan | null
 export const PatchThumb = memo(function PatchThumb({
   f,
   layer,
-  size = 52,
+  size = 48,
   root,
 }: {
   f: PatchFeature;
@@ -90,7 +90,8 @@ export const PatchThumb = memo(function PatchThumb({
   return (
     <div
       ref={ref}
-      className="relative shrink-0 overflow-hidden rounded-[12px] bg-sage ring-1 ring-ink/10"
+      // SPEC §2.8: 48 px thumbnail, rounded-md (8 px once the theme radii are snapped)
+      className="relative shrink-0 overflow-hidden rounded-md bg-sage ring-1 ring-ink/10"
       style={{ width: size, height: size }}
       aria-hidden
     >

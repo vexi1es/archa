@@ -1,10 +1,18 @@
 import * as React from "react"
-import { cn } from "cn"
+import { cn } from "@/lib/utils"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { afterFreshFrame } from "@/lib/utils"
 import { XIcon } from "lucide-react"
+
+// Dialog (audit/v2 SPEC §2.5, §2.10, §3; lead decision 5). The Export dialog is the main user.
+//   overlay  ink/40 dim, no blur (a blur over the repainting WebGL map costs a GPU pass every frame)
+//   content  elev-3 (paper + one soft shadow, no hairline), rounded-2xl (20 px)
+//   motion   in 240 ms opacity + scale 0.97 → 1 (ease-out), out 160 ms opacity only (ease-exit).
+//            Reduced motion: opacity only, 160 ms both ways, no scale (SPEC §3: fades ≤ 160 ms remain;
+//            the important duration outranks the global 1 ms rule because it sits in a cascade layer).
+//   close    ghost icon button, 32 px, 16 px from the corner, named "Close".
 
 function Dialog({
   ...props
@@ -54,6 +62,9 @@ function useEnterOnFreshFrame<T extends HTMLElement>(ref: React.Ref<T> | undefin
   )
 }
 
+// opacity-only fades keep a short duration under reduced motion (see the header)
+const REDUCED_FADE = "motion-reduce:[animation-duration:var(--duration-small)]!"
+
 function DialogOverlay({
   className,
   ref,
@@ -65,8 +76,8 @@ function DialogOverlay({
       ref={enterRef}
       data-slot="dialog-overlay"
       className={cn(
-        // timing from the motion tokens: opens in 240 ms (ease-out), closes in 160 ms (ease-exit)
-        "fixed inset-0 isolate z-50 bg-black/10 data-[state=open]:duration-(--duration-sheet) data-[state=open]:ease-out-quint data-[state=closed]:duration-(--duration-small) data-[state=closed]:ease-exit supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-ink/40 data-[state=open]:duration-(--duration-sheet) data-[state=open]:ease-out-quint data-[state=closed]:duration-(--duration-small) data-[state=closed]:ease-exit data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        REDUCED_FADE,
         className
       )}
       {...props}
@@ -91,7 +102,8 @@ function DialogContent({
         ref={enterRef}
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 data-[state=open]:duration-(--duration-sheet) data-[state=open]:ease-out-quint data-[state=closed]:duration-(--duration-small) data-[state=closed]:ease-exit outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-97",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl elev-3 p-6 text-body text-ink outline-none sm:max-w-sm data-[state=open]:duration-(--duration-sheet) data-[state=open]:ease-out-quint data-[state=closed]:duration-(--duration-small) data-[state=closed]:ease-exit data-open:animate-in data-open:fade-in-0 data-open:zoom-in-97 motion-reduce:[--tw-enter-scale:1]! data-closed:animate-out data-closed:fade-out-0",
+          REDUCED_FADE,
           className
         )}
         {...props}
@@ -99,13 +111,8 @@ function DialogContent({
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
-            <Button
-              variant="ghost"
-              className="absolute top-2 right-2"
-              size="icon-sm"
-            >
-              <XIcon
-              />
+            <Button variant="ghost" size="icon-sm" className="absolute top-4 right-4">
+              <XIcon aria-hidden />
               <span className="sr-only">Close</span>
             </Button>
           </DialogPrimitive.Close>
@@ -119,7 +126,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-2", className)}
+      className={cn("flex flex-col gap-1", className)}
       {...props}
     />
   )
@@ -137,7 +144,7 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "-mx-6 -mb-6 flex flex-col-reverse gap-2 rounded-b-2xl border-t border-line bg-surface px-6 pt-4 pb-6 sm:flex-row sm:justify-end",
         className
       )}
       {...props}
@@ -145,7 +152,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="ghost">Close</Button>
         </DialogPrimitive.Close>
       )}
     </div>
@@ -159,10 +166,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn(
-        "font-heading text-base leading-none font-medium",
-        className
-      )}
+      className={cn("font-heading text-title text-ink", className)}
       {...props}
     />
   )
@@ -176,7 +180,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "text-small text-ink-2 *:[a]:text-forest *:[a]:underline *:[a]:underline-offset-2",
         className
       )}
       {...props}

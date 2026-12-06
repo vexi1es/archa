@@ -119,12 +119,13 @@ function gradientStops(legend: readonly LegendItem[]): { v: number; c: Rgb }[] {
     .map((i) => ({ v: Number(i.value), c: hexToRgb(i.color) }))
     .filter((s): s is { v: number; c: Rgb } => Number.isFinite(s.v) && s.c !== null)
     .sort((a, b) => a.v - b.v);
+  // the server's legends are empty: the UI's fallback legend (map/layers.ts FALLBACK_LEGENDS) describes the tiles
   return stops.length >= 2
     ? stops
     : [
-        { v: -0.4, c: [215, 48, 63] },
-        { v: 0, c: [58, 63, 60] },
-        { v: 0.4, c: [31, 158, 74] },
+        { v: -0.3, c: [178, 24, 43] },
+        { v: 0, c: [247, 247, 247] },
+        { v: 0.3, c: [26, 152, 80] },
       ];
 }
 
@@ -193,7 +194,7 @@ export function renderTile(w: TileWorld, layerId: string, z: number, x: number, 
 
   const year = Number(/_(\d{4})$/.exec(layerId)?.[1] ?? 0);
   const thr = w.model.forest.threshold;
-  const needScore = /^(truecolor|forest|dndvi)/.test(layerId);
+  const needScore = /^(truecolor|forest|dndvi|loss_improved|loss_2018)/.test(layerId);
   const score = needScore ? forestScores(w.model, bb, lon, lat, aoi) : null;
 
   const out = new Uint8Array(N * 4);
@@ -225,7 +226,7 @@ export function renderTile(w: TileWorld, layerId: string, z: number, x: number, 
         put(k, [c[0] * shade, c[1] * shade, c[2] * shade], 255);
       }
   } else if (layerId.startsWith('forest')) {
-    const forest = legendRgb(layer.legend, '1', [63, 155, 106]);
+    const forest = legendRgb(layer.legend, '1', [29, 71, 56]);
     const hatch = legendRgb(layer.legend, 'nodata', [135, 147, 139]);
     const holes = w.model.nodata.filter((h) => h.years.includes(year) && bboxesIntersect(holeBBox(h), bb));
     for (let j = 0; j < TILE; j++)
@@ -241,13 +242,17 @@ export function renderTile(w: TileWorld, layerId: string, z: number, x: number, 
         }
       }
   } else if (layerId.startsWith('loss')) {
-    const colours = new Map<number, Rgb>();
-    for (const p of near) if (!colours.has(p.year)) colours.set(p.year, legendRgb(layer.legend, String(p.year), LIME));
-    for (let k = 0; k < N; k++) {
-      if (!aoi[k] || !pid[k]) continue;
-      const p = near[pid[k] - 1];
-      put(k, colours.get(p.year) ?? LIME, 255);
-    }
+    // loss_v3 (the product), loss_improved (v2 candidates) and loss_2018_2025 (NDVI-only baseline), in the colours
+    // of the UI's fallback legends. The two earlier versions also mark faint drops in forest: their false alarms.
+    const colour = legendRgb(layer.legend, '1', layerId === 'loss_v3' ? LIME : layerId === 'loss_improved' ? [232, 163, 61] : [135, 147, 139]);
+    const floor = layerId === 'loss_improved' ? -0.03 : layerId === 'loss_v3' ? -Infinity : -0.02;
+    for (let j = 0; j < TILE; j++)
+      for (let i = 0; i < TILE; i++) {
+        const k = j * TILE + i;
+        if (!aoi[k]) continue;
+        const alarm = !water[k] && score !== null && score[k] > thr && cellHash(lon[i], lat[j]) < 0.6 && dndviBackground(w.model, lon[i], lat[j]) < floor;
+        if (pid[k] || alarm) put(k, colour, 255);
+      }
   } else if (layerId.startsWith('dndvi')) {
     const stops = gradientStops(layer.legend);
     for (let j = 0; j < TILE; j++)
@@ -273,6 +278,30 @@ export function renderTile(w: TileWorld, layerId: string, z: number, x: number, 
     return 404;
   }
 
+  return encodePng(out, TILE, TILE);
+}
+
+/**
+ * GET /terrain/{z}/{x}/{y}.png: Terrarium elevation (metres + 32768 = R·256 + G + B/256) for the hillshade and the
+ * 3D view, procedural like everything here: ridges rising towards the east. 404 outside z 0–15, as the server.
+ */
+export function renderTerrain(z: number, x: number, y: number): TileResult {
+  const n = 2 ** z;
+  if (!Number.isInteger(z) || z < 0 || z > 15 || x < 0 || y < 0 || x >= n || y >= n) return 404;
+  const out = new Uint8Array(N * 4);
+  for (let j = 0; j < TILE; j++) {
+    const lat = pxToLat(y * TILE + j + 0.5, z);
+    for (let i = 0; i < TILE; i++) {
+      const lon = pxToLon(x * TILE + i + 0.5, z);
+      const t = fbm(8803, (lon - 69) * 14, (lat - 40) * 18, 6);
+      const v = 300 + 2600 * clamp((lon - 67.9) / 3.4, 0, 1) + 2200 * t * t + 32768;
+      const k = 4 * (j * TILE + i);
+      out[k] = Math.floor(v / 256);
+      out[k + 1] = Math.floor(v) % 256;
+      out[k + 2] = 0; // whole metres: a far smaller PNG
+      out[k + 3] = 255;
+    }
+  }
   return encodePng(out, TILE, TILE);
 }
 

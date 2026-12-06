@@ -62,6 +62,33 @@ export function ruleMeaning(rule: string): string | null {
   return null;
 }
 
+/**
+ * The plain label of a checklist rule, shown in the row (DECISIONS 06:55, copy.md E; the eight rules of the
+ * server's process.py:121–128). The raw rule goes in the row's title. Unknown rules: null (the raw rule is shown).
+ */
+export function plainRule(rule: string): string | null {
+  const r = rule.trim();
+  const num = (s: string) => /(\d*\.\d+|\d+)/.exec(s)?.[1] ?? null;
+  if (/^dNBR\b/i.test(r)) {
+    if (/darker/i.test(r)) return 'Severe burn signal, darker ground';
+    const t = num(r.replace(/^dNBR/i, ''));
+    return t ? `Burn index fell by ${t} or more` : 'Burn index fell';
+  }
+  if (/^No\s+FIRMS\b/i.test(r)) return 'No fire seen by satellite nearby';
+  if (/FIRMS/i.test(r)) {
+    const km = /within\s+(\d+(?:\.\d+)?)\s*km/i.exec(r)?.[1];
+    return km ? `Fire seen by satellite within ${km} km` : 'Fire seen by satellite nearby';
+  }
+  if (/^Sharp\b|one-off/i.test(r)) return 'Greenness fell sharply in one year';
+  if (/^Brighter\b/i.test(r)) return 'Ground got brighter (bare soil)';
+  if (/^Compact\b/i.test(r)) return 'Compact shape, like a cleared plot';
+  if (/^Gradual\b|Sen'?s slope/i.test(r)) return 'Slow decline over 3 or more years';
+  if (/^Built-?up\b|NDBI/i.test(r)) return 'More roads or buildings';
+  if (/^(Δ|d)NDVI\b/i.test(r)) return 'Greenness dropped between the two summers';
+  if (/^Persist/i.test(r)) return 'Still bare the next summer';
+  return null;
+}
+
 /** "possible_grass_drought" → "Check: possible grass drought" */
 export function flagText(flag: string): string {
   return `Check: ${flag.replace(/_/g, ' ').replace(/\s+/g, ' ').trim()}`;

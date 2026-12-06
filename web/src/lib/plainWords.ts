@@ -5,7 +5,7 @@
 // the same functions as the rest of the card. A field that is missing or null simply drops its phrase.
 // Wording rules: FRONTEND_BRIEF §8 (presumed cause, field check; never "illegal", "verified", "accurate"…).
 import type { PatchProps } from '@/api/types';
-import { CAUSES, CONSTRUCTION } from '@/lib/colors';
+import { CAUSES, CONSTRUCTION, groupOf } from '@/lib/colors';
 import { formatArea, formatDate, formatFixed } from '@/lib/format';
 
 /** Fields that night/app adds to the contract. They are optional here, so the text works with and without them. */
@@ -18,10 +18,11 @@ export type PlainInput = PatchProps & {
 
 /** The whole text stays short enough to read in one breath. */
 export const PLAIN_MAX = 420;
-export const PLAIN_CHECK = 'Requires field check.';
+/** DECISIONS 06:55: the only phrase for field checks, everywhere. */
+export const PLAIN_CHECK = 'Field check needed.';
 /** Words the product never says (FRONTEND_BRIEF §8, SPEC §2.3). The check script runs every patch through it. */
 export const PLAIN_BANNED =
-  /\b(illegal|violation|damage|live|real-?time|near-real-time|alerts?|species|individual trees|tree count|crowns?|exact|precise|accura(te|cy)|deep learning|ai-powered|field-verified|verified|wrong|forecast|risk)\b/i;
+  /\b(illegal|violation|damage|live|real-?time|near-real-time|alerts?|species|individual trees|tree count|crowns?|exact|precise|accura(te|cy)|deep learning|ai-powered|field-verified|verified|wrong|forecast|predict(s|ed|ion)?|risk)\b/i;
 
 export interface PlainText {
   /** what, where and when, the presumed cause, and the field-check line: always shown */
@@ -128,10 +129,10 @@ function evidence(p: PlainInput, keep: Keep): string | null {
 /** The two independent cross-checks: the AlphaEarth tier and Hansen Global Forest Change. Hansen is never "wrong". */
 function crossChecks(p: PlainInput, keep: Keep): string | null {
   const bits: string[] = [];
-  if (keep.ai && p.ai_tier === 'high') bits.push('a separate AI model (AlphaEarth) also shows strong change here');
+  if (keep.ai && p.ai_tier === 'high') bits.push('a second AI model (AlphaEarth) also sees strong change here');
   // In Zaamin's sparse juniper no site reaches "strong", so "weak" there says nothing about the site: not mentioned.
   else if (keep.ai && p.ai_tier === 'low' && p.district !== 'Zaamin')
-    bits.push('a separate AI model (AlphaEarth) shows only weak change here');
+    bits.push('a second AI model (AlphaEarth) sees only weak change here');
   if (keep.hansen && ok(p.hansen_overlap)) {
     if (p.hansen_overlap >= 0.5)
       bits.push(`Hansen Global Forest Change also maps loss here${ok(p.hansen_year) ? ` (${p.hansen_year})` : ''}`);
@@ -152,6 +153,24 @@ function build(p: PlainInput, keep: Keep): PlainText {
     why: why.length ? why.join(' ') : null,
     full: [first, presumed, ...why, PLAIN_CHECK].join(' '),
   };
+}
+
+/** causeShort's words per group (MERGE.md: measured to fit a list row at 1280 px). */
+const CAUSE_SHORT: Record<ReturnType<typeof groupOf>, string> = {
+  construction: 'Construction',
+  other_human_clearing: 'Other clearing',
+  natural_degradation: 'Natural degradation',
+  fire: 'Fire',
+};
+
+/**
+ * The cause in one or two words, for list rows and map labels where the full label does not fit at 1280 px:
+ * Construction · Other clearing · Natural degradation · Fire. The group comes from groupOf() in lib/colors (the
+ * pipeline's cause_group, else cause_detail / presumed_cause), so every screen groups the same way; the full wording
+ * (causeLabel in lib/colors) goes in the row's title and aria label. Added by area D (right column); additive only.
+ */
+export function causeShort(p: Pick<PlainInput, 'presumed_cause' | 'cause_detail' | 'cause_group'>): string {
+  return CAUSE_SHORT[groupOf(p)];
 }
 
 /** The text for one patch, at most PLAIN_MAX characters: optional phrases are dropped until it fits. */

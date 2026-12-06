@@ -6,6 +6,7 @@ import type { Meta } from '@/api/types';
 import { linkOwnsCamera, SITE_PITCH } from '@/lib/permalink';
 import { flyMs } from '@/lib/motion';
 import { tileUrl } from '@/map/layers';
+import { whenStyleReady } from '@/map/view';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
 
@@ -76,9 +77,12 @@ export function useTerrain(map: MlMap | null, ready: boolean, meta: Meta | undef
 
   useEffect(() => {
     if (!map || !ready || !meta) return;
-    addTerrainSources(map, meta);
-    addHillshade(map);
-    addHires(map, meta);
+    // guarded: added after `ready`, so MapLibre may be rebuilding its style right now (view.ts whenStyleReady)
+    whenStyleReady(map, () => {
+      addTerrainSources(map, meta);
+      addHillshade(map);
+      addHires(map, meta);
+    });
   }, [map, ready, meta]);
 
   useEffect(() => {

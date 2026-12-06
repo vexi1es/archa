@@ -1,16 +1,20 @@
 // One tap to the other district: the map opens on Bostanlyk (201 of the 226 sites); this small card, with a
 // thumbnail of the other district's picture from the tile cache, flies the camera to Zaamin and back. Camera only:
 // the filters, the headline and the list stay as they are. Hidden while an area is chosen, while drawing, in a tour.
+// It is one row of MapChrome's note stack ([data-map-notes], under the layer tabs), so it never covers the other
+// notes; without the stack it keeps its own spot there.
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { useMeta } from '@/api/client';
 import { formatInt } from '@/lib/format';
 import { geometryBBox, type BBox } from '@/lib/geo';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { DUR, EASE_EXIT, EASE_OUT } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 import { useSelection } from '@/lib/useSelection';
 import { defaultBasemap, tileUrl } from '@/map/layers';
-import { useMapInstance } from '@/map/mapRef';
+import { useMapInstance, useMapNotesNode } from '@/map/mapRef';
 import { FRAME_PADDING, moveCamera } from '@/map/view';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
@@ -62,34 +66,38 @@ export function DistrictJump() {
   const count = target ? sel.features.filter((f) => f.properties.district === target.name).length : 0;
   const base = meta?.layers.find((l) => l.id === (defaultBasemap(meta) ?? ''));
   const show = !!target && !!map && !area && !drawing && !touring;
+  const notes = useMapNotesNode();
 
-  return (
+  const card = (
     <AnimatePresence>
       {show && target ? (
         <motion.button
           key={target.name}
           type="button"
           data-tour="district-jump"
+          data-map-note="district-jump"
           onClick={() => moveCamera(map!, target.bbox, FRAME_PADDING)}
-          initial={{ opacity: 0, y: -6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: DUR.panel, ease: EASE_OUT }}
-          className="pointer-events-auto absolute top-[60px] left-3 z-10 flex h-11 items-center gap-2.5 rounded-2xl border bg-paper/95 py-1 pr-3 pl-1 text-left shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md transition-colors hover:bg-sage"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: DUR.small, ease: EASE_OUT } }}
+          exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
+          // a note of the stack (SPEC §4 C2: h-7, elev-1, rounded-lg, 12 px text, icon 14), no blur
+          className={cn(
+            'pointer-events-auto flex h-7 items-center gap-1.5 rounded-lg border border-ink/10 bg-paper/94 py-0.5 pr-2 pl-0.5 text-left text-[12px] leading-4 font-medium text-ink-2 shadow-[0_1px_2px_rgb(11_13_12/0.06),0_4px_12px_rgb(11_13_12/0.08)] transition-colors duration-[120ms] ease-out hover:bg-sage',
+            !notes && 'absolute top-[60px] left-3 z-10',
+          )}
           aria-label={`Show ${target.name}, ${count} sites`}
         >
-          <span className="size-9 shrink-0 overflow-hidden rounded-xl bg-sage-2">
+          <span className="size-6 shrink-0 overflow-hidden rounded-md bg-sage-2">
             {base ? <img src={thumbTile(base.tiles, target.bbox)} alt="" className="size-full scale-150 object-cover" draggable={false} /> : null}
           </span>
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span className="text-[13px] font-bold text-ink">{target.name}</span>
-            <span className="num text-[12px] text-ink-3">
-              {formatInt(count)} {count === 1 ? 'site' : 'sites'}
-            </span>
+          <span className="font-semibold whitespace-nowrap text-ink">{target.name}</span>
+          <span className="num whitespace-nowrap text-ink-3">
+            {formatInt(count)} {count === 1 ? 'site' : 'sites'}
           </span>
-          <ArrowUpRight className="size-4 shrink-0 text-forest" aria-hidden />
+          <ArrowUpRight className="size-3.5 shrink-0 text-forest" aria-hidden />
         </motion.button>
       ) : null}
     </AnimatePresence>
   );
+  return notes ? createPortal(card, notes) : card;
 }
