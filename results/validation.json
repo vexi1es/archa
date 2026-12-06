@@ -128,11 +128,11 @@
    "version": "v3",
    "precision": {
     "value": 0.8754,
-    "lo": 0.7425,
+    "lo": 0.7463,
     "hi": 0.9286,
     "status": "partly_ai_read",
-    "k": 35,
-    "n": 44,
+    "k": 36,
+    "n": 45,
     "unclear_labels": {
      "ai": 2,
      "person": 2
@@ -141,7 +141,7 @@
     "best": 0.8897,
     "labels": {
      "ai": 9,
-     "person": 35
+     "person": 36
     },
     "outside_box": {
      "value": 0.7095,
@@ -190,14 +190,14 @@
     }
    },
    "counts": {
-    "correct": 35,
+    "correct": 36,
     "false_alarms": 9,
     "misses": 1,
     "correct_negatives": 12,
     "uncertain": 4,
     "uncertain_outside": 8,
     "sample": {
-     "precision": 0.7955,
+     "precision": 0.8,
      "recall": 0.9474,
      "f1": 0.7826
     }
@@ -571,15 +571,15 @@
    "version": "v3",
    "precision": {
     "value": 1.0,
-    "lo": 0.8157,
+    "lo": 0.8241,
     "hi": 1.0,
     "status": "measured",
-    "k": 17,
-    "n": 17,
+    "k": 18,
+    "n": 18,
     "worst": 1.0,
     "best": 1.0,
     "labels": {
-     "person": 17
+     "person": 18
     }
    },
    "recall": {
@@ -595,7 +595,7 @@
     "status": "not_measured"
    },
    "counts": {
-    "correct": 17,
+    "correct": 18,
     "false_alarms": 0,
     "misses": 0,
     "correct_negatives": 0,
@@ -1153,31 +1153,31 @@
  ],
  "sparse_canopy_by_cover": [],
  "year_agreement": {
-  "value": 0.8519,
-  "lo": 0.6752,
-  "hi": 0.9408,
+  "value": 0.8571,
+  "lo": 0.6851,
+  "hi": 0.943,
   "status": "measured",
-  "k": 23,
-  "n": 27,
+  "k": 24,
+  "n": 28,
   "labels": {
-   "person": 27
+   "person": 28
   }
  },
  "cause_agreement": {
-  "value": 0.5714,
-  "lo": 0.4086,
-  "hi": 0.7202,
+  "value": 0.5556,
+  "lo": 0.3958,
+  "hi": 0.7046,
   "status": "partly_ai_read",
   "k": 20,
-  "n": 35,
+  "n": 36,
   "labels": {
-   "person": 33,
+   "person": 34,
    "ai": 2
   },
   "status_n": "measured"
  },
  "label_source": {
-  "person": 41,
+  "person": 42,
   "ai": 16
  },
  "s7_labelled_by_people": {
@@ -1207,7 +1207,7 @@
   },
   "note": "Pairs of labels of the same point by different labellers; the calibration points (CAL-*) are included."
  },
- "n_points": 57,
+ "n_points": 58,
  "n_loss_uncertain": 12,
  "n_types_points": 0,
  "labels_csv": "labels/labels_*.csv",
@@ -1217,14 +1217,14 @@
   "No person label yet for 83 points assigned to asad (P-052…P-218)",
   "No person label yet for 84 points assigned to azamat (P-103…P-251)",
   "No person label yet for 84 points assigned to imran (P-001…P-186)",
-  "No person label yet for 13 points assigned to unassigned (P-314…P-339)",
+  "No person label yet for 12 points assigned to unassigned (P-314…P-339)",
   "Strata with no decided point (their area is left out of the totals; a map with sample points there is only partly checked: its precision lists them under unchecked and is n_too_small, in status_n when the number is AI-read; Bostanlyk TZ counts for v3 only, amendment 18): Bostanlyk S1 rest, Bostanlyk S2, Bostanlyk S3, Bostanlyk S4, Bostanlyk S5, Zaamin S1 rest, Zaamin S2, Zaamin S3, Zaamin S4, Zaamin S5",
   "8 S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); they are not a random sample of any cell and are not scored: {'no': 7, 'unclear': 1}",
   "8 loss points have a reference window of four or more years (dates of the images); they cannot test the mapped year and are left out of the year agreement",
   "Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). recall.floor is a rough lower value, not a 95 % limit when several strata found no loss: the recall if the stratum with the largest N_h / n_h among those where the sample found no loss held ln 20 · N_h / n_h loss pixels; it allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.",
   "The cell Bostanlyk TZ (sample S8, the tuning box plus 500 m) was drawn inside v3 only: it enters v3's precision and counts and its own v3 row; the baseline, v2 and Hansen and every recall and F1 are estimated outside the box, and v3's precision there is loss[v3].precision.outside_box (amendment 18).",
   "Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.",
-  "16 of 57 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured (status_n: its status without amendment 19, from the sample size and the strata without a decided label) and is not validation (amendment 19)."
+  "16 of 58 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured (status_n: its status without amendment 19, from the sample size and the strata without a decided label) and is not validation (amendment 19)."
  ],
  "command": "PYTHONPATH=pipeline python -m archa.cli score",
  "sizes": {
@@ -1248,14 +1248,14 @@
  },
  "v3_precision_by_ai_tier": {
   "rule": "docs/scoring_plan.md amendment 17; tiers fixed in labels/point_ai_tier.csv before any human label inside v3 was read",
-  "person_labels": 37,
+  "person_labels": 38,
   "high": {
    "value": 1.0,
-   "lo": 0.8396,
+   "lo": 0.845,
    "hi": 1.0,
    "status": "measured",
-   "k": 26,
-   "n": 26,
+   "k": 27,
+   "n": 27,
    "worst": 0.9704,
    "best": 1.0,
    "uncertain": 1,
@@ -1271,12 +1271,12 @@
     {
      "cell": "Bostanlyk TZ",
      "pixels": 4667,
-     "yes": 15,
+     "yes": 16,
      "no": 0,
      "unclear": 0
     }
    ],
-   "line": "AI evidence tier high: precision 1.0 [0.8396, 1.0] (26 of 26 decided person labels; if unclear = no 0.9704, if unclear = yes 1.0; measured)"
+   "line": "AI evidence tier high: precision 1.0 [0.845, 1.0] (27 of 27 decided person labels; if unclear = no 0.9704, if unclear = yes 1.0; measured)"
   },
   "low": {
    "value": 0.8827,
