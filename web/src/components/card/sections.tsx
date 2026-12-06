@@ -280,9 +280,9 @@ const num3 = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 
 
 /** Wording fixed in NIGHT/ai/ai_tier_status.md: a second, independent model's reading, never validation. */
 export const AI_TOOLTIP =
-  "A second, independent model (Google DeepMind's AlphaEarth Foundations), which never saw our NDVI rule. 'Strong' means the change is above what 99 % of stable forest in the same district shows. The tier was fixed before people checked the map.";
+  "A second, independent model (Google DeepMind's AlphaEarth Foundations), which never saw our NDVI rule. 'Strong' means the change is above what 99 % of the district's control pixels show (forest in 2018 by our NDVI rule, outside the baseline loss). The tier was fixed before people checked the map.";
 export const ZAAMIN_NOTE =
-  "In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin site reaches 'strong'. That does not mean those sites are wrong.";
+  "No Zaamin site reaches 'strong': the Zaamin bar is set by control pixels north of the national park and the reserve that change a lot without loss. That does not mean the Zaamin sites are wrong.";
 
 export function AiEvidenceSection({ p }: { p: PatchProps }) {
   const change = num3(p.ai_change);

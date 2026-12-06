@@ -335,8 +335,11 @@ function AiExperiment({ v }: { v: ValidationFull }) {
             {a && ok(a.n) && a.n > 0 && ok(a.raw) ? (
               <>
                 {' '}
-                On <Num>{a.n}</Num> calibration points labelled by both, it agreed with a person on loss{' '}
+                On <Num>{a.n}</Num> points labelled by both (calibration points included), it agreed with a person on loss{' '}
                 <Num>{Math.round(a.raw * 100)}</Num>% of the time (Cohen's kappa <Num>{ok(a.kappa) ? dec(a.kappa) : '–'}</Num>).
+                {a.n === 20
+                  ? ' On these points the person answered "no" every time and the AI "no" or "unclear", so the kappa cannot show whether the AI recognises loss.'
+                  : null}
               </>
             ) : null}
           </p>
@@ -710,7 +713,11 @@ function limits(v: ValidationFull): string[] {
     else if (/^Stratum sizes/i.test(t)) continue;
     else if (/come from the blind AI labeller/i.test(t)) {
       const m = /^(\d+) of (\d+)/.exec(t);
-      out.push(m ? `${m[1]} of ${m[2]} labels in these scores come from the AI reviewer, not from people.` : 'Some labels in these scores come from the AI reviewer, not from people.');
+      out.push(
+        m
+          ? `${m[1]} labels inside the maps were read by the AI reviewer; none of them counts as validation.`
+          : 'Some labels inside the maps were read by the AI reviewer; none of them counts as validation.',
+      );
     } else if (!/[_{}]|S\d|EPSG|\.\./.test(t)) out.push(t);
   }
   return out;

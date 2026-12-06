@@ -12,7 +12,7 @@ import { formatArea, formatDate, formatFixed } from '@/lib/format';
 export type PlainInput = PatchProps & {
   /** "Clearing for construction (presumed)" and so on: the cause as the UI states it */
   cause_label?: string | null;
-  /** AlphaEarth embedding change 2018→2025, as a tier fixed before any labels were made */
+  /** AlphaEarth embedding change 2018→2025, as a tier fixed before any label by people inside the map */
   ai_tier?: 'high' | 'low' | null;
 };
 
