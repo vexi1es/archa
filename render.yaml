@@ -1,0 +1,22 @@
+# Render Blueprint: the Archa web app online, offline mode (cached tiles only, no Earth Engine account).
+# The build installs the dependencies and fetches the demo tile bundle from the GitHub release
+# demo-tiles-v1 (680 MB, SHA-256 checked by tools/demo_bundle.py); web/dist is committed, so no Node is needed.
+services:
+  - type: web
+    name: archa
+    runtime: python
+    plan: starter
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt && python tools/demo_bundle.py fetch --dest tile_cache
+    startCommand: python -m server --offline
+    healthCheckPath: /
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: ARCHA_HOST
+        value: 0.0.0.0
+      - key: ARCHA_PORT
+        value: "10000"
+      - key: ARCHA_TILE_CACHE
+        value: tile_cache

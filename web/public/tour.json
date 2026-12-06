@@ -197,7 +197,7 @@
     },
     {
       "id": "false-alarm",
-      "url": "#/map?years=2019-2025&patch=BOS-2022-0004&layer=none&pic=2025",
+      "url": "#/map?years=2019-2025&patch=ZAA-2024-0002&layer=none&pic=2025",
       "caption": "An honest false alarm: it passes all three gates, but the person who checked it found no tree loss",
       "ms": 11500,
       "fly_ms": 2500,

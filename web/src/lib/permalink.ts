@@ -17,7 +17,7 @@ import { useEffect, useRef } from 'react';
 import type * as GeoJSON from 'geojson';
 import type { Meta } from '@/api/types';
 import { geometryBBox, type BBox } from '@/lib/geo';
-import { flyMs } from '@/lib/motion';
+import { flyMs, prefersReducedMotion } from '@/lib/motion';
 import { CAUSE_ORDER, featureNames, resolveArea } from '@/lib/select';
 import { isBasemap, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
@@ -224,6 +224,20 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
   }
   if (!target) return;
   const opts = { ...target, pitch, bearing, essential: true };
+  if (ms === 0 && view.touring && !prefersReducedMotion()) {
+    // a tour step that only swaps a layer keeps the previous step's view (fly_ms 0): hold the camera where that
+    // step's slow drift left it. Jumping back to the link's zoom undid the drift (0.04–0.12 zoom) in one frame,
+    // a visible jolt at every layer swap
+    const c = map.project(target.center);
+    const w = map.getCanvas().clientWidth || 1;
+    const h = map.getCanvas().clientHeight || 1;
+    const sameView =
+      Math.hypot(c.x - w / 2, c.y - h / 2) < 24 &&
+      Math.abs(map.getZoom() - target.zoom) < 0.35 &&
+      Math.abs(map.getPitch() - pitch) < 1 &&
+      Math.abs(map.getBearing() - bearing) < 1;
+    if (sameView) return;
+  }
   if (ms <= 0) map.jumpTo(opts);
   else map.flyTo({ ...opts, duration: ms, curve: 1.3 });
 }
