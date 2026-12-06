@@ -11,7 +11,8 @@ suffix is version 1. terrain_terrarium/ holds the relief tiles (AWS Terrain Tile
 pack   zips the cache (tiles stored, not recompressed), adds MANIFEST.json (tile count, bytes, versions, layers,
        creation time) and ATTRIBUTION.txt, and prints the SHA-256 of the zip. Folders of an older render than
        the server's TILE_VERSION (or, if server/app.py has none, older than the newest folder of the same layer)
-       are left out unless --keep-stale.
+       are left out unless --keep-stale. The three funnel masks are the exception the server makes (tile_dir):
+       their new render exists only at the overview zooms, so the plain folder's closer zooms are packed too.
 fetch  downloads the zip (default URL and SHA-256 below), checks the SHA-256, unpacks it into --dest (no
        absolute path, no "..", nothing outside --dest) and prints the command that starts the app with it.
        --url may also be a local file path.
@@ -78,12 +79,41 @@ def server_tile_version(app_py=ROOT / "server" / "app.py"):
     return {}
 
 
+def server_overview_rule(app_py=ROOT / "server" / "app.py"):
+    """(ANY_LAYERS, ANY_MINZOOM, ANY_MAXZOOM) of server/app.py: for these layers only the overview zooms have a new
+    render; outside them the server still reads the version 1 folder (tile_dir). ((), 0, -1) if not found."""
+    found = {"ANY_LAYERS": (), "ANY_MINZOOM": 0, "ANY_MAXZOOM": -1}
+    try:
+        tree = ast.parse(Path(app_py).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return (), 0, -1
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for t in node.targets:
+                if getattr(t, "id", None) in found:
+                    try:
+                        found[t.id] = ast.literal_eval(node.value)
+                    except ValueError:
+                        pass
+    try:
+        return tuple(found["ANY_LAYERS"]), int(found["ANY_MINZOOM"]), int(found["ANY_MAXZOOM"])
+    except (TypeError, ValueError):
+        return (), 0, -1
+
+
 def folder_layer(name):
-    """'truecolor_2018_v2' -> ('truecolor_2018', 2); 'loss_v3' -> ('loss_v3', 1) (v3 is part of the layer id)."""
+    """'truecolor_2018_v2' -> ('truecolor_2018', 2); 'loss_v3' -> ('loss_v3', 1) (v3 is part of the layer id);
+    'loss_v3_v2' -> ('loss_v3', 2)."""
     m = VERSIONED.match(name)
-    if m and not name.startswith("loss_v"):
+    if m and name != "loss_v3":
         return m["layer"], int(m["v"])
     return name, 1
+
+
+def tile_zoom(path, folder):
+    """Zoom of <folder>/<z>/<x>/<y>.png, or None."""
+    first = path.relative_to(folder).parts[0]
+    return int(first) if first.isdigit() else None
 
 
 def sha256_file(path):
@@ -94,11 +124,14 @@ def sha256_file(path):
     return h.hexdigest()
 
 
-def pack(cache, out, keep_stale=False, versions=None):
+def pack(cache, out, keep_stale=False, versions=None, overview=None):
     cache, out = Path(cache), Path(out)
     if not cache.is_dir():
         raise SystemExit(f"no tile cache folder at {cache}")
+    if overview is None:  # the server's rule only when its versions are used too
+        overview = server_overview_rule() if versions is None else ((), 0, -1)
     versions = server_tile_version() if versions is None else versions
+    ov_layers, ov_lo, ov_hi = overview
     folders = sorted(p for p in cache.iterdir() if p.is_dir())
     newest = {}  # without the server's TILE_VERSION, the newest render folder of each layer counts as current
     for d in folders:
@@ -108,13 +141,17 @@ def pack(cache, out, keep_stale=False, versions=None):
     for d in folders:
         layer, v = folder_layer(d.name)
         current = 1 if d.name == TERRAIN_DIR else versions.get(layer, 1) if versions else newest[layer]
-        if v != current and not keep_stale:
+        # a funnel mask has its new render only at the overview zooms: closer in the server reads version 1
+        close_in = layer in ov_layers and current != 1 and v == 1
+        if v != current and not keep_stale and not close_in:
             skipped.append({"folder": d.name, "version": v, "server_version": current})
             continue
         tiles = sorted(p for p in d.rglob("*.png") if p.is_file())
+        if close_in and not keep_stale:  # its overview zooms are the older render: left out
+            tiles = [p for p in tiles if tile_zoom(p, d) is None or not ov_lo <= tile_zoom(p, d) <= ov_hi]
         if not tiles:
             continue
-        zooms = sorted({int(p.relative_to(d).parts[0]) for p in tiles if p.relative_to(d).parts[0].isdigit()})
+        zooms = sorted({tile_zoom(p, d) for p in tiles if tile_zoom(p, d) is not None})
         size = sum(p.stat().st_size for p in tiles)
         layers.append({"folder": d.name, "layer": layer, "version": v, "tiles": len(tiles), "bytes": size,
                        "zooms": zooms})
@@ -127,8 +164,11 @@ def pack(cache, out, keep_stale=False, versions=None):
         "created": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
         "tiles": len(files),
         "bytes": sum(x["bytes"] for x in layers),
-        "cache_version": {x["layer"]: x["version"] for x in layers if x["folder"] != TERRAIN_DIR},
+        "cache_version": {layer: max(x["version"] for x in layers if x["layer"] == layer)
+                          for layer in sorted({x["layer"] for x in layers if x["folder"] != TERRAIN_DIR})},
         "server_tile_version": versions,
+        "overview_rule": {"layers": list(ov_layers), "minzoom": ov_lo, "maxzoom": ov_hi,
+                          "note": "for these layers <layer>_v<n> holds only these zooms; <layer> holds the others"},
         "layers": layers,
         "skipped_stale_folders": skipped,
     }
