@@ -1,13 +1,13 @@
 point_id,district,design_stratum,cell,lon,lat,baseline,v2,v3,hansen_loss,label_loss,label_source,labeler,v3_category
 P-252,Zaamin,6,S1 rest,68.389672,39.792407,1,0,0,0,no,ai,claude_blind,not scored
-P-253,Zaamin,6,S1 v2 only,68.385489,39.947266,1,1,0,0,no,ai,claude_blind,correct negative
+P-253,Zaamin,6,S1 v2 only,68.385489,39.947266,1,1,0,0,yes,person,asad,miss
 P-254,Zaamin,6,S1 rest,68.452565,39.770646,1,0,0,0,no,ai,claude_blind,not scored
 P-255,Zaamin,6,S1 v2 only,68.25507,39.775583,1,1,0,0,no,ai,claude_blind,correct negative
 P-256,Zaamin,6,S1 v2 only,68.097414,40.071155,1,1,0,0,no,ai,claude_blind,correct negative
 P-257,Zaamin,6,S1 v2 only,68.383221,39.899952,1,1,0,0,no,ai,claude_blind,correct negative
 P-258,Zaamin,6,S1 v3,68.578339,39.919746,1,1,1,0,no,ai,claude_blind,false alarm
 P-259,Zaamin,6,S1 rest,68.384218,39.89311,1,0,0,0,no,ai,claude_blind,not scored
-P-260,Zaamin,6,S1 v2 only,68.419257,39.968432,1,1,0,0,no,ai,claude_blind,correct negative
+P-260,Zaamin,6,S1 v2 only,68.419257,39.968432,1,1,0,0,no,person,asad,correct negative
 P-261,Zaamin,6,S1 rest,68.260528,39.811118,1,0,0,0,no,ai,claude_blind,not scored
 P-262,Bostanlyk,6,S1 v2 only,70.707984,41.954138,1,1,0,0,no,ai,claude_blind,correct negative
 P-263,Bostanlyk,6,S1 rest,70.304836,41.822079,1,0,0,0,no,ai,claude_blind,not scored
@@ -17,45 +17,54 @@ P-266,Bostanlyk,6,S1 rest,70.76154,42.093555,1,0,0,0,no,ai,claude_blind,not scor
 P-267,Bostanlyk,6,S1 v2 only,70.348527,41.643059,1,1,0,0,no,ai,claude_blind,correct negative
 P-268,Bostanlyk,6,S1 v2 only,70.290708,41.627871,1,1,0,0,no,ai,claude_blind,correct negative
 P-269,Bostanlyk,6,S1 v2 only,70.217661,41.311162,1,1,0,0,unclear,ai,claude_blind,unclear
-P-270,Bostanlyk,6,S1 v2 only,70.219474,41.47868,1,1,0,0,no,ai,claude_blind,correct negative
-P-271,Bostanlyk,6,S1 v2 only,70.676038,41.94137,1,1,0,0,no,ai,claude_blind,correct negative
-P-272,Bostanlyk,6,S1 v2 only,70.792301,41.970595,1,1,0,0,no,ai,claude_blind,correct negative
+P-270,Bostanlyk,6,S1 v2 only,70.219474,41.47868,1,1,0,0,no,person,asad,correct negative
+P-271,Bostanlyk,6,S1 v2 only,70.676038,41.94137,1,1,0,0,unclear,person,asad,unclear
+P-272,Bostanlyk,6,S1 v2 only,70.792301,41.970595,1,1,0,0,no,person,asad,correct negative
 P-273,Bostanlyk,6,S1 rest,70.694838,42.0362,1,0,0,0,no,ai,claude_blind,not scored
 P-274,Bostanlyk,6,S1 v2 only,70.867629,42.127991,1,1,0,0,unclear,ai,claude_blind,unclear
 P-275,Bostanlyk,6,S1 v2 only,70.703463,42.051563,1,1,0,0,unclear,ai,claude_blind,unclear
 P-276,Bostanlyk,6,S1 rest,70.273083,41.635093,1,0,0,0,unclear,ai,claude_blind,not scored
-P-277,Bostanlyk,6,S1 v2 only,70.730177,42.042967,1,1,0,0,no,ai,claude_blind,correct negative
+P-277,Bostanlyk,6,S1 v2 only,70.730177,42.042967,1,1,0,0,no,person,asad,correct negative
 P-278,Bostanlyk,6,S1 v2 only,70.186677,41.709064,1,1,0,0,unclear,ai,claude_blind,unclear
 P-279,Bostanlyk,6,S1 v2 only,70.214057,41.726881,1,1,0,0,unclear,ai,claude_blind,unclear
 P-280,Bostanlyk,6,S1 v2 only,70.387574,42.023215,1,1,0,0,no,ai,claude_blind,correct negative
 P-281,Bostanlyk,6,S1 v2 only,70.148612,41.785378,1,1,0,0,unclear,ai,claude_blind,unclear
-P-282,Zaamin,7,S1 v3,68.114174,39.90866,1,1,1,0,yes,ai,claude_blind,correct
-P-283,Zaamin,7,S1 v3,68.08966,39.895767,1,1,1,0,no,ai,claude_blind,false alarm
-P-284,Zaamin,7,S1 v3,68.590772,39.895194,1,1,1,0,no,ai,claude_blind,false alarm
+P-282,Zaamin,7,S1 v3,68.114174,39.90866,1,1,1,0,yes,person,asad,correct
+P-283,Zaamin,7,S1 v3,68.08966,39.895767,1,1,1,0,no,person,asad,false alarm
+P-284,Zaamin,7,S1 v3,68.590772,39.895194,1,1,1,0,yes,person,asad,correct
 P-285,Zaamin,7,S1 v3,68.577632,39.920555,1,1,1,0,no,ai,claude_blind,false alarm
-P-286,Zaamin,7,S1 v3,68.388547,39.932416,1,1,1,0,no,ai,claude_blind,false alarm
+P-286,Zaamin,7,S1 v3,68.388547,39.932416,1,1,1,0,no,person,asad,false alarm
 P-287,Bostanlyk,7,S1 v3,70.161324,41.749583,1,1,1,0,no,ai,claude_blind,false alarm
-P-288,Bostanlyk,7,S1 v3,70.269789,41.83382,1,1,1,0,yes,ai,claude_blind,correct
+P-288,Bostanlyk,7,S1 v3,70.269789,41.83382,1,1,1,0,yes,person,asad,correct
 P-289,Bostanlyk,7,S1 v3,70.262973,41.811829,1,1,1,0,unclear,ai,claude_blind,unclear
 P-290,Bostanlyk,7,S1 v3,70.263711,41.812631,1,1,1,0,unclear,ai,claude_blind,unclear
-P-291,Bostanlyk,7,S1 v3,69.924966,41.714801,1,1,1,0,unclear,ai,claude_blind,unclear
+P-291,Bostanlyk,7,S1 v3,69.924966,41.714801,1,1,1,0,yes,person,asad,correct
 P-292,Bostanlyk,7,S1 v3,70.181246,41.694709,1,1,1,0,unclear,ai,claude_blind,unclear
-P-293,Bostanlyk,7,S1 v3,70.539436,41.979489,1,1,1,0,unclear,ai,claude_blind,unclear
+P-293,Bostanlyk,7,S1 v3,70.539436,41.979489,1,1,1,0,yes,person,asad,correct
 P-294,Bostanlyk,7,S1 v3,70.262517,41.813094,1,1,1,0,yes,ai,claude_blind,correct
 P-295,Bostanlyk,7,S1 v3,70.255361,41.810381,1,1,1,0,yes,ai,claude_blind,correct
 P-296,Bostanlyk,7,S1 v3,69.790042,41.39578,1,1,1,0,no,ai,claude_blind,false alarm
-P-297,Bostanlyk,7,S1 v3,70.295192,41.833446,1,1,1,0,yes,ai,claude_blind,correct
+P-297,Bostanlyk,7,S1 v3,70.295192,41.833446,1,1,1,0,yes,person,asad,correct
 P-298,Bostanlyk,7,S1 v3,70.264575,41.813702,1,1,1,0,yes,ai,claude_blind,correct
 P-299,Bostanlyk,7,S1 v3,70.174912,41.696665,1,1,1,0,no,ai,claude_blind,false alarm
 P-300,Bostanlyk,7,S1 v3,70.275934,41.821863,1,1,1,0,yes,ai,claude_blind,correct
 P-301,Bostanlyk,7,S1 v3,70.2855,41.824548,1,1,1,0,yes,ai,claude_blind,correct
-P-302,Bostanlyk,7,S1 v3,69.841789,41.447566,1,1,1,0,no,ai,claude_blind,false alarm
+P-302,Bostanlyk,7,S1 v3,69.841789,41.447566,1,1,1,0,yes,person,asad,correct
 P-303,Bostanlyk,7,S1 v3,70.43391,41.956628,1,1,1,0,unclear,ai,claude_blind,unclear
 P-304,Bostanlyk,7,S1 v3,70.268007,41.8351,1,1,1,0,yes,ai,claude_blind,correct
 P-305,Bostanlyk,7,S1 v3,69.716655,41.575147,1,1,1,0,no,ai,claude_blind,false alarm
 P-306,Bostanlyk,7,S1 v3,70.284517,41.823568,1,1,1,0,unclear,ai,claude_blind,unclear
 P-307,Bostanlyk,7,S1 v3,69.708192,41.547097,1,1,1,0,no,ai,claude_blind,false alarm
 P-308,Bostanlyk,7,S1 v3,69.668769,41.456268,1,1,1,0,no,ai,claude_blind,false alarm
-P-309,Bostanlyk,7,S1 v3,70.282754,41.831784,1,1,1,0,unclear,ai,claude_blind,unclear
-P-310,Bostanlyk,7,S1 v3,70.277079,41.818878,1,1,1,1,yes,ai,claude_blind,correct
+P-309,Bostanlyk,7,S1 v3,70.282754,41.831784,1,1,1,0,yes,person,asad,correct
+P-310,Bostanlyk,7,S1 v3,70.277079,41.818878,1,1,1,1,yes,person,asad,correct
 P-311,Bostanlyk,7,S1 v3,69.841418,41.446668,1,1,1,0,no,ai,claude_blind,false alarm
+P-312,Bostanlyk TZ,7,S1 v3,69.937865,41.485284,1,1,1,0,yes,person,asad,correct
+P-319,Bostanlyk TZ,7,S1 v3,69.970963,41.599942,1,1,1,0,yes,person,asad,correct
+P-320,Bostanlyk TZ,7,S1 v3,69.934786,41.496028,1,1,1,1,yes,person,asad,correct
+P-324,Bostanlyk TZ,7,S1 v3,69.93714,41.493127,1,1,1,0,yes,person,asad,correct
+P-325,Bostanlyk TZ,7,S1 v3,69.942632,41.500107,1,1,1,0,yes,person,asad,correct
+P-326,Bostanlyk TZ,7,S1 v3,69.934987,41.618164,1,1,1,0,yes,person,asad,correct
+P-330,Bostanlyk TZ,7,S1 v3,69.953158,41.613151,1,1,1,0,yes,person,asad,correct
+P-331,Bostanlyk TZ,7,S1 v3,69.957245,41.605461,1,1,1,0,yes,person,asad,correct
+P-341,Bostanlyk TZ,7,S1 v3,69.936784,41.501686,1,1,1,0,yes,person,asad,correct
