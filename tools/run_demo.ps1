@@ -35,7 +35,7 @@ if (Test-Path $Cache) { $tiles = (Get-ChildItem -Recurse -File -Filter *.png $Ca
 Say "tile cache $Cache : $tiles tiles" ($tiles -gt 10000)
 # the tour's views in the cache: the plan of tools\warm_tiles.py, counted without fetching anything
 $env:ARCHA_TILE_CACHE = $Cache
-$plan = & python tools\warm_tiles.py --plan 2>$null | Select-String "already cached"
+$plan = cmd /c "python tools\warm_tiles.py --plan 2>nul" | Select-String "already cached"
 if ($plan) { Say ($plan.ToString().Trim() -replace '^\S+\s', '') ($plan.ToString() -match 'to fetch: 0\b') }
 
 $busy = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
@@ -58,7 +58,10 @@ if (-not $NoBrowser) {
 while ($true) {
     $log = Join-Path $LogDir ("server_{0}.log" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
     Write-Host ("  server starting at {0}, log {1}" -f (Get-Date -Format "HH:mm:ss"), $log) -ForegroundColor Green
-    & python @serverArgs *>> $log   # foreground child of this console
+    # cmd does the redirection: Windows PowerShell 5.1 turns each stderr line of a native program into an error, the
+    # server logs to stderr, and with $ErrorActionPreference = "Stop" this script would end at its first log line.
+    # The server stays a foreground child of this console, so closing the window or Ctrl+C ends it.
+    cmd /c ('python {0} >> "{1}" 2>&1' -f ($serverArgs -join ' '), $log)
     Write-Host ("  server exited (code {0}) at {1}; restarting in 2 s" -f $LASTEXITCODE, (Get-Date -Format "HH:mm:ss")) -ForegroundColor Yellow
     Start-Sleep -Seconds 2
 }

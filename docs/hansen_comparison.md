@@ -120,7 +120,7 @@ The overlap of each Hansen year with v3 and with the baseline is in `results/han
 - **Hansen cannot settle v3's precision.** Hansen maps stand-replacing tree-cover loss from Landsat (about 30 m) and, here, only
   where its year-2000 tree cover reached the threshold; v3 patches are small (median 0.20 ha,
   189 of 226 under 0.5 ha). v3 area without Hansen loss is therefore not evidence of
-  error, and not evidence of real loss either: `results/validation.json` has no person label yet (`label_source`: person 0, AI 38), and the project claims no precision for v3 until the human labels are in.
+  error, and not evidence of real loss either: only people's blind labels can say that (`docs/ACCURACY_REPORT.md`, section 2; `label_source` in `results/validation.json`), and the project claims no precision for v3 from anything else.
 
 ## Credits
 

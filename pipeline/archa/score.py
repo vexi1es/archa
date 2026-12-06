@@ -923,7 +923,7 @@ def score(resample=False, out_path=None):
     # UTF-8 bytes, LF line endings, whatever the console or the system code page is ("≥" in the product names)
     path.write_bytes(json.dumps(out, indent=1, ensure_ascii=False).encode("utf-8"))
     with open(path.with_name("validation_points.csv"), "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")  # LF, as .gitattributes (eol=lf): a CRLF file would show as modified in git
         w.writerow(["point_id", "district", "design_stratum", "cell", "lon", "lat", "baseline", "v2", "v3", "hansen_loss",
                     "label_loss", "label_source", "labeler", "v3_category"])
         w.writerows(sorted(point_rows))

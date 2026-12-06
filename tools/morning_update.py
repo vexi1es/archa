@@ -86,11 +86,37 @@ def person_of(path):
     return cand[-1] if cand else None
 
 
+KNOWN = {who for who, _, _ in score.ASSIGNED}  # the team's labellers
+NAME_NOTES = []  # name decisions, printed as warnings in step 1
+
+
+def labeler_of(path):
+    """The most common filled `labeler` value of a sheet, as a canonical name, or None."""
+    names = collections.Counter(canon_name(r.get("labeler")) for r in tally.read(path))
+    names.pop("", None)
+    return names.most_common(1)[0][0] if names else None
+
+
+def name_of(path, given=None):
+    """Whose sheet: the name given as name=path; else the labeler column and the file name. When they disagree, a
+    known labeller's name wins over an unknown word (asad_otvety.csv with labeler asad is asad's; batch3_A_asad.csv
+    with labeler "Asad R." too); otherwise the labeler column wins. Every disagreement is printed as a warning."""
+    if given:
+        return given
+    fname = person_of(path)
+    col = labeler_of(path) if Path(path).exists() else None
+    if not col or not fname or col == canon_name(fname):
+        return col or fname
+    pick = fname if (canon_name(fname) in KNOWN and col not in KNOWN) else col
+    NAME_NOTES.append(f"{Path(path).name}: the labeler column says '{col}', the file name suggests '{fname}': counted as '{pick}'")
+    return pick
+
+
 def parse_pairs(items, role):
     out = []
     for it in items or []:
         name, path = tally.split_sheet_arg(it)
-        name = name or person_of(path)
+        name = name_of(path, name)
         if not name:
             raise Stop(f"cannot tell whose sheet {path} is: give it as name=path")
         out.append({"name": name, "path": Path(path).resolve(), "role": role})
@@ -104,10 +130,28 @@ def from_dir(folder):
         ids = [r.get("point_id", "") for r in rows if r.get("point_id")]
         kind = "team" if sum(tally.norm_id(i).startswith(("P-", "CAL-")) for i in ids) > len(ids) / 2 else "blind"
         second = "second" in p.stem.lower()
-        name = person_of(p) or next((r.get("labeler", "").strip().lower() for r in rows if r.get("labeler")), None)
+        name = name_of(p)
         if not name:
             raise Stop(f"cannot tell whose sheet {p} is: rename it to <part>_<name>.csv")
         out.append({"name": name, "path": p, "role": ("team_" if kind == "team" else "") + ("second" if second else "first")})
+    return out
+
+
+def coverage_errors(sheets, parts):
+    """A missing file must stop the run: every part (A, B, C of batch_key.csv) needs a first-pass sheet, and every
+    second reading needs the first-pass sheet of the same person. Without this a lost file shrinks the sample silently."""
+    out = []
+    firsts = [s for s in sheets if s["role"] == "first"]
+    have = {s.get("part") for s in firsts}
+    for p in sorted(parts):
+        if parts[p] and p not in have:
+            out.append(f"part {p} has no first-pass sheet: its {len(parts[p])} points would go unlabelled and the numbers would "
+                       "rest on the other parts only. Put that labeller's sheet in the folder (or add --force to score without it)")
+    names = {s["name"] for s in firsts}
+    for s in sheets:
+        if s["role"] == "second" and s["name"] not in names:
+            out.append(f"second {s['name']}: a second reading but no first-pass sheet of {s['name']}: did a file go missing? "
+                       "(add --force to go on regardless)")
     return out
 
 
@@ -274,7 +318,7 @@ def write_team_files(by, first_names):
         path = ROOT / "labels" / f"labels_{w}.csv"
         cols = FIELDS + [c for c in rows[0] if c not in FIELDS and c]
         with open(path, "w", encoding="utf-8", newline="") as fh:
-            dw = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+            dw = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore", lineterminator="\n")
             dw.writeheader()
             dw.writerows(sorted(rows, key=lambda r: r["point_id"]))
         written.append(path)
@@ -338,6 +382,7 @@ def update(a):
     kit = a.kit
     if not (kit / "batch_key.csv").exists():
         raise Stop(f"{kit / 'batch_key.csv'} not found: give the labelling kit folder with --kit")
+    NAME_NOTES.clear()
     sheets = (parse_pairs(a.sheets, "first") + parse_pairs(a.second, "second")
               + parse_pairs(a.team_sheets, "team_first") + parse_pairs(a.team_second, "team_second"))
     if a.dir:
@@ -352,7 +397,7 @@ def update(a):
     step(1, "Sanity checks of the sheets")
     key = {r["r_id"]: r for r in tally.read(kit / "batch_key.csv")}
     parts = {p: {rid for rid, r in key.items() if p in r["split3"]} for p in "ABC"}
-    errors, warnings = [], []
+    errors, warnings = [], list(NAME_NOTES)
     sp_dir = kit / "second_pass"
     answered = {}
     names_first = []
@@ -384,6 +429,7 @@ def update(a):
         if exp is None:
             warnings.append(f"second {sh['name']}: no assignment file {f.name} in {sp_dir} (was the first pass run?)")
         answered[("second", sh["name"])] = check_sheet(sh, set(key), exp, errors, warnings)
+    errors += coverage_errors(sheets, parts)
     team = [s for s in sheets if s["role"].startswith("team")]
     if team:
         tdesign = team_design()
@@ -433,6 +479,9 @@ def update(a):
             say("\nGive each person their files (CSV + KML of the same name), from " + str(sp_dir) + ":")
             for f in files:
                 say(f"  {f.name}: {sum(1 for _ in tally.read(f))} points")
+            if a.dir:
+                raise Stop(f"second readings are needed. Give each person their files above; when they are back, put them in "
+                           f"the same folder ({a.dir}) and run the same command again. To score now with single labels, add --final.")
             raise Stop("second readings are needed. When they are back, run the same command with "
                        "--second name=path ... (and --team-second ...). To score now with single labels, add --final.")
         say("  no point needs a second reading: going on to the final tally")
@@ -460,7 +509,8 @@ def update(a):
     inc = ROOT / "labels" / "incoming"
     inc.mkdir(parents=True, exist_ok=True)
     for name, dest in (("labels_people_recheck.csv", inc), ("labels_people_s8.csv", inc),
-                       ("product_points.csv", ROOT / "results"), ("all_person_labels.csv", ROOT / "results")):
+                       ("product_points.csv", ROOT / "results"), ("all_person_labels.csv", ROOT / "results"),
+                       ("people_agreement.csv", ROOT / "results")):
         src = un / name
         if not src.exists():
             raise Stop(f"the tally did not write {src}")
@@ -595,7 +645,8 @@ def update(a):
             say("  PROBLEM " + p)
         raise Stop(f"{len(problems)} problem(s) above; do not commit until they are understood")
     files = ["results/validation.json", "results/validation_points.csv", "results/headline.json",
-             "results/product_points.csv", "results/all_person_labels.csv", "README.md", "docs/ACCURACY_REPORT.md",
+             "results/product_points.csv", "results/all_person_labels.csv", "results/people_agreement.csv", "README.md",
+             "docs/ACCURACY_REPORT.md",
              "labels/incoming/labels_people_recheck.csv", "labels/incoming/labels_people_s8.csv",
              "labels/incoming/labels_azamat_cal_1830.csv", "labels/blind_batch/batch_key.csv", "labels/people_raw"]
     files += [rel(p) for p in placed if rel(p).startswith("labels/labels_")]

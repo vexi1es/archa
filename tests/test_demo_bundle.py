@@ -45,6 +45,32 @@ def test_pack_and_fetch_round_trip(tmp_path, capsys):
     db.fetch(out.as_uri(), digest, tmp_path / "again")  # file:// URL too
 
 
+def test_funnel_masks_keep_their_close_in_tiles(tmp_path):
+    """The server reads <layer>_v2 only at the overview zooms of a funnel mask and the plain folder closer in
+    (server/app.py tile_dir): the bundle must hold both, without the plain folder's older overview tiles."""
+    cache = tmp_path / "cache"
+    for rel in ("loss_v3/12/3/4.png", "loss_v3/14/9/9.png", "loss_v3/10/1/1.png", "loss_v3_v2/10/1/1.png",
+                "truecolor_2018/14/1/2.png", "truecolor_2018_v2/14/1/2.png"):
+        p = cache / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(PNG)
+    out = tmp_path / "b.zip"
+    _, manifest = db.pack(cache, out, versions={"loss_v3": 2, "truecolor_2018": 2}, overview=(("loss_v3",), 9, 11))
+    names = set(zipfile.ZipFile(out).namelist()) - {db.MANIFEST, db.ATTRIBUTION}
+    assert names == {"loss_v3/12/3/4.png", "loss_v3/14/9/9.png", "loss_v3_v2/10/1/1.png",
+                     "truecolor_2018_v2/14/1/2.png"}
+    assert manifest["cache_version"] == {"loss_v3": 2, "truecolor_2018": 2}
+    assert [x["folder"] for x in manifest["skipped_stale_folders"]] == ["truecolor_2018"]
+
+
+def test_the_rule_is_read_from_the_server():
+    layers, lo, hi = db.server_overview_rule()
+    versions = db.server_tile_version()
+    assert set(layers) == {"loss_2018_2025", "loss_improved", "loss_v3"} and (lo, hi) == (9, 11)
+    assert all(versions.get(x, 1) > 1 for x in layers)
+    assert db.folder_layer("loss_v3") == ("loss_v3", 1) and db.folder_layer("loss_v3_v2") == ("loss_v3", 2)
+
+
 def test_without_server_versions_the_newest_render_is_kept(tmp_path):
     _, manifest = db.pack(tiny_cache(tmp_path / "cache"), tmp_path / "b.zip", versions={})
     assert manifest["cache_version"]["truecolor_2018"] == 2

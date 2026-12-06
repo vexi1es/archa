@@ -262,6 +262,9 @@ def results_section(inp, out_headline):
           f"and {lp['person_calibration']} calibration points. {req} (The same line as in the README numbers block, "
           "`results/headline.json` requirement_50; amendment 20.)"
           " <!-- UPDATE: regenerate with python tools/accuracy_report.py after the labels are committed -->"]
+    pag = headline.people_agreement(inp.get("people_agreement"))
+    if pag:
+        L += ["", f"**People's agreement.** {headline.people_agreement_text(pag)} (`results/people_agreement.csv`)."]
 
     L += ["", "### 2.2 Forest / non-forest masks (map-independent sample)", ""]
     allowed = inp["ai_on_types"] == 0
@@ -484,7 +487,11 @@ def ai_section(inp):
         L += ["", "Agreement of the AI labeller with people on the same points (calibration points included):", ""]
         L += table(["Question", "Points", "Raw agreement", "Cohen's kappa"], rows)
     pp = (agr.get("people_loss") or {})
-    if pp.get("n"):
+    pag = headline.people_agreement(inp.get("people_agreement"))
+    if pag:
+        text = headline.people_agreement_text(pag)
+        L += ["", f"For comparison, {text[0].lower()}{text[1:]} (`results/people_agreement.csv`)."]
+    elif pp.get("n"):
         L += ["", f"For comparison, two people on the same points: {pp['n']} pairs, raw agreement {headline.pct(pp['raw'])}, "
               f"kappa {num(pp.get('kappa'))}."]
     return L

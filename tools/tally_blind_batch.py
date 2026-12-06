@@ -24,6 +24,8 @@ Writes (into <kit out dir>/unblinded/):
                                 was added to score.read_design (see README_KIT.md), otherwise keep it outside
     all_person_labels.csv       every person label of the batch with real ids (S6, S7, S8), for the record;
                                 keep it outside labels/incoming/
+    people_agreement.csv        one row per point read by two people (the second readings): both answers; the
+                                agreement of people with each other in results/headline.json and the report
     product_points.csv          one row per point inside the product: zone, patch, person label, AI label
 Prints the tables for docs/runs.md and the README. Only person labels are counted.
 """
@@ -199,8 +201,9 @@ def main(argv=None):
         return row
 
     def save(name, recs, extra=()):
+        # LF line endings: the repository's .gitattributes says eol=lf, so a CRLF copy would look modified in git
         with open(out / name, "w", encoding="utf-8", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(extra) + FIELDS, extrasaction="ignore")
+            w = csv.DictWriter(fh, fieldnames=list(extra) + FIELDS, extrasaction="ignore", lineterminator="\n")
             w.writeheader()
             w.writerows(sorted(recs, key=lambda r: r["point_id"]))
 
@@ -211,6 +214,17 @@ def main(argv=None):
     # every person label of the batch, for the record
     save("all_person_labels.csv", [{**row, "sample": real[pid]["sample"], "group": real[pid]["group"], "counted_as": counting(pid)}
                                    for pid, labs in by_point.items() for _, _, row in labs], extra=("sample", "group", "counted_as"))
+    # every point read by two people (the second readings), first and second answer: results/people_agreement.csv
+    with open(out / "people_agreement.csv", "w", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["point_id", "sample", "group", "first_labeller", "first", "second_labeller",
+                                           "second", "agree"], lineterminator="\n")
+        w.writeheader()
+        for pid in sorted(by_point):
+            labs = by_point[pid]
+            if len(labs) >= 2:
+                (w1, a1, _), (w2, a2, _) = labs[0], labs[1]
+                w.writerow({"point_id": pid, "sample": real[pid]["sample"], "group": real[pid]["group"], "first_labeller": w1,
+                            "first": a1, "second_labeller": w2, "second": a2, "agree": int(a1 == a2)})
 
     # AI labels and patches
     ai = {}
@@ -244,7 +258,7 @@ def main(argv=None):
                       "cause_detail": props.get("cause_detail") or props.get("presumed_cause", ""), "priority": props.get("priority_level", ""),
                       "year": props.get("year", ""), "person": counting(r["point_id"]) or "", "ai": ai.get(r["point_id"], "")})
     with open(out / "product_points.csv", "w", encoding="utf-8", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(table[0]))
+        w = csv.DictWriter(fh, fieldnames=list(table[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(sorted(table, key=lambda t: t["point_id"]))
 
