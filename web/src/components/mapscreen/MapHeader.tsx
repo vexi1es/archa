@@ -58,12 +58,14 @@ export function MapHeader() {
   const fields = formatInt(sel.summary.areaHa / FOOTBALL_FIELD_HA);
 
   return (
-    <header className="flex min-w-0 shrink-0 flex-col">
-      <div className="flex h-9 min-w-0 items-center gap-2 max-sm:h-11">
-        {/* breadcrumb: text-small, ink-3 */}
-        <p className="line min-w-0 flex-1 text-[13px] leading-[18px] font-medium text-ink-3" title={where}>
-          {where}
-        </p>
+    // Three rows: breadcrumb | actions, headline, subline. On a short (laptop) window two: the subline takes the
+    // breadcrumb's place beside the actions (the area menu already names the area), and the map gets the 28 px.
+    <header className="grid min-w-0 shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 [grid-template-areas:'crumb_actions'_'h1_h1'_'sub_sub'] short:[grid-template-areas:'sub_actions'_'h1_h1']">
+      {/* breadcrumb: text-small, ink-3 */}
+      <p className="line min-w-0 self-center text-[13px] leading-[18px] font-medium text-ink-3 [grid-area:crumb] short:hidden" title={where}>
+        {where}
+      </p>
+      <div className="flex h-9 min-w-0 items-center justify-end gap-2 [grid-area:actions] max-sm:h-11">
         {changed && !empty ? (
           <Button
             variant="ghost"
@@ -104,7 +106,7 @@ export function MapHeader() {
           One h1 per page: the map stays mounted under the other pages, so its headline is only an h1 on the map. */}
       <Headline
         data-tour="headline"
-        className="mt-1 text-[clamp(30px,calc(1.25vw+14px),38px)] leading-[1.2] font-extrabold tracking-[-0.025em] text-balance text-ink max-sm:text-[24px] min-[1280px]:truncate"
+        className="mt-1 text-[clamp(30px,calc(1.25vw+14px),38px)] leading-[1.2] font-extrabold tracking-[-0.025em] text-balance text-ink [grid-area:h1] max-sm:text-[24px] min-[1280px]:truncate short:mt-0.5"
       >
         {sel.error ? (
           'Forest loss'
@@ -129,7 +131,7 @@ export function MapHeader() {
       </Headline>
 
       {/* subline: text-body, ink-2, one sentence on one line (wraps on a phone); the rest is in the ⓘ */}
-      <div className="mt-1 flex h-6 min-w-0 items-center gap-1 text-[14px] leading-5 font-medium text-ink-2 max-sm:h-auto max-sm:text-[13px] max-sm:[&_.line]:whitespace-normal">
+      <div className="mt-1 flex h-6 min-w-0 items-center gap-1 text-[14px] leading-5 font-medium text-ink-2 [grid-area:sub] max-sm:h-auto max-sm:text-[13px] max-sm:[&_.line]:whitespace-normal short:mt-0 short:self-center">
         {sel.error ? (
           <span className="line text-ink-3">Loss figures didn't load.</span>
         ) : sel.isLoading ? (

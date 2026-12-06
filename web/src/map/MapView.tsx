@@ -523,12 +523,13 @@ export function MapView({ active }: { active: boolean }) {
   }, []);
 
   const areaSeen = useRef(false);
-  // the map's height for panels inside it (the alerts sheet must never run below the map card)
+  // the map card's height for the panels in it (the alerts sheet must never run below the card). Set on the card:
+  // the map chrome (MapChrome) is this element's sibling, so a variable set here never reached the sheet.
   useEffect(() => {
-    const el = rootRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => el.style.setProperty('--archa-map-h', `${Math.max(240, el.clientHeight - 130)}px`));
-    ro.observe(el);
+    const card = rootRef.current?.parentElement;
+    if (!card) return;
+    const ro = new ResizeObserver(() => card.style.setProperty('--archa-map-h', `${card.clientHeight}px`));
+    ro.observe(card);
     return () => ro.disconnect();
   }, []);
 

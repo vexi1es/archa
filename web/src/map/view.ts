@@ -8,6 +8,14 @@ import { resolveArea } from '@/lib/select';
 /** Room for the map chrome when framing an area: tabs on top, buttons on the right, caption and legend below. */
 export const FRAME_PADDING = { top: 64, right: 64, bottom: 52, left: 32 };
 
+/** A short map (under 560 px tall, 1024 px wide or more: a laptop window, 391 px at 1920×1080 with 125 % scaling, 518
+ *  in full screen). The tour caption sits under it then, not over its bottom (TourPlayer), so a tour step frames its
+ *  target with the usual room. */
+export function shortMap(): boolean {
+  const r = document.querySelector('section[aria-label="Map and layers"]')?.getBoundingClientRect();
+  return !!r && r.height > 200 && r.height < 560 && window.innerWidth >= 1024;
+}
+
 type Padding = { top: number; right: number; bottom: number; left: number };
 
 /** Room around one site or a drawn area (critic CR-10): tabs and notes on top, the tool rail on the right, the

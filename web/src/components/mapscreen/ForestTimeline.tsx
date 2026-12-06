@@ -19,7 +19,7 @@ import { areaLabel, type Period } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
-import { CAUSE_ORDER, yearPalette } from '@/lib/colors';
+import { CAUSE_ORDER, CAUSES, yearPalette } from '@/lib/colors';
 import { useEffect } from 'react';
 import { Pause, Play, RotateCcw, TriangleAlert } from 'lucide-react';
 import { useView } from '@/map/viewStore';
@@ -112,11 +112,14 @@ function ForestStat() {
 
   const periodNarrowed = period.from !== Math.min(...years) || period.to !== Math.max(...years);
   const causesNarrowed = causes.length !== CAUSE_ORDER.length;
+  // name what is hidden, in the cause panel's words: "2 of 3 causes" read wrong next to its four rows
+  const hidden = CAUSE_ORDER.filter((c) => !causes.includes(c)).map((c) => CAUSES[c].label.toLowerCase());
+  const hiddenText = hidden.length > 1 ? `${hidden.slice(0, -1).join(', ')} and ${hidden[hidden.length - 1]}` : hidden.join('');
   // DECISIONS §6: the label stays "Bare for two summers"; what the number follows is said in its tooltip
   const lastTip =
     'Forest in 2018, not forest in 2024 or 2025. This is the map: the same sites and number as the headline' +
     (periodNarrowed ? `, first lost in ${formatPeriod(period)}` : '') +
-    (causesNarrowed ? `, ${causes.length} of ${CAUSE_ORDER.length} presumed causes` : '') +
+    (causesNarrowed ? `, without ${hiddenText}` : '') +
     '. The rows above cover every year and cause.' +
     // districts and protected areas also have the raster's own count (0.1 ha steps): only here, labelled
     (area && f?.v3 != null ? ` Raster, all loss years: ${formatHa(f.v3)} ha.` : '');
@@ -150,7 +153,13 @@ function ForestStat() {
       className={cn('flex shrink-0 flex-col', custom ? 'min-[1280px]:w-[200px]' : 'min-[1280px]:w-[308px]')}
       title={forest ? MASK_NOTE(forest.f2018, forest.f2025) : undefined}
     >
-      <h2 className="text-[20px] leading-7 font-bold tracking-[-0.01em] text-balance text-ink min-[1280px]:whitespace-nowrap">
+      {/* one line in the 308 px block; in the 200 px block of a drawn area it wraps instead of running under the bars */}
+      <h2
+        className={cn(
+          'text-[20px] leading-7 font-bold tracking-[-0.01em] text-balance text-ink',
+          !custom && 'min-[1280px]:whitespace-nowrap',
+        )}
+      >
         From greenness drop to the map
       </h2>
       {stats.error && !custom ? (

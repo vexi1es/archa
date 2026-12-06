@@ -56,8 +56,8 @@ export function ruleMeaning(rule: string): string | null {
   }
   if (/^Δ\s?NDBI\b/i.test(r)) return 'More built-up ground (roads or buildings)';
   if (/^dNBR\b/i.test(r)) return 'Burn signal: the change looks like a burn scar';
-  if (/^No\s+FIRMS\b/i.test(r)) return 'No fire was seen by satellite near this patch';
-  if (/^FIRMS\b/i.test(r)) return 'A fire was seen by satellite near this patch';
+  if (/^No\s+FIRMS\b/i.test(r)) return 'No fire was seen by satellite near this site';
+  if (/^FIRMS\b/i.test(r)) return 'A fire was seen by satellite near this site';
   if (/^Persist/i.test(r)) return 'Still bare the next summer';
   return null;
 }

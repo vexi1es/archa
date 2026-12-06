@@ -141,7 +141,8 @@ export function AlertsChip() {
 }
 
 function Panel({ a, acq, onClose }: { a: Latest; acq: Acquisition[]; onClose: () => void }) {
-  const touringNow = useView((st) => st.touring);
+  // in a tour the caption bar holds the bottom of the map, except on a short map (it sits under it there)
+  const touringNow = useView((st) => st.touring && !st.tourDocked);
   const [district, setDistrict] = useState(acq.find((x) => (x.n_new ?? 0) > 0)?.district ?? acq[0].district);
   const x = acq.find((d) => d.district === district) ?? acq[0];
   const f = x.funnel ?? {};
