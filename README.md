@@ -22,7 +22,7 @@ We chose **Challenge 4: Deforestation Detection**: satellite monitoring of fores
 
 | Name | Role |
 |---|---|
-| Imran | Speaker: presents the project |
+| Imran | Team lead and speaker |
 | Bobomurod | Research |
 | Asad | Labelling, presentation |
 | Sodirkhon | Back end (`vexi1es` on GitHub) |
