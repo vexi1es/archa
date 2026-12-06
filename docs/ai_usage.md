@@ -33,7 +33,7 @@ TEAM-CONFIRM: which modules a person read line by line (name, file, what was che
 | Labels | Points | How | Use |
 |---|---|---|---|
 | `labels/labels_claude_blind.csv` | 70 rows: S6 (30 points inside v2), 20 overlap points of the loss sample, 20 calibration points | Two runs of the same model with the same prompt per point on Esri World Imagery Wayback chips built by `tools/wayback_chips.py` (no map, no stratum shown); a third run where they differed | Screening of v2 only; never validation |
-| `labels/labels_claude_blind_v3.csv` | 30 points: S7, inside v3 outside the tuning zone | Same protocol | Screening of v3 only; reported as "AI reviewer (experiment, not validation)": 10 of 23 decided points real loss (`results/validation.json`) |
+| `labels/labels_claude_blind_v3.csv` | 30 points: S7, inside v3 outside the tuning zone | Same protocol | Screening of v3 only; reported as "AI reviewer (experiment, not validation)": 10 of 22 decided S7 points real loss (10 of 23 with P-258 of S6, the figure for all points inside v3 in `results/validation.json`) |
 
 - The two AI runs agreed with each other (loss kappa 0.82 on S6, recorded in the first version of this file, commit c8b864d; 0.90 on S7, `docs/runs.md` 19:00). Two runs of one model are not two independent labellers.
 - Against a person: on the 20 calibration points the AI and Azamat agree on forest/non-forest 2018 for 85 % (kappa 0.69) and on loss for 55 % (kappa 0.00): Azamat answered "no" on all 20, the AI "no" on 11 and "unclear" on 9 (`results/validation.json`, `agreement`). This does not test the AI on real loss.
@@ -49,7 +49,7 @@ TEAM-CONFIRM: which modules a person read line by line (name, file, what was che
 | Dynamic World V1 (Google, WRI, National Geographic Society) | `pipeline/archa/improved.py`, `tools/dw_trees_drop.py` | P(trees), P(crops), P(built) per 10 m pixel | Tree, crop and settlement priors of the v3 rule (2018); per site `dw_trees_drop` (2018 minus 2025), shown only | Any accuracy number |
 | AlphaEarth Foundations Satellite Embedding V1 Annual (Google, Google DeepMind) | `tools/embedding_change.py`, `tools/add_ai_evidence.py` | `ai_change`, `ai_tier` per site | A second opinion shown with each site; people's precision by tier is a pre-registered secondary analysis (`docs/scoring_plan.md` amendment 17, commit 6f25ab0, 5 Dec 22:49) | Changing, filtering or ranking the map; validation |
 
-The tier means that an independent model also sees a change at a site. It does not mean the loss is real. 122 of 226 sites (72.37 ha) are "high", all in Bostanlyk (`results/patch_ai_evidence.csv`); in Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin site reaches "high", which does not mean those sites are wrong. Amendment 17 discloses that its author had seen how other cut-offs split the AI-read labels of S7 before choosing the rule; the AUC of 0.71 against those AI labels is AI against AI, not validation.
+The tier means that a separately trained model, which never saw our NDVI rule, also sees a change at a site. It does not mean the loss is real. 122 of 226 sites (72.37 ha) are "high", all in Bostanlyk (`results/patch_ai_evidence.csv`); no Zaamin site reaches "high" because Zaamin's threshold comes from its own control pixels, which change more than Bostanlyk's without an NDVI loss (README section 4, "AI models in the data path"); the low tier there says nothing about those sites. Amendment 17 discloses that its author had seen how other cut-offs split the AI-read labels of S7 before choosing the rule; the AUC of 0.71 against those AI labels is AI against AI, not validation.
 
 ## AI in the alert replay
 
@@ -72,5 +72,5 @@ In the near-real-time alert replay of 19 July 2025 an AI model (Claude) looked a
 - Every map rule was committed before the labels that checked it, and the counting rules before any person's label inside v3; the record is `git log`, not the hand-typed times in `docs/runs.md`.
 - Products are checked against each other by tests: GeoTIFF pixel counts equal the v3 pixel counts in `labels/mask_sizes.csv` and `results/validation.json`; areas of the GeoPackage and Shapefile read back equal the GeoJSON; the year table equals `results/stats.json` (`tests/test_products.py`).
 - The scorer is tested on synthetic cases (`tests/test_score.py`), and the headline numbers are generated from `results/` by one script with tests that forbid AI labels in the validation lines (`tests/test_headline.py`).
-- The AI labeller was compared with a person on 20 calibration points; the result (loss kappa 0.00) is published, not hidden.
+- The AI labeller was compared with a person on 20 calibration points; the result (loss kappa 0.00, which says nothing because the person answered "no" on all 20) is published, not hidden.
 - Human blind labels inside the map will replace the AI reading as the only validation of the product (`docs/scoring_plan.md`).

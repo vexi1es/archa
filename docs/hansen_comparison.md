@@ -26,7 +26,7 @@ are the asset pixels themselves, and Hansen GFC v1.13 (`UMD/hansen/global_forest
   this reproduces the v3 raster exactly (Bostanlyk 8,832 of 8,832 px,
   Zaamin 489 of 489 px).
 - **Files:** `results/hansen_comparison.csv` (every row below, shares unrounded), `results/hansen_loss_by_year.csv` (Hansen loss and its overlap
-  with our maps by Hansen year), `tools/ee_exports/hansen_compare.py` (method), `tools/ee_exports/make_rasters.py` (inputs), `tools/ee_exports/write_hansen_md.py` (writes this page).
+  with our maps by Hansen year), `tools/ee_exports/hansen_compare.py` (method), `tools/ee_exports/make_rasters.py` (inputs), `tools/ee_exports/write_hansen_md.py` (writes this page). Rerun: `cd tools/ee_exports`, then the commands of `docs/rasters.md`, section Reproduce.
 
 ## Main comparison: Hansen loss 2019–2024
 

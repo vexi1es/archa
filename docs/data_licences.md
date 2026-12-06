@@ -4,7 +4,7 @@
 
 The products in `results/` (loss patches in every format, GeoTIFFs, tables, statistics, validation report) are released under **CC BY 4.0**. Credit: "Team Archa, Uzspace Hackathon 2026".
 
-Exception: the fields `district`, `protected_area`, `dist_road_m` and `cause_detail` (and `cause_group` / `cause_label`, which derive from `cause_detail`) of the loss patches in every format, and the files `data/aoi/osm_aoi_2026-12-05.geojson` and `data/aoi/osm_places_2026-12-05.geojson`, are derived from OpenStreetMap. They are © OpenStreetMap contributors and available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/, see https://www.openstreetmap.org/copyright). The method that derives them is in `tools/osm_roads.py` and `pipeline/archa/process.py`.
+Exception: the fields `district`, `protected_area`, `dist_road_m` and `cause_detail` (and `cause_group` / `cause_label`, which derive from `cause_detail`) of the loss patches in every format, and the files `data/aoi/osm_aoi_2026-12-05.geojson`, `data/aoi/osm_places_2026-12-05.geojson` and `data/osm/roads.geojson`, are derived from OpenStreetMap. They are © OpenStreetMap contributors and available under the Open Database License 1.0 (https://opendatacommons.org/licenses/odbl/1-0/, see https://www.openstreetmap.org/copyright). The method that derives them is in `tools/osm_roads.py` and `pipeline/archa/process.py`.
 
 The labels in `labels/` are released under CC BY 4.0. Labels made by the AI labeller are marked as such (`labeler` column, files `labels_claude_blind*.csv`).
 

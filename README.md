@@ -85,7 +85,7 @@ Requirement wording is quoted from the Challenge 4 pack (sections 4, 6 "Expected
 | `dist_water_m` | Metres to permanent water (JRC occurrence > 50 %) on a 30 m grid. 32000 is a cap, not a distance: the search reaches 256 pixels × 30 m, so it means "no permanent water within about 7.7 km" (55 of 226 sites) |
 | `d_ndvi`, `d_nbr`, `d_ndbi`, `firms_count`, `hansen_overlap`, `hansen_year`, `flags`, `persistence` | Evidence behind the year and the cause |
 | `ai_change` | AlphaEarth embedding change 2018→2025 of the site: 1 − mean cosine similarity of the 10 m pixels, 0 (same) to 2, 3 decimals |
-| `ai_tier` | `high` (above the district's stable-forest 99th percentile) or `low`; a second opinion, not validation |
+| `ai_tier` | `high` (above the 99th percentile of the district's control pixels: forest in 2018 by the NDVI rule, outside the baseline loss) or `low`; a second opinion, not validation |
 | `dw_trees_drop` | Dynamic World mean P(trees) summer 2018 minus summer 2025, probability 0–1 (positive = fell), 3 decimals; shown only |
 
 In the Shapefile, names longer than 10 characters are shortened (`presumed_c`, `cause_grp`, `cause_lbl`, `cause_det`, `prio_level`, …; `dw_trees_drop` → `dw_drop`); the list is printed by `tools/export_products.py`, the AI columns are named in `tools/add_ai_evidence.py`.
@@ -130,7 +130,7 @@ Forest inspectors in the two districts learn about clearings from ground inspect
 4. **v3, the product.** A baseline loss pixel (forest in 2018, NDVI drop ≥ 0.15 by 2025) with a relative drop ΔNDVI / NDVI_2018 ≤ −25 %; not forest in 2025; in 2024 also below the forest threshold, with a drop ≥ 0.15 from 2018 and at least 3 clear views (20 m yearly series); trees by a strict prior (Hansen tree cover 2000 ≥ 30 %, or WorldCover 2020 trees, or Dynamic World July–August 2018 P(trees) ≥ 0.5); not cropland (WorldCover 2020 cropland or Dynamic World 2018 P(crops) ≥ 0.5); not in a 2018 settlement, meaning the mean Dynamic World 2018 P(built) within 100 m (20 m grid) is below 0.15; then the 0.1 ha minimum again: 93.2 ha in 226 patches (`improved.mask_v3` in `pipeline/archa/improved.py`).
 5. **Per patch** (`pipeline/archa/process.py`): year = the break summer (the largest NDVI drop after which NDVI stays at least 0.1 below its earlier mean); presumed cause from NBR, built-up change, FIRMS hotspots and road distance; flags; priority.
 
-Each map rule was committed before the labels that checked it: v2 (commit 9acd5d9, 5 Dec 18:25, UTC+5) before the AI labels of its sample S6 (d9a3088, 18:49); v3 (d9a3088) before the points and AI labels of S7 (2a1e91e, 19:00). The counting rules with sample S8 (57d0bd5, 22:29), the AI tier (6f25ab0, 22:49) and amendments 18–20 on the tuning-box cell, the AI-read statuses and the 50-point wording (54db35c, 6 Dec 04:27) were committed before any person's label inside v3. The L1C/L2A rule was committed together with its result (a290066), so git cannot show its order; the clock times in `docs/runs.md` were typed by hand. v2 was set aside after a spot check read by the AI labeller (0 of 23 decided points real loss; AI-read, not validation: on loss the AI agrees with a person at kappa 0.00, `docs/runs.md` 19:00). The measured reason for v3's two-summer rule, written at 18:45 before any label: 1,678 of v2's 2,299 ha drop only in summer 2025, after the greenest summer of the series (median NDVI of Bostanlyk's 2018 tree land 0.496 in 2024, 0.432 in 2025; `docs/runs.md` 18:45). People's 21 blind controls inside v2 and outside v3 are scored in `results/validation.json` once labelled. v3 was not tuned on labels.
+Each map rule was committed before the labels that checked it: v2 (commit 9acd5d9, 5 Dec 18:25, UTC+5) before the AI labels of its sample S6 (d9a3088, 18:49); v3 (d9a3088) before the points and AI labels of S7 (2a1e91e, 19:00). The counting rules with sample S8 (57d0bd5, 22:29), the AI tier (6f25ab0, 22:49) and amendments 18–20 on the tuning-box cell, the AI-read statuses and the 50-point wording (54db35c, 6 Dec 04:27) were committed before any person's label inside v3. The L1C/L2A rule was committed together with its result (a290066), so git cannot show its order; the clock times in `docs/runs.md` were typed by hand. v2 was set aside after a spot check read by the AI labeller (0 of 23 decided points real loss; AI-read, not validation, `docs/runs.md` 19:00; the AI's loss labels were not tested against people: on the 20 calibration points the person answered "no" every time, so their kappa of 0.00 says nothing (`docs/ai_usage.md`)). The measured reason for v3's two-summer rule, written at 18:45 before any label: 1,678 of v2's 2,299 ha drop only in summer 2025, after the greenest summer of the series (median NDVI of Bostanlyk's 2018 tree land 0.496 in 2024, 0.432 in 2025; `docs/runs.md` 18:45). People's 21 blind controls inside v2 and outside v3 are scored in `results/validation.json` once labelled. v3 was not tuned on labels.
 
 | Parameter | Value | Why |
 |---|---|---|
@@ -151,9 +151,9 @@ The detection rule is not a trained model: it is fixed thresholds on spectral in
 |---|---|---|---|---|
 | Cloud Score+ S2_HARMONIZED V1 (Google) | Cloud and shadow score of every Sentinel-2 pixel | `pipeline/archa/gee/masks.py` | Pixels with `cs_cdf` < 0.60 are dropped before the summer median | Decide loss |
 | Dynamic World V1 (Google, WRI; deep-learning land cover) | Probability of trees, crops, built-up per 10 m pixel | `pipeline/archa/improved.py`, `tools/dw_trees_drop.py` | v3 rule: 2018 P(trees) ≥ 0.5 is one of three tree priors, P(crops) ≥ 0.5 excludes cropland, P(built) marks 2018 settlements; per site `dw_trees_drop` (shown only) | `dw_trees_drop` is in no rule and no accuracy number |
-| AlphaEarth Foundations Satellite Embedding V1 Annual (Google, Google DeepMind) | A 64-number summary of each 10 m pixel per year | `tools/embedding_change.py`, `tools/add_ai_evidence.py` | Per site `ai_change` = 1 − cosine similarity 2018 vs 2025; `ai_tier` = high when above the 99th percentile of 150 stable-forest control pixels of the same district (Bostanlyk 0.1347, Zaamin 0.3728; `results/ai_evidence_reference.json`) | Change, filter or rank the map; no label was used to set it |
+| AlphaEarth Foundations Satellite Embedding V1 Annual (Google, Google DeepMind) | A 64-number summary of each 10 m pixel per year | `tools/embedding_change.py`, `tools/add_ai_evidence.py` | Per site `ai_change` = 1 − cosine similarity 2018 vs 2025; `ai_tier` = high when above the 99th percentile of 150 control pixels of the same district (forest in 2018 by the NDVI rule, outside the baseline loss) (Bostanlyk 0.1347, Zaamin 0.3728; `results/ai_evidence_reference.json`) | Change, filter or rank the map; no label was used to set it |
 
-The tier rule was pre-registered in `docs/scoring_plan.md` (amendment 17, commit `6f25ab0`, 5 Dec 2026 22:49 UTC+5) before any human label inside v3 was read; amendment 17 also discloses that its author had seen how other cut-offs split the AI-read labels. Result: 122 of 226 sites, 72.37 ha, all in Bostanlyk (`results/patch_ai_evidence.csv`). In Zaamin's sparse juniper the embeddings vary a lot even without loss, so no Zaamin site reaches "high"; that does not mean those sites are wrong. **What "high" means:** an independent model also sees a change at this site. **What it does not mean:** that the loss is real. It is a second opinion, not validation; accuracy numbers come only from people's labels. People's precision inside each tier is a pre-registered secondary analysis (`labels/point_ai_tier.csv`, `results/validation.json` `v3_precision_by_ai_tier`). Two other AI uses stay outside every accuracy number: the AI labeller experiment and the AI-read thumbnails of the alert replay (section 7).
+The tier rule was pre-registered in `docs/scoring_plan.md` (amendment 17, commit `6f25ab0`, 5 Dec 2026 22:49 UTC+5) before any human label inside v3 was read; amendment 17 also discloses that its author had seen how other cut-offs split the AI-read labels. Result: 122 of 226 sites, 72.37 ha, all in Bostanlyk (`results/patch_ai_evidence.csv`). No Zaamin site reaches "high" because Zaamin's threshold (0.3728, against 0.1347 in Bostanlyk) is set by its own 150 control pixels, which change more than Bostanlyk's without an NDVI loss (`results/ai_control_pixels.csv`); the control pixels are forest only by the NDVI rule, which also takes in meadows, orchards and irrigated fields, and what they are on the ground was not checked. The low tier in Zaamin says nothing about those sites. **What "high" means:** a separately trained model, which never saw our NDVI rule, also sees a change at this site. **What it does not mean:** that the loss is real. It is a second opinion, not validation; accuracy numbers come only from people's labels. People's precision inside each tier is a pre-registered secondary analysis (`labels/point_ai_tier.csv`, `results/validation.json` `v3_precision_by_ai_tier`). Two other AI uses stay outside every accuracy number: the AI labeller experiment and the AI-read thumbnails of the alert replay (section 7).
 
 ### How we differ from the task's data list
 
@@ -190,7 +190,7 @@ Not used although named in the task: Landsat (except through Hansen), Sentinel-1
 3. Loss sample: 98 points in five strata (our loss, Hansen loss we missed, near-misses, stable woody, other; `labels/validation_loss_strata.csv`).
 4. Inside the maps: S6, 30 points in v2; S7, 30 points in v3 outside the tuning zone; S8, 30 points in v3 inside the tuning zone (Chimgan–Beldersay–Charvak, the task's first focus sub-zone). S8 enters only the precision of v3 and its own row; the baseline, v2 and Hansen, and every recall and F1, are estimated outside the tuning zone plus 500 m (`docs/scoring_plan.md`, amendment 18).
 5. Estimators: stratified (Stehman 2014) Precision, Recall, F1 with Wilson intervals, raw counts always next to them (`pipeline/archa/score.py`, `docs/scoring_plan.md`).
-6. Label sources are kept apart: the scorer recognises AI labels by the labeller's name, and the AI's label counts only where no person labelled the point.
+6. Label sources are kept apart: the scorer recognises AI labels by the labeller's name; an AI label counts only for points of S6 and S7 (inside v2 or v3) that no person labelled, never in S8, the loss sample S1–S5 or the map-independent sample (AI labels there are used only for the agreement figures).
 7. Before the human blind check, every decided label inside the maps was AI-read (strata S6 and S7). AI-read labels are reported only as an experiment, never as validation (see the numbers block).
 8. The human blind check of 82 points (61 inside v3 plus 21 controls in v2) uses neutral ids (`labels/blind_batch/`); the unblinding key's SHA-256 is in `docs/runs.md` 22:28. People label in Google Earth Pro and enter the labels through an offline form, `tools/label_form.html` (instructions in Russian: `docs/labelling_ru.md`), which writes the same CSV that the tally reads and never shows whether a point is inside the map.
 9. Rules for counting a point, including second readings of every "yes", were committed before any human label inside v3 was read (`docs/scoring_plan.md`).
@@ -205,7 +205,7 @@ Not used although named in the task: Landsat (except through Hansen), Sentinel-1
 - v3 cannot show a loss that first appears in summer 2025: the rule needs the drop in summer 2024 too. The 2 patches with `year` 2025 (0.48 ha) were already below the forest threshold in 2024 (patch-mean NDVI 0.312 and 0.307, `results/patch_series.csv`); their largest drop came in 2025.
 - A loss just before summer 2018 cannot always be told apart: the reference image pairs of several points start in 2017.
 - `natural_degradation` and the cause confidence are rule outputs with no independent check yet.
-- The OSM road file used for the construction hint (`data/osm/roads.geojson`, downloaded 5 Dec 19:03) is not in the repository; `tools/osm_roads.py` fetches today's OSM instead (section 6 C).
+- The OSM road file used for the construction hint (`data/osm/roads.geojson`, downloaded 5 Dec 19:03) is committed; a new download with `tools/osm_roads.py` reflects today's OSM and can change the construction share (section 6 C).
 
 ## 5. Dependencies and installation
 
@@ -247,7 +247,7 @@ python -m server --offline
 
 `python -m server --check` lists what the app found. Offline the server never calls Earth Engine: a tile that is not in the cache answers 204 and the map shows no picture there. Other settings: `ARCHA_PORT` (default 8010), `ARCHA_DATA_DIR` (default `data/`, only `data/aoi/` is read), `ARCHA_TILE_CACHE` (default `data/tiles`), optional `ARCHA_HIRES_TILES` with `ARCHA_HIRES_ATTRIBUTION` (your own high-resolution XYZ source, loaded by the browser, never cached). Way 2 renders our stored Earth Engine assets (`projects/<EE_PROJECT>/assets/archa/…`, written by C), not public collections; only the Hansen layer is computed from a public dataset. Without those assets in your project, use way 1. The built front end `web/dist` is committed on main after the final build (with `git add -f`; `.gitignore` keeps ignoring it for everyday work); to rebuild it (Node 20.19+ or 22.12+): `cd web; npm ci; npm run build`.
 
-**C. Recompute the maps (not re-run end to end from this README).** Needs an Earth Engine project (noncommercial). The assets costed in `docs/rasters.md` took about 58 EECU-hours on 5 Dec; a Community project has 150 a month. Each export command only queues batch tasks and returns: before the next group, wait until `earthengine --project your-project task list` shows them COMPLETED (hours).
+**C. Recompute the maps (not re-run end to end from this README).** Needs an Earth Engine project (noncommercial). The assets costed in `docs/rasters.md` took about 58 EECU-hours on 5 Dec; a Community project has 150 a month. Each export command only queues batch tasks and returns; `python -m archa.cli wait` blocks until every queued `archa_*` task is done (exit code 1 if one failed).
 
 ```powershell
 $env:EE_PROJECT = "your-project"; $env:PYTHONPATH = "pipeline"; earthengine authenticate
@@ -255,14 +255,16 @@ $env:EE_PROJECT = "your-project"; $env:PYTHONPATH = "pipeline"; earthengine auth
 python -m archa.cli level
 python -m archa.cli baseline --level L1C tuning bostanlyk zaamin
 python -m archa.cli patches --stage raster bostanlyk zaamin
-# 2. v2 rasters (the funnel's 2,299 ha; no CLI command, only the unattended chain calls it), v3 raster and patch tables; then wait
-python -c "from archa import aoi, cli, patches; cli.init_ee(); print([patches.export_improved_raster(n, aoi.district(n.capitalize())) for n in ('bostanlyk', 'zaamin')])"
+python -m archa.cli wait
+# 2. v2 rasters (the funnel's 2,299 ha), v3 raster and patch tables; then wait
+python -m archa.cli v2-export
 python -m archa.cli v3-export
+python -m archa.cli wait
 # 3. year, cause, priority, statistics; then the products of A
 python -m archa.cli process bostanlyk zaamin --forest --version v3
 ```
 
-Gaps: step 3 needs `data/osm/roads.geojson` (the 5 Dec OSM download, not in the repository); `python tools/osm_roads.py` fetches today's OSM, which can change `dist_road_m`, `cause_detail` and the 73 % construction share. `patches --stage table` builds only the v2 patch tables, which no v3 product reads. The forest GeoTIFFs and the Hansen comparison come from these assets through `tools/ee_exports/` (`docs/rasters.md`).
+Gaps: step 3 uses the committed `data/osm/roads.geojson` (the OSM download of 5 Dec 19:03; with it `archa process` reproduces `dist_road_m` of all 226 patches, `tests/test_reproduce.py`); `python tools/osm_roads.py` overwrites it with today's OSM unless given another output path, which can change `dist_road_m`, `cause_detail` and the 73 % construction share. `patches --stage table` builds only the v2 patch tables, which no v3 product reads. The forest GeoTIFFs and the Hansen comparison come from these assets through `tools/ee_exports/` (`docs/rasters.md`).
 
 **D. Notebook, offline from `results/` (no Earth Engine):** in the venv of A, `python -m pip install -r requirements-notebook.txt`, then
 `jupyter nbconvert --to notebook --execute --inplace notebooks/archa_results.ipynb` (or `jupyter notebook notebooks/archa_results.ipynb`).
@@ -309,15 +311,17 @@ Per component: [`docs/ai_usage.md`](docs/ai_usage.md).
 | `pipeline/archa/` | Earth Engine pipeline (`baseline`, `improved`, `patches`, `process`), scoring (`score.py`), cause groups (`causes.py`), CLI (`cli.py`) |
 | `server/`, `web/` | Local web app: FastAPI and React/MapLibre (`web/dist` prebuilt; start with `python -m server`) |
 | `tools/` | Exports, GeoTIFFs, headline numbers, accuracy report, blind batch and tally, morning update, AI evidence (Earth Engine), alerts, demo tile bundle, OSM roads |
+| `tools/ee_exports/` | Earth Engine read-back of the stored assets: forest / non-forest and NDVI-loss GeoTIFFs (`make_rasters.py`), Hansen comparison (`hansen_compare.py`, `write_hansen_md.py`), raster page (`write_readme.py`), EECU log (`ee_usage.py`, `ee_usage.json`, `probe.log`) |
 | `tests/` | Offline tests: scorer, products, headline, accuracy report, AI tier, alerts, morning update, statistics, demo bundle |
 | `notebooks/` | `archa_results.ipynb`: offline results notebook, committed with its outputs |
 | `labels/` | Sample designs, labels (people and AI, kept apart), map values at the points, blind batch |
 | `results/` | Every product and report |
 | `docs/` | Run log, scoring plan, AI usage, accuracy report, alerts, rasters, Hansen comparison, licences, labelling instructions, `known_events.csv` (the two news-reported wildfires) |
 | `data/aoi/` | OSM outlines of the districts and protected areas |
+| `data/osm/roads.geojson` | OpenStreetMap roads of 5 Dec 2026 (ODbL), input of `dist_road_m` |
 
 ## Licence and attribution
 
 - Code: MIT (`LICENSE`).
-- Our results in `results/`: CC BY 4.0, credit "Team Archa, Uzspace Hackathon 2026". The fields `district`, `protected_area`, `dist_road_m` and `cause_detail`, and `data/aoi/osm_aoi_2026-12-05.geojson` and `osm_places_2026-12-05.geojson`, are derived from OpenStreetMap and available under ODbL 1.0.
+- Our results in `results/`: CC BY 4.0, credit "Team Archa, Uzspace Hackathon 2026". The fields `district`, `protected_area`, `dist_road_m` and `cause_detail`, and `data/aoi/osm_aoi_2026-12-05.geojson`, `osm_places_2026-12-05.geojson` and `data/osm/roads.geojson`, are derived from OpenStreetMap and available under ODbL 1.0.
 - Third-party data keep their own licences: see [`docs/data_licences.md`](docs/data_licences.md) and the table above. Contains modified Copernicus Sentinel data (2018–2025). No Esri or Google imagery is included.

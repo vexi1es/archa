@@ -220,7 +220,7 @@ changes, but the remaining alerts still need a human look.
       "coverage": 1.0,                         // forest inside the footprint / district forest (0-1)
       "valid_share": 0.98,                     // clear / forest inside the footprint (0-1)
       "domain_ha": 12345.6, "scene_offset": -0.03,
-      "n_raw": 120, "truncated": false,        // polygons from Earth Engine; truncated at 3000
+      "n_raw": 3000, "truncated": true,        // polygons from Earth Engine; true when the list reached MAX_FEATURES (3000): the funnel below is then a lower bound
       "confirm_date": "2025-07-14", "confirm_scene_offset": -0.0038,   // null in single-date mode
       "land": "product_tree_land",             // "product_tree_land" (default) | "forest_ndvi" (--loose)
       "funnel": {                              // new sites (not touching v3) after each step; n and area_ha
