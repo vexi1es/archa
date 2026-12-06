@@ -142,8 +142,8 @@
   "source": "results/loss_patches.geojson cause_group, area / total"
  },
  "labels_person_points": {
-  "value": 0,
-  "text": "0",
+  "value": 33,
+  "text": "33",
   "source": "labels/ (rows whose labeller is a person, P- points)"
  },
  "labels_person_calibration_points": {
@@ -157,39 +157,93 @@
   "source": "labels/ (rows whose labeller is the AI labeller, P- points)"
  },
  "scored_labels_person": {
-  "value": 0,
-  "text": "0",
+  "value": 32,
+  "text": "32",
   "source": "results/validation.json label_source.person"
  },
  "scored_labels_ai": {
-  "value": 38,
-  "text": "38",
+  "value": 22,
+  "text": "22",
   "source": "results/validation.json label_source.ai"
  },
  "validation_state": {
-  "value": "pending_human",
-  "text": "Human blind validation of the map: scheduled for 6 Dec 07:00–08:30, 61 points inside the map plus 21 controls; the result replaces this line.",
-  "source": "no person label inside the map in results/validation.json"
+  "value": "human",
+  "text": "human blind labels",
+  "source": "results/validation.json / results/product_points.csv"
+ },
+ "v3_precision_human": {
+  "value": 0.9259,
+  "text": "preliminary precision 25/27 = 0.93, Wilson 95 % CI 0.77–0.98, n = 27 blind human points inside the map",
+  "source": "results/product_points.csv (person column), Wilson interval"
+ },
+ "v3_points_yes": {
+  "value": 25,
+  "text": "25",
+  "source": "results/product_points.csv, results/all_person_labels.csv"
+ },
+ "v3_points_no": {
+  "value": 2,
+  "text": "2",
+  "source": "results/product_points.csv, results/all_person_labels.csv"
+ },
+ "v3_points_unclear": {
+  "value": 0,
+  "text": "0",
+  "source": "results/product_points.csv, results/all_person_labels.csv"
+ },
+ "v3_points_yes_read_once": {
+  "value": 25,
+  "text": "25",
+  "source": "results/product_points.csv, results/all_person_labels.csv"
+ },
+ "v3_points_yes_read_twice": {
+  "value": 0,
+  "text": "0",
+  "source": "results/product_points.csv, results/all_person_labels.csv"
  },
  "requirement_50": {
   "value": "not_met",
-  "text": "Manual validation (the task asks for at least 50 points reporting precision, recall and F1): not met yet: 0 points so far. Points with a person's label in `labels/`: 0; decided inside the map: 0.",
+  "text": "Manual validation (the task asks for at least 50 points reporting precision, recall and F1): not met yet: 33 points so far. Points with a person's label in `labels/`: 33; decided inside the map: 27.",
   "source": "labels/ (person points), results/validation.json loss[v3] (docs/scoring_plan.md amendment 20)"
  },
  "human_v3_precision": {
-  "value": null,
-  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
-  "source": "results/validation.json loss[v3].precision"
+  "value": {
+   "value": 0.9259,
+   "k": 25,
+   "n": 27,
+   "lo": 0.7663,
+   "hi": 0.9794,
+   "status": "preliminary"
+  },
+  "text": "preliminary: 25 of 27 decided blind person points inside the map are real loss, Wilson 95 % 0.77–0.98 (the scorer still counts 13 AI-read labels inside the map, so its area estimate is withheld)",
+  "source": "results/validation_points.csv (rows labelled by a person, inside v3), Wilson interval"
  },
  "human_v3_points": {
-  "value": null,
-  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
-  "source": "human_v3_precision"
+  "value": {
+   "k": 25,
+   "n": 27,
+   "value": 0.9259,
+   "lo": 0.7663,
+   "hi": 0.9794,
+   "status": "preliminary",
+   "unit": "random point (10 m pixel) inside v3, read blind by a person"
+  },
+  "text": "25 of 27 points, Wilson 95 % 0.77–0.98",
+  "source": "human_v3_precision k and n; Wilson interval on the points (the area estimate is human_v3_precision.value)"
  },
  "human_v3_counts": {
-  "value": null,
-  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
-  "source": "results/validation_points.csv"
+  "value": {
+   "confirmed_loss": 25,
+   "false_alarm": 2,
+   "unclear": 0,
+   "missed_loss": 1,
+   "correct_no_loss": 4,
+   "controls_unclear": 1,
+   "yes_read_once": 25,
+   "yes_read_twice": 0
+  },
+  "text": "inside the map: 25 confirmed loss, 2 false alarms, 0 unclear; controls (inside v2, outside v3): 1 missed loss, 4 correct no-loss, 1 unclear; 'yes' read once 25, read twice 0",
+  "source": "results/validation_points.csv (person rows: v3 = 1 inside the map; S6 with v2 = 1, v3 = 0 = controls); results/product_points.csv and results/all_person_labels.csv (readings of each 'yes')"
  },
  "human_v3_recall": {
   "value": null,
@@ -227,19 +281,47 @@
   "source": "results/patch_ai_evidence.csv (ai_tier = low, sum of area)"
  },
  "ai_tier_person": {
-  "value": null,
-  "text": "pending: no decided person label in the high tier yet",
-  "source": "results/validation.json v3_precision_by_ai_tier.high"
+  "value": {
+   "k": 18,
+   "n": 18,
+   "value": 1.0,
+   "lo": 0.791,
+   "hi": 1.0,
+   "status": "measured",
+   "worst": 1.0,
+   "best": 1.0,
+   "uncertain": 0
+  },
+  "text": "people confirm 18 of 18 decided points in the high tier; AI evidence tier high: precision 1.0 [0.791, 1.0] (18 of 18 decided person labels; if unclear = no 1.0, if unclear = yes 1.0; measured)",
+  "source": "results/validation.json v3_precision_by_ai_tier.high (person labels only)"
  },
  "ai_tier_low_person": {
-  "value": null,
-  "text": "pending: no decided person label in the low tier yet",
-  "source": "results/validation.json v3_precision_by_ai_tier.low"
+  "value": {
+   "k": 7,
+   "n": 9,
+   "value": 0.8827,
+   "lo": 0.5456,
+   "hi": 0.9648,
+   "status": "n_too_small",
+   "worst": 0.8827,
+   "best": 0.8827,
+   "uncertain": 0
+  },
+  "text": "people confirm 7 of 9 decided points in the low tier; AI evidence tier low: precision 0.8827 [0.5456, 0.9648] (7 of 9 decided person labels; if unclear = no 0.8827, if unclear = yes 0.8827; n_too_small)",
+  "source": "results/validation.json v3_precision_by_ai_tier.low (person labels only)"
  },
  "false_alarm_example": {
-  "value": null,
-  "text": "pending: no decided label by a person inside the map yet (blind batch 6 Dec 07:00–08:30)",
-  "source": "results/validation_points.csv"
+  "value": {
+   "id": "ZAA-2024-0002",
+   "label": "no tree loss between 2018 and the latest image",
+   "point_id": "P-283",
+   "area_ha": 0.15,
+   "year": 2024,
+   "cause_label": "Clearing for construction (presumed)",
+   "rule": "largest v3 site containing a point that people counted 'no'"
+  },
+  "text": "ZAA-2024-0002 (0.15 ha): no tree loss between 2018 and the latest image",
+  "source": "results/validation_points.csv (person, false alarm) + results/loss_patches.geojson (largest site)"
  },
  "draw_area_counts": {
   "value": {
@@ -329,15 +411,15 @@
  },
  "ai_reviewer_v3": {
   "value": {
-   "k": 10,
-   "n": 23
+   "k": 4,
+   "n": 13
   },
-  "text": "10 of 23 decided points",
+  "text": "4 of 13 decided points",
   "source": "results/validation_points.csv (rows inside v3 whose counted label is the AI's)"
  },
  "ai_vs_person_loss_kappa": {
-  "value": 0.0,
-  "text": "0.00",
+  "value": 0.294,
+  "text": "0.29",
   "source": "results/validation.json agreement.ai_vs_people_loss"
  }
 }

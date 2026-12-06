@@ -1,0 +1,62 @@
+point_id,sample,zone,patch,patch_ha,cause_detail,priority,year,person,ai
+P-258,S6,Zaamin,ZAA-2021-0005,0.12,construction,Low,2021,,no
+P-282,S7,Zaamin,ZAA-2022-0002,0.26,construction,Low,2022,yes,yes
+P-283,S7,Zaamin,ZAA-2024-0002,0.15,construction,Low,2024,no,no
+P-284,S7,Zaamin,ZAA-2022-0001,0.36,logging,Low,2022,yes,no
+P-285,S7,Zaamin,ZAA-2021-0004,0.17,natural_degradation,Low,2021,,no
+P-286,S7,Zaamin,ZAA-2024-0004,0.11,construction,Low,2024,no,no
+P-287,S7,"Bostanlyk, outside the tuning zone",BOS-2022-0004,0.32,construction,High,2022,,no
+P-288,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0006,1.45,construction,High,2019,yes,yes
+P-289,S7,"Bostanlyk, outside the tuning zone",BOS-2020-0001,2.98,logging,Medium,2020,,unclear
+P-290,S7,"Bostanlyk, outside the tuning zone",BOS-2020-0001,2.98,logging,Medium,2020,,unclear
+P-291,S7,"Bostanlyk, outside the tuning zone",BOS-2024-0039,0.1,construction,High,2024,yes,unclear
+P-292,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0056,0.1,natural_degradation,Low,2021,,unclear
+P-293,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0014,0.4,construction,High,2021,yes,unclear
+P-294,S7,"Bostanlyk, outside the tuning zone",BOS-2020-0001,2.98,logging,Medium,2020,yes,yes
+P-295,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0015,0.58,construction,High,2019,,yes
+P-296,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0022,0.29,construction,Low,2019,,no
+P-297,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0035,0.19,logging,High,2021,yes,yes
+P-298,S7,"Bostanlyk, outside the tuning zone",BOS-2020-0001,2.98,logging,Medium,2020,,yes
+P-299,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0012,0.46,natural_degradation,Medium,2021,,no
+P-300,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0002,2.39,construction,Medium,2019,yes,yes
+P-301,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0003,1.83,construction,Medium,2019,,yes
+P-302,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0010,0.51,natural_degradation,Medium,2021,yes,no
+P-303,S7,"Bostanlyk, outside the tuning zone",BOS-2023-0005,0.27,logging,High,2023,,unclear
+P-304,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0006,1.45,construction,High,2019,,yes
+P-305,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0051,0.12,natural_degradation,Low,2021,,no
+P-306,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0003,1.83,construction,Medium,2019,yes,unclear
+P-307,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0021,0.28,construction,Low,2021,,no
+P-308,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0020,0.28,construction,Low,2021,,no
+P-309,S7,"Bostanlyk, outside the tuning zone",BOS-2022-0015,0.11,construction,Medium,2022,yes,unclear
+P-310,S7,"Bostanlyk, outside the tuning zone",BOS-2019-0005,1.62,construction,Medium,2019,yes,yes
+P-311,S7,"Bostanlyk, outside the tuning zone",BOS-2021-0010,0.51,natural_degradation,Medium,2021,,no
+P-312,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0001,5.01,construction,Medium,2021,yes,
+P-313,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0001,5.01,construction,Medium,2021,,
+P-314,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0039,0.13,logging,Low,2019,,
+P-315,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0012,0.83,construction,Medium,2019,,
+P-316,S8,"Bostanlyk, tuning zone (S8)",BOS-2023-0008,0.16,construction,High,2023,,
+P-317,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0001,8.84,construction,Medium,2019,yes,
+P-318,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0002,1.27,construction,High,2021,yes,
+P-319,S8,"Bostanlyk, tuning zone (S8)",BOS-2024-0001,2.81,logging,High,2024,yes,
+P-320,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0001,8.84,construction,Medium,2019,yes,
+P-321,S8,"Bostanlyk, tuning zone (S8)",BOS-2024-0007,0.45,construction,High,2024,,
+P-322,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0001,8.84,construction,Medium,2019,,
+P-323,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0003,1.18,construction,High,2021,,
+P-324,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0011,0.94,construction,Low,2019,yes,
+P-325,S8,"Bostanlyk, tuning zone (S8)",BOS-2022-0007,0.23,logging,Medium,2022,yes,
+P-326,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0006,0.92,logging,Low,2021,yes,
+P-327,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0007,0.79,construction,Medium,2021,,
+P-328,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0001,5.01,construction,Medium,2021,,
+P-329,S8,"Bostanlyk, tuning zone (S8)",BOS-2023-0001,2.98,construction,High,2023,,
+P-330,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0019,0.28,construction,Low,2021,yes,
+P-331,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0008,0.76,logging,Low,2021,yes,
+P-332,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0036,0.14,construction,Low,2019,,
+P-333,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0060,0.1,construction,Low,2021,yes,
+P-334,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0010,1.01,construction,Medium,2019,,
+P-335,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0001,8.84,construction,Medium,2019,,
+P-336,S8,"Bostanlyk, tuning zone (S8)",BOS-2023-0002,0.82,construction,High,2023,yes,
+P-337,S8,"Bostanlyk, tuning zone (S8)",BOS-2024-0001,2.81,logging,High,2024,,
+P-338,S8,"Bostanlyk, tuning zone (S8)",BOS-2024-0015,0.31,construction,High,2024,,
+P-339,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0014,0.7,construction,Low,2019,,
+P-340,S8,"Bostanlyk, tuning zone (S8)",BOS-2021-0001,5.01,construction,Medium,2021,,
+P-341,S8,"Bostanlyk, tuning zone (S8)",BOS-2019-0025,0.26,construction,Medium,2019,yes,
