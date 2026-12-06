@@ -6,7 +6,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { Button } from '@/components/ui/button';
 import { DUR, EASE_EXIT, EASE_OUT, exitDur } from '@/lib/motion';
 import { usePermalink } from '@/lib/permalink';
-import { usePassportId, useRoute } from '@/lib/route';
+import { usePassportId, useRoute, useRouteFallback } from '@/lib/route';
 import { afterFreshFrame, cn } from '@/lib/utils';
 import { useUi } from '@/store/ui';
 import MapPage from '@/views/MapPage';
@@ -48,6 +48,7 @@ export default function App() {
   }, [meta.data, init]);
   // map position, area, period and the open patch in the URL
   usePermalink(meta.data);
+  useRouteFallback();
   useEffect(() => preloadPages(), []);
 
   const onMap = route === 'map' && !passport;
@@ -56,8 +57,10 @@ export default function App() {
 
   return (
     <div className="flex h-dvh min-h-0 overflow-hidden bg-background max-lg:h-auto max-lg:min-h-dvh max-lg:flex-col max-lg:overflow-visible">
+      <SkipLink />
       <Sidebar />
-      <main className="relative min-h-0 min-w-0 flex-1">
+      {/* the skip link's target: focusable from code only, and no ring around the whole screen */}
+      <main id="content" tabIndex={-1} className="relative min-h-0 min-w-0 flex-1 outline-none">
         {/* The map stays mounted (and sized) under the other screens, so the camera and tiles survive.
             `inert` keeps it out of the tab order and away from screen readers meanwhile. */}
         <div inert={!onMap} className={cn('contents', !onMap && 'max-lg:hidden')}>
@@ -69,6 +72,26 @@ export default function App() {
       </main>
       <TourPlayer />
     </div>
+  );
+}
+
+/**
+ * "Skip to content" for keyboard users: hidden until focused, the first stop of the Tab order. The hash is the route
+ * here, so it must not follow "#content" (that would open the map): it moves focus to <main> instead, and the next
+ * Tab lands on the screen's first control (the map is `inert` under a page, so a page gets it).
+ */
+function SkipLink() {
+  return (
+    <a
+      href="#content"
+      onClick={(e) => {
+        e.preventDefault();
+        document.getElementById('content')?.focus();
+      }}
+      className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:inline-flex focus:h-9 focus:items-center focus:rounded-full focus:bg-accent focus:px-4 focus:text-body focus:font-semibold focus:text-ink focus:outline-2 focus:outline-offset-2 focus:outline-on-forest"
+    >
+      Skip to content
+    </a>
   );
 }
 

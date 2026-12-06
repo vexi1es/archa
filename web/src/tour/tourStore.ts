@@ -1,9 +1,16 @@
+// Tour mode state: the steps of /tour.json (or /<name>.json), where we are, and the pause. The clock and the
+// camera live in TourPlayer. Grammar and schema: NIGHT/tour_contract.md.
+// `from` is the view before the tour started (the Map screen's full link incl. camera, else the route): every exit
+// (Esc, Close, the end) cleans up (resetToBase) and TourPlayer then goes back to it, so a presenter who stops the
+// tour gets their screen back. Variants come from /api/tour/state; without that endpoint, from people's tally in
+// /api/validation and /api/validation/people (the numbers the Validation screen shows), so captions fill themselves
+// once people's labels arrive.
+import { create } from 'zustand';
+import type { Validation } from '@/api/types';
+import { currentHash } from '@/lib/permalink';
 import { useMapStore } from '@/map/mapRef';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
-// Tour mode state: the steps of /tour.json (or /<name>.json), where we are, and the pause. The clock and the
-// camera live in TourPlayer. Grammar and schema: NIGHT/tour_contract.md.
-import { create } from 'zustand';
 
 export interface TourStep {
   id: string;
@@ -38,6 +45,8 @@ interface TourState {
   /** bumped on every (re)start of a step, so the player restarts its clock even on the same index */
   run: number;
   error: string | null;
+  /** the hash to go back to when the tour ends; null when there is nothing to restore */
+  from: string | null;
   start(name?: string, index?: number): Promise<void>;
   stop(): void;
   go(index: number): void;
@@ -62,8 +71,10 @@ function spotsOf(s: TourStep & { overlay?: unknown }): TourStep['spot'] {
 }
 
 type Variant = { url?: string; caption?: string; skip?: boolean; ms?: number };
+type TourServerState = { human?: boolean; false_alarm?: string | null; values?: Record<string, string> };
+
 /** Picks each step's variant and fills {false_alarm} (the server's rule-chosen site); unusable result -> pending. */
-function applyVariants(steps: unknown[], state: { human?: boolean; false_alarm?: string | null; values?: Record<string, string> }): unknown[] {
+function applyVariants(steps: unknown[], state: TourServerState): unknown[] {
   const vals = state.values ?? {};
   // a people's or headline number the server cannot fill yet: that text must not be shown
   const unfilled = (t?: string) =>
@@ -127,6 +138,62 @@ function clean(t: unknown): Tour {
   return { version: Number(raw.version) || 1, title: raw.title, steps };
 }
 
+const pct = (x: number) => Math.round(x * 100);
+const int = (x: number) => x.toLocaleString('en-US');
+
+/**
+ * People's tally inside the map, as the Validation screen reads it (state B): v3 precision when people labelled
+ * points (labels.person > 0 or people.state "human"), else the five-way count; null before any label by people.
+ */
+export function peopleTally(v: unknown, p: unknown): { k: string; n: string; p: string; lo: string; hi: string; ci: string } | null {
+  const val = (v && typeof v === 'object' ? v : {}) as Partial<Validation>;
+  const ppl = (p && typeof p === 'object' ? p : {}) as { state?: string; five?: { yes?: unknown; no?: unknown } | null };
+  const rows = Array.isArray(val.loss) ? val.loss : [];
+  const prec = (rows.find((r) => r?.version === 'v3') ?? rows.find((r) => r?.version === 'improved'))?.precision;
+  if (!((prec?.labels?.person ?? 0) > 0 || ppl.state === 'human')) return null;
+  const out = { k: '', n: '', p: '', lo: '', hi: '', ci: '' };
+  if (prec && typeof prec.k === 'number' && typeof prec.n === 'number' && prec.n > 0) {
+    out.k = int(prec.k);
+    out.n = int(prec.n);
+    if (typeof prec.value === 'number') out.p = `${pct(prec.value)}%`;
+    if (typeof prec.lo === 'number' && typeof prec.hi === 'number') {
+      out.lo = `${pct(prec.lo)}%`;
+      out.hi = `${pct(prec.hi)}%`;
+      out.ci = `${pct(prec.lo)}–${pct(prec.hi)}%`;
+    }
+  } else if (ppl.five && typeof ppl.five.yes === 'number' && typeof ppl.five.no === 'number' && ppl.five.yes + ppl.five.no > 0) {
+    out.k = int(ppl.five.yes);
+    out.n = int(ppl.five.yes + ppl.five.no);
+  }
+  return out.k ? out : null;
+}
+
+/** Without /api/tour/state: `human` and the {human.*} / {val.*} values from the validation answers. */
+async function stateFromValidation(): Promise<TourServerState> {
+  try {
+    const get = (u: string) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null));
+    const [v, p] = await Promise.all([get('/api/validation'), get('/api/validation/people')]);
+    const t = peopleTally(v, p);
+    if (!t) return {};
+    const values: Record<string, string> = {};
+    for (const [k, x] of Object.entries(t)) {
+      if (!x) continue;
+      values[`human.${k}`] = x;
+      values[`val.${k}`] = x;
+    }
+    return { human: true, values };
+  } catch {
+    return {};
+  }
+}
+
+/** The view to come back to: on the Map screen its whole state (area, years, layer, site, swipe, 3D, camera). */
+function viewNow(): string {
+  const h = window.location.hash;
+  const page = h.replace(/^#\/?/, '').split('?')[0].replace(/\/.*$/, '') || 'map';
+  return page === 'map' ? currentHash() : h || '#/map';
+}
+
 /** Esc or Exit mid-tour: back to a clean base view (no 3D, swipe, dim, panels or tour-opened card). */
 function resetToBase(): void {
   if (!useTour.getState().active) return;
@@ -151,25 +218,29 @@ export const useTour = create<TourState>()((set, get) => ({
   paused: false,
   run: 0,
   error: null,
+  from: null,
   start: async (name = 'tour', index = 0) => {
+    // taken at the press, before the fetches; a restart while playing keeps the first one
+    const from = get().active ? get().from : viewNow();
     try {
       const file = /^[\w-]+$/.test(name) ? name : 'tour';
       const r = await fetch(`/${file}.json`, { cache: 'no-store' });
       if (!r.ok) throw new Error(`/${file}.json: ${r.status}`);
       const raw = (await r.json()) as { steps?: unknown[] };
       // variants: `result` once people's labels are in, else `pending`; `skip` drops a step (contract v2)
-      let state: { human?: boolean; false_alarm?: string | null; values?: Record<string, string> } = {};
+      let state: TourServerState | null = null;
       try {
         const sr = await fetch('/api/tour/state', { cache: 'no-store' });
         if (sr.ok) state = await sr.json();
       } catch {
-        // no state: the pending variants, which are true tonight
+        // no state endpoint: read people's tally from the validation answers below
       }
+      state ??= await stateFromValidation();
       raw.steps = applyVariants(raw.steps ?? [], state);
       const tour = clean(raw);
       if (!tour.steps.length) throw new Error('the tour has no steps');
       set({ values: state.values ?? {} });
-      set({ active: true, tour, index: Math.min(Math.max(0, index), tour.steps.length - 1), paused: false, run: get().run + 1, error: null });
+      set({ active: true, tour, index: Math.min(Math.max(0, index), tour.steps.length - 1), paused: false, run: get().run + 1, error: null, from });
     } catch (e) {
       set({ active: false, error: e instanceof Error ? e.message : String(e) });
     }

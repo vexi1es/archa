@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { formatArea } from '@/lib/format';
 import { bboxPolygon, polygonAreaHa, type BBox } from '@/lib/geo';
 import { areaLabel, featureNames } from '@/lib/select';
 import { cn } from '@/lib/utils';
@@ -26,6 +25,16 @@ import { useUi } from '@/store/ui';
 
 const ALL = 'all';
 const CUSTOM = 'custom';
+
+/**
+ * A drawn shape's size in km², rounded to 2 significant digits ("≈ 4,000 km²", "≈ 0.42 km²"): never hectares
+ * with 2 decimals, which read like a loss figure (lead decision 1, critic CR-19).
+ */
+function shapeSize(ha: number): string {
+  const km2 = ha / 100;
+  if (!Number.isFinite(km2) || km2 <= 0) return '—';
+  return `≈ ${Number(km2.toPrecision(2)).toLocaleString('en-US', { maximumFractionDigits: 3 })} km²`;
+}
 
 /** Draw / Map view: quiet paper buttons; the one in use takes a Signal Lime tint, like the drawn area's lime line. */
 const TOOL =
@@ -159,7 +168,7 @@ export function AreaPicker({ compact = false }: { compact?: boolean }) {
           <span className="line min-w-0 flex-1">
             {areaLabel(custom)}:{' '}
             <span className="num font-medium text-ink">
-              {formatArea(polygonAreaHa(custom.type === 'polygon' ? custom.geometry : bboxPolygon(custom.bbox)))}
+              {shapeSize(polygonAreaHa(custom.type === 'polygon' ? custom.geometry : bboxPolygon(custom.bbox)))}
             </span>
           </span>
           <Button

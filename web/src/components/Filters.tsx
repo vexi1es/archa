@@ -20,13 +20,13 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
   return (
     <div className="mt-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id={labelId} className="caps text-forest">
+        <h3 id={labelId} className="text-body font-semibold text-ink">
           Loss years
         </h3>
         {/* the brief's form on one line: "Loss years 2021–2025 (summers 2020→2025)" */}
-        <span className="num line text-[13.5px] font-semibold text-ink" aria-live="polite">
+        <span className="num line text-body font-semibold text-ink" aria-live="polite">
           {formatPeriod(period)}{' '}
-          <span className="text-[12px] font-normal text-ink-3">(summers {formatSummers(period)})</span>
+          <span className="text-caption font-normal text-ink-3">(summers {formatSummers(period)})</span>
         </span>
       </div>
       <Slider.Root
@@ -59,7 +59,7 @@ export function PeriodFilter({ years, idPrefix = 'filters' }: { years: readonly 
           <span
             key={y}
             className={cn(
-              'num absolute top-0 -translate-x-1/2 text-[11px] transition-colors duration-(--duration-hover)',
+              'num absolute top-0 -translate-x-1/2 text-caption transition-colors duration-(--duration-hover)',
               y >= period.from && y <= period.to ? 'font-semibold text-ink-2' : 'text-ink-3/60',
             )}
             style={{ left: `${((y - min) / span) * 100}%` }}
@@ -78,7 +78,7 @@ export function CauseFilter({ idPrefix = 'filters' }: { idPrefix?: string }) {
   const labelId = `${idPrefix}-cause-label`;
   return (
     <div className="mt-5">
-      <h3 id={labelId} className="caps text-forest">
+      <h3 id={labelId} className="text-body font-semibold text-ink">
         Presumed cause
       </h3>
       <div role="group" aria-labelledby={labelId} className="mt-1.5 -mx-2 flex flex-col">
@@ -105,7 +105,7 @@ export function CauseFilter({ idPrefix = 'filters' }: { idPrefix?: string }) {
                 {on ? <Check className="size-3" strokeWidth={3.25} /> : null}
               </span>
               <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color, opacity: on ? 1 : 0.4 }} aria-hidden />
-              <span className={cn('line text-[13.5px] font-semibold', on ? 'text-ink' : 'text-ink-3')}>{s.label}</span>
+              <span className={cn('line text-body font-semibold', on ? 'text-ink' : 'text-ink-3')}>{s.label}</span>
             </button>
           );
         })}

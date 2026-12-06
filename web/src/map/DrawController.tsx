@@ -9,19 +9,25 @@
 //   4. `drawing` turns false, the effect cleans up: terra-draw stops and removes its own layers.
 //      From then on MapView draws the area (outline + dimmed outside), not terra-draw.
 // Esc or "Cancel" calls finishDrawing(null): the previous area stays.
+// The hint is a note in MapChrome's note stack ([data-map-notes], under the layer tabs); while it is there the
+// other notes hide (ONLY_NOTE below), so it is the only one. Without the stack it keeps its old spot under the tabs.
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { Pencil } from 'lucide-react';
 import type * as GeoJSON from 'geojson';
 import { TerraDraw, TerraDrawPolygonMode, ValidateNotSelfIntersecting } from 'terra-draw';
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { DUR, EASE_OUT } from '@/lib/motion';
-import { useMapInstance } from '@/map/mapRef';
+import { DUR, EASE_EXIT, EASE_OUT } from '@/lib/motion';
+import { cn } from '@/lib/utils';
+import { useMapInstance, useMapNotesNode } from '@/map/mapRef';
 import { useUi } from '@/store/ui';
 
 const LIME = '#C8F36A';
 const OBSIDIAN = '#0B0D0C';
+/** While drawing, the hint is the only note in the stack (SPEC §4 C1): the other notes are hidden, not unmounted. */
+const ONLY_NOTE = '[data-map-notes]:has(> [data-map-note="draw"]) > :not([data-map-note="draw"]) { display: none; }';
 
 export function DrawController() {
   const map = useMapInstance();
@@ -87,28 +93,44 @@ export function DrawController() {
     };
   }, [map, drawing, finishDrawing]);
 
-  return (
+  const notes = useMapNotesNode();
+  const hint = (
     <AnimatePresence>
       {drawing ? (
         <motion.div
           key="draw-hint"
-          initial={{ opacity: 0, y: -8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: DUR.panel, ease: EASE_OUT }}
+          data-map-note="draw"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: DUR.small, ease: EASE_OUT } }}
+          exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
           role="status"
           aria-label="Drawing an area"
-          className="absolute top-[60px] left-1/2 z-20 flex w-max max-w-[calc(100%-7rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-forest/30 bg-paper/95 py-1.5 pr-1.5 pl-4 shadow-[0_12px_32px_-14px_rgb(11_13_12/0.5)] backdrop-blur"
+          className={cn(
+            // as wide as the stack allows (360 px); the sentence wraps to a second line rather than run under the rail
+            'pointer-events-auto flex min-h-7 w-fit max-w-full items-center gap-1.5 rounded-lg border border-ink/10 bg-paper/94 py-1 pr-0.5 pl-2.5 text-[12px] leading-4 font-medium tracking-[0.01em] text-ink-2 shadow-[0_1px_2px_rgb(11_13_12/0.06),0_4px_12px_rgb(11_13_12/0.08)]',
+            !notes && 'absolute top-[60px] left-1/2 z-20 max-w-[min(420px,calc(100%-7rem))] -translate-x-1/2',
+          )}
         >
-          <span className="size-2.5 shrink-0 animate-pulse rounded-full bg-signal ring-2 ring-ink/80 motion-reduce:animate-none" aria-hidden />
-          <p className="line min-w-0 text-[13px] leading-5 text-ink">
-            Click to add corners, close on the first one or press <kbd className="num font-semibold text-forest">Enter</kbd>
+          <Pencil className="size-3.5 shrink-0 text-forest" aria-hidden />
+          <p className="min-w-0 text-ink">
+            Click to add corners. Click the first corner or press <kbd className="num font-semibold text-forest">Enter</kbd> to
+            finish.
           </p>
-          <Button variant="outline" size="sm" onClick={() => finishDrawing(null)} className="shrink-0 rounded-full bg-paper">
-            Cancel <kbd className="num ml-1 text-[11px] text-ink-3">Esc</kbd>
-          </Button>
+          <button
+            type="button"
+            onClick={() => finishDrawing(null)}
+            className="ml-1 flex h-6 shrink-0 items-center gap-1 rounded-md px-2 font-semibold text-ink transition-colors duration-[120ms] ease-out hover:bg-ink/6"
+          >
+            Cancel <kbd className="num font-medium text-ink-3">Esc</kbd>
+          </button>
         </motion.div>
       ) : null}
     </AnimatePresence>
+  );
+  return (
+    <>
+      <style>{ONLY_NOTE}</style>
+      {notes ? createPortal(hint, notes) : hint}
+    </>
   );
 }

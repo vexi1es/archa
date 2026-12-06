@@ -65,7 +65,11 @@ export const isYearLegend = (items: readonly LegendItem[]) =>
  * server does send always wins.
  */
 const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: LegendItem[] }[] = [
-  { test: /^forest_/, kind: 'categorical', items: [{ value: '1', color: '#1D4738', label: 'Summer NDVI ≥ 0.45 (task minimum, not only forest)' }] },
+  {
+    test: /^forest_/,
+    kind: 'categorical',
+    items: [{ value: '1', color: '#1D4738', label: "Green in summer (NDVI ≥ 0.45): the task's minimum, includes meadows" }],
+  },
   {
     test: /^dndvi_/,
     kind: 'gradient',
@@ -75,10 +79,10 @@ const FALLBACK_LEGENDS: { test: RegExp; kind: LayerInfo['legend_kind']; items: L
       { value: '0.3', color: '#1A9850', label: '≥ +0.30' },
     ],
   },
-  { test: /^loss_v3/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Forest lost, held two summers (the map)' }] },
-  { test: /^loss_improved/, kind: 'categorical', items: [{ value: '1', color: '#E8A33D', label: 'Woody land, one summer (v2)' }] },
-  { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#87938B', label: 'NDVI drop ≥ 0.15 (task baseline)' }] },
-  { test: /^hansen/, kind: 'categorical', items: [{ value: '1', color: '#E8590C', label: 'Hansen GFC loss, years 2019–2025' }] },
+  { test: /^loss_v3/, kind: 'categorical', items: [{ value: '1', color: '#C8F36A', label: 'Bare for two summers (the map)' }] },
+  { test: /^loss_improved/, kind: 'categorical', items: [{ value: '1', color: '#E8A33D', label: 'Woody land, one summer (v2, set aside)' }] },
+  { test: /^loss_/, kind: 'categorical', items: [{ value: '1', color: '#87938B', label: 'Greenness drop ≥ 0.15 (task baseline)' }] },
+  { test: /^hansen/, kind: 'categorical', items: [{ value: '1', color: '#E8590C', label: 'Hansen loss (world map)' }] },
 ];
 
 /** The legend to show for a layer: the server's, else the fallback above; `gradient` draws a continuous ramp. */
@@ -92,15 +96,39 @@ export function layerLegend(l: LayerInfo): { items: LegendItem[]; kind: LayerInf
   return f ? { items: f.items, kind: f.kind } : { items: [], kind: 'categorical' };
 }
 
-/** Short names for the map tabs; the full title stays in the tab's tooltip and the legend. */
+/** Short names for the map tabs (lead DECISIONS §4); the full title stays in the tab's tooltip and the legend.
+ *  The `layer=` ids in links never change (the tour uses them). */
 export function shortLayerLabel(id: string): string | null {
-  if (id.startsWith('forest_')) return 'Forest';
-  if (id.startsWith('dndvi')) return 'NDVI Δ';
-  if (id === 'loss_v3') return 'Loss';
-  if (id === 'loss_improved') return 'v2';
-  if (id.startsWith('loss_')) return 'Baseline';
-  if (id.startsWith('hansen')) return 'Hansen';
+  if (id.startsWith('forest_')) return 'Green cover';
+  if (id.startsWith('dndvi')) return 'NDVI change';
+  if (id === 'loss_v3') return 'Loss map';
+  if (id === 'loss_improved') return 'One summer (v2, set aside)';
+  if (id.startsWith('loss_')) return 'Greenness drop (task baseline)';
+  if (id.startsWith('hansen')) return 'Hansen loss';
   return null;
+}
+
+/** One plain sentence per layer for the tab's tooltip (lead DECISIONS §4); null = use layerTitle(). */
+export function layerTooltip(id: string): string | null {
+  if (id.startsWith('forest_')) return "Summer NDVI ≥ 0.45, the task's minimum forest mask. Includes meadows and fields, so it is not a forest map.";
+  if (id.startsWith('dndvi')) return 'Change in greenness (NDVI), summer 2018→2025.';
+  if (id === 'loss_v3') return 'Bare for two summers: forest in 2018, not forest in 2024 or 2025. This is the map.';
+  if (id === 'loss_improved') return V2_TITLE;
+  if (id.startsWith('loss_')) return "The task's baseline: summer NDVI ≥ 0.45 in 2018 and a drop of ≥ 0.15 by 2025.";
+  if (id.startsWith('hansen')) return 'Hansen Global Forest Change, loss 2019–2025: a world map built for dense forest.';
+  return null;
+}
+
+/** The v2 layer in words a person measured (team amendment 19: never "mostly false alarms"). */
+const V2_TITLE = 'Candidates on woody land (v2), set aside: 1,678 of 2,299 ha drop only in summer 2025.';
+
+/** A layer's title for the legend and tooltips: the server's, without the "(product)" tag; the NDVI ≥ 0.45
+ *  mask called green cover (it is not a forest map); the v2 layer as V2_TITLE. */
+export function layerTitle(l: Pick<LayerInfo, 'id' | 'title'>): string {
+  if (l.id === 'loss_improved') return V2_TITLE;
+  const t = l.title.replace(/\s*\(product\)\s*/i, ' ').trim();
+  const year = /^forest_(\d{4})$/.exec(l.id)?.[1];
+  return year ? `Green cover ${year}` : t;
 }
 
 /** Overlay opacity over the true-colour background, by layer kind. */

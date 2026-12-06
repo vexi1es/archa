@@ -1,9 +1,11 @@
 // Validation screen. Two states, both driven only by the server (GET /api/validation, /api/validation/people,
 // /api/headline):
 //   A. no label by people inside the map yet: the scheduled blind check, its protocol, what people have labelled
-//      so far; the AI reviewer's reading appears only in its own section, "AI reviewer experiment, not validation";
-//   B. people's labels inside the map: "k of n sites confirmed by people", precision with its interval and counts,
-//      recall and F1, zones, the pre-registered AI-evidence tiers, the forest mask, Hansen, year agreement.
+//      so far (a count still at zero reads "—" and "waiting for labels", never a big 0); the AI reviewer's reading
+//      appears only in its own section, "AI reviewer experiment, not validation";
+//   B. people's labels inside the map: "k of n points confirmed by people", precision with its interval and counts,
+//      recall and F1, zones, the pre-registered AI-evidence tiers, the forest mask, Hansen, year agreement. Every
+//      rate reads "k/n = 0.xx [lo, hi]" with its 95% interval (figures.tsx).
 import type { ReactNode } from 'react';
 import { RotateCw } from 'lucide-react';
 import { useValidation } from '@/api/client';
@@ -13,22 +15,22 @@ import { Sketch } from '@/components/sketch';
 import { Button } from '@/components/ui/button';
 import { CommandBlock } from '@/components/validation/CommandBlock';
 import {
-  CountTiles,
-  Count,
-  Figure,
   aiRead,
+  Count,
+  CountTiles,
+  Figure,
   Inline,
   ok,
   Panel,
   PinKey,
   PinRow,
+  Rate,
   Rows,
-  StepFlow,
   dec,
   type PinState,
 } from '@/components/validation/figures';
 import { Limitations } from '@/components/validation/Limitations';
-import { FinePrint, PageSection, PageShell, Reveal } from '@/components/validation/PageShell';
+import { FinePrint, PageSection, PageShell, Reveal, TYPE } from '@/components/validation/PageShell';
 import {
   docHref,
   fixText,
@@ -38,10 +40,18 @@ import {
   type People,
   type ValidationFull,
 } from '@/components/validation/pagesApi';
+import { formatHa } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const LINK =
   'font-semibold text-ink underline decoration-satellite underline-offset-4 transition-colors duration-(--duration-hover) hover:decoration-forest';
+
+/** Header art, 96 px (SPEC §2.6). */
+const HEADER_ART = <Sketch name="target" size={96} className="size-24" />;
+/** The "What can still fool it" art, 64 px, inside the heading row. */
+const LIMITS_ART = <Sketch name="presumed" size={64} className="size-16" />;
+/** The strong AI-evidence tier: a lime bar at the left edge instead of a dark fill (SPEC §4 G). */
+const STRONG = 'shadow-[inset_4px_0_0_var(--color-signal)]';
 
 type LossRow = ValidationFull['loss'][number];
 const v3Of = (v: ValidationFull): LossRow | undefined =>
@@ -54,6 +64,18 @@ function humanInMap(v: ValidationFull, p: People | undefined): boolean {
   return (labels?.labels?.person ?? 0) > 0 || p?.state === 'human';
 }
 
+/** "6 Dec" from the server → "6 Dec 2026" (BRIEF §8: dates with the year). */
+function withYear(day: string): string {
+  return /^\d{1,2} [A-Z][a-z]{2}$/.test(day.trim()) ? `${day.trim()} ${new Date().getFullYear()}` : day;
+}
+
+/** The caption under a count that is still zero before people label: "waiting for labels (07:00–08:30)". */
+function waitingFor(p: People | undefined): string {
+  const s = p?.schedule;
+  // word joiners keep "07:00–08:30" on one line
+  return s ? `waiting for labels (${s.start}⁠–⁠${s.end})` : 'waiting for labels';
+}
+
 export default function ValidationPage() {
   const q = useValidation();
   const people = usePeople();
@@ -62,21 +84,21 @@ export default function ValidationPage() {
 
   if (!v && q.isError && !q.isFetching) {
     return (
-      <PageShell title="Validation">
+      <PageShell crumb="Validation" title="Validation">
         <ErrorState title="Couldn't load the validation results" error={q.error} onRetry={() => void q.refetch()} />
       </PageShell>
     );
   }
   if (!v || people.isPending) {
     return (
-      <PageShell title="Validation">
+      <PageShell crumb="Validation" title="Validation">
         <LoadingState rows={6} label="Loading the validation results" />
       </PageShell>
     );
   }
   if (!Array.isArray(v.loss)) {
     return (
-      <PageShell title="Validation">
+      <PageShell crumb="Validation" title="Validation">
         <EmptyState
           title="No validation results"
           reason="The server returned an empty validation file for this run."
@@ -98,22 +120,23 @@ export default function ValidationPage() {
 
 function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Headline | undefined }) {
   const s = p?.schedule ?? null;
-  const title = 'People are checking the map blind';
   return (
     <PageShell
-      title={title}
+      crumb="Validation"
+      title="Blind check by people: not scored yet"
       lead={
         s ? (
           <p>
-            People are checking <Num>{s.in_map + s.controls}</Num> points blind: <Num>{s.in_map}</Num> random points inside
-            the map and <Num>{s.controls}</Num> controls outside it. The result replaces this block when the count is done;
-            until then Archa claims no accuracy of its own.
+            Scheduled for {withYear(s.day)}, <Num>{s.start}</Num>–<Num>{s.end}</Num>: <Num>{s.in_map + s.controls}</Num>{' '}
+            points labelled blind, <Num>{s.in_map}</Num> random points inside the map and <Num>{s.controls}</Num> control
+            points outside it. The result replaces this block when the count is done; until then Archa claims no accuracy
+            of its own.
           </p>
         ) : (
           <p>No label by people inside the map yet. Until there is one, Archa claims no accuracy of its own.</p>
         )
       }
-      aside={<Sketch name="target" size={220} className="size-[172px] 2xl:size-[208px]" />}
+      aside={HEADER_ART}
       finePrint={<SourceLine />}
     >
       {s ? (
@@ -121,7 +144,7 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
           <div className="grid gap-8 lg:@4xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] lg:@4xl:gap-12">
             <div className="min-w-0">
               {/* holds the place of the big "k of n points" number until people's labels are in */}
-              <p data-tour="validation-number" className="text-[15px] font-bold text-ink">
+              <p data-tour="validation-number" className={cn('font-semibold text-ink', TYPE.body)}>
                 <Num>{s.in_map}</Num> points inside the map
               </p>
               <PinRow
@@ -133,13 +156,13 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-ink">
-                <Num>{s.controls}</Num> controls
+              <p className={cn('font-semibold text-ink', TYPE.body)}>
+                <Num>{s.controls}</Num> control points
               </p>
               <PinRow className="mt-3" columns={7} muted pins={Array(s.controls).fill('open')} label={`${s.controls} control points`} />
             </div>
           </div>
-          <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
+          <p className={cn('mt-4 flex flex-wrap gap-x-6 gap-y-2 text-ink-3', TYPE.small)}>
             <PinKey state="open">waiting for a label</PinKey>
             <PinKey state="yes">loss confirmed by people</PinKey>
             <PinKey state="no">no loss</PinKey>
@@ -153,17 +176,17 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
       </PageSection>
 
       <PageSection title="Labelled by people so far">
-        <SoFar v={v} h={h} />
+        <SoFar v={v} p={p} h={h} />
       </PageSection>
 
-      <PageSection title="Written down before the labels: does AI evidence predict real loss?">
+      <PageSection title="Written down before the labels: is strong AI evidence more often real loss?">
         <TierPlan v={v} p={p} />
       </PageSection>
 
       <AiExperiment v={v} />
 
-      <PageSection title="What can still fool it" aside={<Sketch name="presumed" size={96} className="size-20 2xl:size-24" />}>
-        <Limitations items={limits(v)} />
+      <PageSection title="What can still fool it" aside={LIMITS_ART}>
+        <Limitations items={limits(v)} notes={technicalNotes(v)} />
       </PageSection>
 
       <PageSection title="Anyone can repeat it">
@@ -173,38 +196,33 @@ function StateA({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
   );
 }
 
+/** "How the check works" as a short numbered list (critic CR-26: no connector lines, no numbered cards). */
 function Protocol({ v, p }: { v: ValidationFull; p: People | undefined }) {
   const s = p?.schedule;
   const rules = p?.committed?.rules;
   const tier = p?.committed?.ai_tier;
   void v;
-  return (
-    <StepFlow
-      steps={[
+  const steps: { title: string; body: ReactNode }[] = [
         {
-          icon: 'pixels',
           title: 'Random points',
           body: s ? (
             <>
               <Num>{s.in_map}</Num> random 10 m pixels inside the map, drawn by a seeded script, plus <Num>{s.controls}</Num>{' '}
-              controls outside it.
+              control points outside it.
             </>
           ) : (
-            'Random 10 m pixels inside the map, drawn by a seeded script, plus controls outside it.'
+            'Random 10 m pixels inside the map, drawn by a seeded script, plus control points outside it.'
           ),
         },
         {
-          icon: 'blurry',
           title: 'Blind',
-          body: 'Labellers see neutral ids and dated imagery only. Not the map, not which points are inside it.',
+          body: 'Labellers see neutral ids and dated satellite pictures only. Not the map, not which points are inside it.',
         },
         {
-          icon: 'field',
           title: 'A second reader',
           body: 'Every "yes" is read again, blind, by another person. If the two disagree, the point counts as unclear.',
         },
         {
-          icon: 'code',
           title: 'Rules first',
           body: rules ? (
             <>
@@ -212,7 +230,7 @@ function Protocol({ v, p }: { v: ValidationFull; p: People | undefined }) {
               <a href={docHref('scoring_plan')} target="_blank" rel="noreferrer" className={LINK}>
                 the scoring plan
               </a>{' '}
-              on {rules.day}, <Num>{rules.time}</Num>
+              on {withYear(rules.day)}, <Num>{rules.time}</Num>
               {tier ? (
                 <>
                   , the AI tier at <Num>{tier.time}</Num>
@@ -224,33 +242,48 @@ function Protocol({ v, p }: { v: ValidationFull; p: People | undefined }) {
             "Counting rules committed in the scoring plan before any person's label inside the map was read."
           ),
         },
-      ]}
-    />
+  ];
+  return (
+    <Panel>
+      <ol className="flex flex-col gap-3">
+        {steps.map((st, i) => (
+          <li key={st.title} className={cn('flex min-w-0 gap-3 text-ink-2', TYPE.body)}>
+            <span aria-hidden className="w-4 shrink-0 font-semibold text-ink-3">
+              {i + 1}.
+            </span>
+            <span className="min-w-0">
+              <span className="font-semibold text-ink">{st.title}.</span> {st.body}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </Panel>
   );
 }
 
-function SoFar({ v, h }: { v: ValidationFull; h: Headline | undefined }) {
+function SoFar({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Headline | undefined }) {
   const num = (k: string) => {
     const x = h?.[k]?.value;
     return typeof x === 'number' ? x : null;
   };
   const forest = (v.forest_mask ?? []).find((r) => ok(r.ua?.n) && (r.ua.n ?? 0) > 0);
   const types = ok(v.n_types_points) ? v.n_types_points : null;
+  const waiting = waitingFor(p);
   return (
-    <div className="grid gap-5 lg:@4xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+    <div className="grid gap-4 lg:@4xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
       <CountTiles
         className="grid-cols-3 sm:grid-cols-3 lg:@4xl:grid-cols-3"
         items={[
-          { label: 'In the map', value: num('labels_person_points') ?? v.label_source?.person ?? 0 },
-          { label: 'Forest', value: types },
-          { label: 'Calibration', value: num('labels_person_calibration_points') },
+          { label: 'In the map', value: num('labels_person_points') ?? v.label_source?.person ?? null, pending: waiting },
+          { label: 'Forest', value: types, pending: waiting },
+          { label: 'AI vs person', value: num('labels_person_calibration_points'), pending: waiting },
         ]}
       />
       <Panel className="flex flex-col justify-center gap-2">
         {forest ? (
           <Figure label={`Forest mask, ${fixText(forest.product)}`} metric={forest.ua} />
         ) : (
-          <p className="text-[15px] leading-relaxed text-ink-2">
+          <p className={cn('text-ink-2', TYPE.body)}>
             Forest or not on the 2018 picture is labelled on points drawn without the map. Its accuracy appears here
             when those labels are in.
           </p>
@@ -264,28 +297,31 @@ function SoFar({ v, h }: { v: ValidationFull; h: Headline | undefined }) {
 function TierPlan({ v, p }: { v: ValidationFull; p: People | undefined }) {
   const t = v.v3_precision_by_ai_tier;
   if (!t?.high || !t.low) return <EmptyState title="Not in this run" reason="The run has no AI evidence tier." />;
-  const ha = (px: number | undefined) => (ok(px) ? (px / 100).toFixed(1) : '–');
+  // 10 m pixels: 100 per hectare
+  const ha = (px: number | undefined) => (ok(px) ? formatHa(px / 100) : '—');
   const when = p?.committed?.ai_tier;
   return (
-    <div className="grid gap-5 lg:@4xl:grid-cols-2">
+    <div className="grid gap-4 lg:@4xl:grid-cols-2">
       {(['high', 'low'] as const).map((k) => (
-        <Panel key={k} className={k === 'high' ? 'bg-forest text-ivory' : undefined}>
-          <p className={cn('text-[14px] font-bold', k === 'high' ? 'text-signal' : 'text-ink-2')}>
-            {k === 'high' ? 'Strong change in satellite embeddings' : 'Weak change'}
+        <Panel key={k} className={k === 'high' ? STRONG : undefined}>
+          <p className={cn('font-semibold text-ink-2', TYPE.body)}>
+            {k === 'high' ? 'Strong change (second AI model)' : 'Weak change'}
           </p>
-          <p className={cn('mt-2 text-[40px] leading-none font-semibold tracking-[-0.04em]', k === 'high' ? 'text-ivory' : 'text-forest')}>
-            <span className="font-extrabold tracking-[-0.03em] tabular-nums">{ha(t[k]?.pixels)}</span> <span className="text-[20px] tracking-normal">ha of the map</span>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+            <span className={cn('text-forest', TYPE.stat)}>{ha(t[k]?.pixels)}</span>
+            <span className={cn('text-ink-3', TYPE.body)}>ha of the map</span>
           </p>
-          <p className={cn('mt-3 text-[14.5px] leading-6', k === 'high' ? 'text-ivory/80' : 'text-ink-2')}>
+          <p className={cn('mt-3 text-ink-2', TYPE.body)}>
             {k === 'high'
               ? 'Expected: the higher share of real loss. Precision here comes from people’s labels only.'
               : 'Expected: the lower share. Few points fall here, so its interval will be wide.'}
           </p>
         </Panel>
       ))}
-      <p className="text-[13px] leading-5 text-ink-3 lg:@4xl:col-span-2">
-        AlphaEarth embeddings, a model that never saw our NDVI rule. Tier fixed{when ? ` on ${when.day} at ${when.time}` : ''},
-        before any label by people inside the map. The tier never removes a patch.
+      <p className={cn('text-ink-3 lg:@4xl:col-span-2', TYPE.small)}>
+        AlphaEarth, an AI model that never saw our NDVI rule. Tier fixed
+        {when ? ` on ${withYear(when.day)} at ${when.time}` : ''}, before any label by people inside the map. The tier
+        never removes a site.
       </p>
     </div>
   );
@@ -301,12 +337,13 @@ function AiExperiment({ v }: { v: ValidationFull }) {
   if (!ai && !a?.n) return null;
   return (
     <PageSection title="AI reviewer experiment, not validation">
-      <div className="grid gap-5 rounded-3xl border-2 border-dashed border-ink/20 p-6 sm:p-8 lg:@4xl:grid-cols-[minmax(0,1fr)_auto] lg:@4xl:items-center lg:@4xl:gap-10">
+      <div className="grid gap-5 rounded-3xl border-2 border-dashed border-ink/20 p-5 lg:@4xl:grid-cols-[minmax(0,1fr)_auto] lg:@4xl:items-center lg:@4xl:gap-10 2xl:p-6">
         <div className="min-w-0">
           {ai && !person && prec && ok(prec.k) && ok(prec.n) ? (
             <>
-              <p className="text-[22px] leading-snug font-extrabold tracking-[-0.01em] text-ink-2 2xl:text-[24px]">
-                An AI labeller called <Num>{prec.k}</Num> of <Num>{prec.n}</Num> decided points inside the map real loss.
+              <p className={cn('text-ink-2', TYPE.title)}>
+                An AI labeller marked <Num>{prec.k}</Num> of <Num>{prec.n}</Num> points inside the map as real loss
+                (unclear points left out).
               </p>
               <PinRow
                 className="mt-4"
@@ -315,36 +352,51 @@ function AiExperiment({ v }: { v: ValidationFull }) {
                 pins={[...Array(prec.k).fill('ai'), ...Array(Math.max(prec.n - prec.k, 0)).fill('open')].map((x) => x as PinState)}
                 label={`${prec.k} of ${prec.n} points called loss by the AI labeller`}
               />
-              <p className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
+              <p className={cn('mt-3 flex flex-wrap gap-x-6 gap-y-2 text-ink-3', TYPE.small)}>
                 <PinKey state="ai">called loss by the AI</PinKey>
                 <PinKey state="open">not loss or unclear</PinKey>
               </p>
             </>
           ) : ai > 0 && person > 0 ? (
             // amendment 19: AI-read labels may still sit behind the scores; say so, never call it validation
-            <p className="text-[20px] leading-snug font-extrabold text-ink-2">
+            <p className={cn('text-ink-2', TYPE.title)}>
               <Num>{ai}</Num> of <Num>{ai + person}</Num> decided labels behind the scores are still the AI labeller's alone;
               every number that uses them is an AI experiment, not validation.
             </p>
           ) : (
-            <p className="text-[20px] leading-snug font-extrabold text-ink-2">The AI labeller's reading is no longer used in the scores.</p>
+            <p className={cn('text-ink-2', TYPE.title)}>The AI labeller's reading is no longer used in the scores.</p>
           )}
-          <p className="mt-4 max-w-[70ch] text-[14.5px] leading-6 text-ink-2">
-            It read Esri Wayback image chips, blind. Its labels are published as AI labels and are not counted as
-            validation.
+          <p className={cn('mt-4 max-w-[72ch] text-ink-2', TYPE.body)}>
+            It read Esri Wayback satellite pictures of each point, blind. Its labels are published as AI labels and are
+            not counted as validation.
+          </p>
+          <ul className={cn('mt-3 flex max-w-[72ch] flex-col gap-1.5 text-ink-2', TYPE.body)}>
+            {prec && ok(prec.n) ? (
+              <li>
+                <span className="font-semibold text-ink">Inside the map:</span> <Num>{ai || prec.n}</Num> points decided by
+                the AI labeller, <Num>{person}</Num> by people.
+              </li>
+            ) : null}
+            {ok(v.label_source?.ai) ? (
+              <li>
+                <span className="font-semibold text-ink">Whole loss sample, inside and outside the map:</span>{' '}
+                <Num>{v.label_source!.ai}</Num> decided by the AI labeller, <Num>{v.label_source!.person ?? 0}</Num> by
+                people.
+              </li>
+            ) : null}
             {a && ok(a.n) && a.n > 0 && ok(a.raw) ? (
-              <>
-                {' '}
-                On <Num>{a.n}</Num> points labelled by both (calibration points included), it agreed with a person on loss{' '}
-                <Num>{Math.round(a.raw * 100)}</Num>% of the time (Cohen's kappa <Num>{ok(a.kappa) ? dec(a.kappa) : '–'}</Num>).
+              <li>
+                <span className="font-semibold text-ink">AI vs person:</span> on <Num>{a.n}</Num> points labelled by
+                both (calibration points included), it agreed with a person on loss <Num>{Math.round(a.raw * 100)}</Num>% of
+                the time (Cohen's kappa <Num>{ok(a.kappa) ? dec(a.kappa) : '—'}</Num>).
                 {a.n === 20
                   ? ' On these points the person answered "no" every time and the AI "no" or "unclear", so the kappa cannot show whether the AI recognises loss.'
                   : null}
-              </>
+              </li>
             ) : null}
-          </p>
+          </ul>
         </div>
-        <Sketch name="code" size={120} className="size-24 max-lg:hidden" />
+        <Sketch name="code" size={96} className="size-24 max-lg:hidden" />
       </div>
     </PageSection>
   );
@@ -368,6 +420,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
   void h;
   return (
     <PageShell
+      crumb="Validation"
       title={title}
       lead={
         <>
@@ -388,32 +441,29 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
             .
           </p>
           {sites ? (
-            <p className="mt-3 text-[15px] leading-relaxed text-ink-3">
+            <p className={cn('mt-2 text-ink-3', TYPE.body)}>
               These points fall in <Num>{sites.checked}</Num> different sites; in <Num>{sites.confirmed}</Num> of them at
               least one point is confirmed.
             </p>
           ) : null}
         </>
       }
-      aside={<Sketch name="target" size={220} className="size-[172px] 2xl:size-[208px]" />}
+      aside={HEADER_ART}
       finePrint={<SourceLine />}
     >
       <Reveal>
         {k !== null && n ? (
           // the page's one big number, in the pre-registered unit: points
           <div data-tour="validation-number" className="mb-6 min-w-0">
-            <p className="text-[48px] leading-none font-extrabold tracking-[-0.035em] text-forest tabular-nums sm:text-[56px]">
-              <Count value={k} />
-              <span className="ml-[0.2em] text-[0.42em] font-bold tracking-[-0.01em] text-ink-2">
-                of <span className="tabular-nums">{n}</span> points confirmed
+            <p className="flex flex-wrap items-baseline gap-x-3">
+              <Count value={k} className={cn('text-forest', TYPE.stat)} />
+              <span className={cn('font-semibold text-ink-2', TYPE.title)}>
+                of <Num>{n}</Num> points confirmed
               </span>
             </p>
             {!aiPrec && prec && ok(prec.value) && ok(prec.lo) && ok(prec.hi) ? (
-              <p className="mt-2.5 text-[15px] leading-6 text-ink-2">
-                Precision by area <span className="font-bold text-ink tabular-nums">{dec(prec.value)}</span>, 95 % interval{' '}
-                <span className="tabular-nums">
-                  {dec(prec.lo)}–{dec(prec.hi)}
-                </span>
+              <p className={cn('mt-2 text-ink-2', TYPE.lead)}>
+                Precision by area <Rate metric={prec} /> <span className={cn('text-ink-3', TYPE.small)}>· 95% interval in brackets</span>
               </p>
             ) : null}
           </div>
@@ -421,7 +471,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
         {pins.length ? (
           <>
             <PinRow tour="validation-pins" pins={pins} label={`${pins.length} points inside the map`} />
-            <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px] text-ink-3">
+            <p className={cn('mt-4 flex flex-wrap gap-x-6 gap-y-2 text-ink-3', TYPE.small)}>
               <PinKey state="yes">loss</PinKey>
               <PinKey state="no">no loss</PinKey>
               <PinKey state="unclear">unclear</PinKey>
@@ -429,7 +479,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
             </p>
           </>
         ) : null}
-        <div className="mt-10 grid gap-5 lg:@4xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:@4xl:items-stretch">
+        <div className="mt-10 grid gap-4 lg:@4xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:@4xl:items-stretch">
           <Panel>
             <Figure
               size="md"
@@ -456,7 +506,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
                 { label: 'Read twice', value: five?.yes_twice ?? null },
               ]}
             />
-            <p className="text-[13px] leading-5 text-ink-3">
+            <p className={cn('text-ink-3', TYPE.small)}>
               Every "yes" is read again by a second person; a "yes" read once still counts and is shown here.
               {ok(v.label_source?.person) && v.label_source!.person > 0 ? (
                 <>
@@ -478,7 +528,7 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
         <Zones v={v} p={p} />
       </PageSection>
 
-      <PageSection title="Does AI evidence predict real loss?">
+      <PageSection title="Is strong AI evidence more often real loss?">
         <TierResult v={v} p={p} />
       </PageSection>
 
@@ -491,20 +541,20 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
       </PageSection>
 
       <PageSection title="Is the year right?">
-        <div className="grid gap-5 lg:@4xl:grid-cols-2">
+        <div className="grid gap-4 lg:@4xl:grid-cols-2">
           <Panel>
-            <Figure label="Mapped year matches the imagery" metric={v.year_agreement} unit="loss points" />
+            <Figure label="Mapped year matches the satellite pictures" metric={v.year_agreement} unit="loss points" />
           </Panel>
           <Panel>
-            <Figure label="Presumed cause matches the imagery" metric={v.cause_agreement} unit="points with a visible cause" />
+            <Figure label="Presumed cause matches the satellite pictures" metric={v.cause_agreement} unit="points with a visible cause" />
           </Panel>
         </div>
       </PageSection>
 
       <AiExperiment v={v} />
 
-      <PageSection title="What can still fool it" aside={<Sketch name="presumed" size={96} className="size-20 2xl:size-24" />}>
-        <Limitations items={limits(v)} />
+      <PageSection title="What can still fool it" aside={LIMITS_ART}>
+        <Limitations items={limits(v)} notes={technicalNotes(v)} />
       </PageSection>
 
       <PageSection title="Anyone can repeat it">
@@ -517,22 +567,23 @@ function StateB({ v, p, h }: { v: ValidationFull; p: People | undefined; h: Head
 function RecallF1({ row }: { row: LossRow | undefined }) {
   const r = row?.recall as (Metric & { misses?: number }) | undefined;
   return (
-    <div className="grid gap-5 lg:@4xl:grid-cols-2">
+    <div className="grid gap-4 lg:@4xl:grid-cols-2">
       <Panel>
         <Figure label="Recall: real loss the map finds" metric={r} unit="loss points" requireInterval />
       </Panel>
       <Panel>
         <Figure label="F1" metric={row?.f1} unit="loss points" requireInterval />
       </Panel>
-      <p className="text-[13px] leading-5 text-ink-3 lg:@4xl:col-span-2">
+      <p className={cn('text-ink-3 lg:@4xl:col-span-2', TYPE.small)}>
         Area-weighted over both districts except the tuning zone plus <Num>500</Num> m (S8 was drawn inside the map only).
         They count as measured only with at least <Num>10</Num> loss points found outside the map
         {r && ok(r.misses) ? (
           <>
-            {' '}(this run has <Num>{r.misses}</Num>)
+            {' '}
+            (this run has <Num>{r.misses}</Num>)
           </>
         ) : null}{' '}
-        and a <Num>95</Num> % floor of at least half the estimate.
+        and a <Num>95%</Num> floor of at least half the estimate.
       </p>
     </div>
   );
@@ -574,16 +625,16 @@ function TierResult({ v, p }: { v: ValidationFull; p: People | undefined }) {
   if (!t?.high || !t.low) return <EmptyState title="Not in this run" reason="The run has no AI evidence tier." />;
   const when = p?.committed?.ai_tier;
   return (
-    <div className="grid gap-5 lg:@4xl:grid-cols-2">
-      <Panel className="bg-forest text-ivory [&_.text-forest]:text-signal [&_.text-ink]:text-ivory [&_.text-ink-2]:text-ivory/80 [&_.text-ink-3]:text-ivory/60">
-        <Figure label="Strong change in embeddings" metric={t.high} unit="decided points" />
+    <div className="grid gap-4 lg:@4xl:grid-cols-2">
+      <Panel className={STRONG}>
+        <Figure label="Strong change (second AI model)" metric={t.high} unit="decided points" />
       </Panel>
       <Panel>
         <Figure label="Weak change" metric={t.low} unit="decided points" />
       </Panel>
-      <p className="text-[13px] leading-5 text-ink-3 lg:@4xl:col-span-2">
+      <p className={cn('text-ink-3 lg:@4xl:col-span-2', TYPE.small)}>
         Precision of the map inside each AlphaEarth tier, from people's labels only. Expected before the labels: higher
-        in the strong tier. Tier fixed{when ? ` on ${when.day} at ${when.time}` : ''}; it never removes a patch.
+        in the strong tier. Tier fixed{when ? ` on ${withYear(when.day)} at ${when.time}` : ''}; it never removes a site.
       </p>
     </div>
   );
@@ -663,16 +714,16 @@ function Reproduce({ v }: { v: ValidationFull }) {
     : posix;
   if (!posix) return <EmptyState title="No command recorded" reason="This run does not report the command behind its numbers." />;
   return (
-    <div className="grid gap-5 lg:@4xl:grid-cols-2">
+    <div className="grid gap-4 lg:@4xl:grid-cols-2">
       <div className="grid min-w-0 grid-rows-[auto_1fr]">
-        <p className="mb-2.5 text-[14px] font-bold text-ink-2">Windows, PowerShell</p>
+        <p className={cn('mb-2 font-semibold text-ink-2', TYPE.body)}>Windows, PowerShell</p>
         <CommandBlock command={windows} />
       </div>
       <div className="grid min-w-0 grid-rows-[auto_1fr]">
-        <p className="mb-2.5 text-[14px] font-bold text-ink-2">macOS, Linux</p>
+        <p className={cn('mb-2 font-semibold text-ink-2', TYPE.body)}>macOS, Linux</p>
         <CommandBlock command={posix} />
       </div>
-      <p className="text-[14px] leading-6 text-ink-2 lg:@4xl:col-span-2">
+      <p className={cn('text-ink-2 lg:@4xl:col-span-2', TYPE.body)}>
         From the repository root, no Earth Engine needed. Every point with its label and who made it:{' '}
         <a href="/api/downloads/validation_points" className={LINK} download>
           validation_points.csv
@@ -692,8 +743,8 @@ function Reproduce({ v }: { v: ValidationFull }) {
 }
 
 /**
- * The run's caveats, each said once in a sentence a forester can read. Lines that cannot be said plainly
- * (sampling internals) stay in docs/ACCURACY_REPORT.md and are left out here.
+ * The run's caveats, each said once in a sentence a forester can read (team, amendments 18–20). Lines that cannot
+ * be said plainly (sampling internals) stay in docs/ACCURACY_REPORT.md and in the collapsed technical notes.
  */
 function limits(v: ValidationFull): string[] {
   const out: string[] = [];
@@ -707,7 +758,7 @@ function limits(v: ValidationFull): string[] {
     else if (/fragments that the final v2 map dropped/i.test(t))
       out.push(`${n ?? 'A few'} sample points fell on spots the final map no longer contains; they are listed but not scored.`);
     else if (/reference window of four or more years/i.test(t))
-      out.push(`${n ?? 'Some'} loss points could not be dated closely enough on the imagery to test the mapped year.`);
+      out.push(`${n ?? 'Some'} loss points could not be dated closely enough on the satellite pictures to test the mapped year.`);
     else if (/^Recall and F1 are area-weighted/i.test(t))
       out.push('How much real loss the map misses is an estimate over both districts except the tuning zone plus 500 m; it counts only once enough missed loss has been found outside the map.');
     else if (/^Stratum sizes/i.test(t)) continue;
@@ -718,21 +769,26 @@ function limits(v: ValidationFull): string[] {
           ? `${m[1]} labels inside the maps were read by the AI reviewer; none of them counts as validation.`
           : 'Some labels inside the maps were read by the AI reviewer; none of them counts as validation.',
       );
-    } else if (!/[_{}]|S\d|EPSG|\.\./.test(t)) out.push(t);
+    } else if (!/[_{}]|S\d|EPSG|\.\./.test(t)) out.push(t);
   }
   return out;
+}
+
+/** The run's own lines for reviewers (collapsed), without the per-labeller to-do lines (names of team members). */
+function technicalNotes(v: ValidationFull): string[] {
+  return (v.limitations ?? []).filter((t) => typeof t === 'string' && !/^No person label yet for/i.test(t)).map(fixText);
 }
 
 function SourceLine() {
   return (
     <FinePrint lead="Source">
       every number on this page comes from <span className="num">results/validation.json</span> and the people's tally,
-      as written by <span className="num">archa score</span>. Points of one patch are not independent; the intervals are
+      as written by <span className="num">archa score</span>. Points of one site are not independent; the intervals are
       for the share of mapped area, not of sites.
     </FinePrint>
   );
 }
 
 function Num({ children }: { children: ReactNode }) {
-  return <span className="tabular-nums">{children}</span>;
+  return <span className="num">{children}</span>;
 }

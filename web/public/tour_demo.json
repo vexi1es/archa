@@ -58,7 +58,7 @@
     {
       "id": "card",
       "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=loss_v3&pic=2025",
-      "caption": "{patch.id}: {patch.area}, {patch.cause_label}. Requires a field check",
+      "caption": "{patch.id}: {patch.area}, {patch.cause_label}. Field check needed.",
       "ms": 9000,
       "fly_ms": 2500,
       "drift": 0.12
@@ -66,7 +66,7 @@
     {
       "id": "compare",
       "url": "#/map?years=2019-2025&patch=BOS-2019-0006&layer=loss_v3",
-      "caption": "Summer 2018 left, 2025 right. Presumed, not proven: requires field check",
+      "caption": "Summer 2018 left, 2025 right. Presumed, not proven. Field check needed.",
       "ms": 6000,
       "fly_ms": 800,
       "swipe": {

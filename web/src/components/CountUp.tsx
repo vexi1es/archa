@@ -1,6 +1,8 @@
 // A number that counts to its new value instead of jumping: from 0 on first show, then from the old value
 // whenever a filter changes it. Motion writes the text outside React renders; screen readers get the final
 // value from a hidden copy. Instant when the user asked for less motion.
+// SPEC §3: one data beat (DUR.data, 320 ms, EASE_OUT) for the first show and for every change, in step with
+// the bars and the cause split; it never holds back reading the number.
 import { useEffect, useRef } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { DUR, EASE_OUT } from '@/lib/motion';
@@ -9,7 +11,7 @@ export function CountUp({
   value,
   format,
   className,
-  duration = 0.6,
+  duration = DUR.data,
   updateDuration = DUR.data,
 }: {
   value: number;

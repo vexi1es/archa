@@ -1,4 +1,3 @@
-import { cn } from '@/lib/utils';
 // Export dialog (brief §3.3, §5.6): choose the area, loss years and causes, see "N patches will be exported"
 // before pressing anything, then POST /api/export and save the zip.
 //
@@ -6,8 +5,11 @@ import { cn } from '@/lib/utils';
 // applies the selection rule of src/lib/select.ts: intersects the area, year in the period, cause in the filter.
 // The server applies the same rule, so the number here is the number of patches in the zip.
 //
-// Deck look: the hand-drawn export sketch by a bold title, each choice on its own sage block, the count as a big
-// Deep Forest number, and one Signal Lime button.
+// Look (spec v2 §4 H, lead decisions 1, 2 and 5): one flat paper sheet. The three choices are sections split by
+// a 1 px hairline, each under one sentence-case title (no caps eyebrows); no tinted boxes, no blur. The footer is
+// sticky (count + buttons stay in view when a drawn area makes the body scroll): the count in Deep Forest mono,
+// Cancel as a ghost button and "Export zip" as the one Signal Lime button. With nothing to export the button is
+// disabled and the reason sits right above it. On screen the object is a "site" (code keeps "patch").
 import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Download, LoaderCircle, RotateCw, TriangleAlert } from 'lucide-react';
@@ -32,16 +34,10 @@ import { geometryBBox, type BBox } from '@/lib/geo';
 import { DUR, EASE_OUT } from '@/lib/motion';
 import { emptyReason } from '@/lib/reasons';
 import { toExportRequest } from '@/lib/select';
+import { cn } from '@/lib/utils';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
-
-/** The option blocks fade in and rise 6 px, 40 ms apart, when the dialog opens. */
-const appear = (i: number) => ({
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: DUR.panel, ease: EASE_OUT, delay: 0.04 + i * 0.04 },
-});
 
 /**
  * The area sent to the server. "Both districts" has no ExportArea of its own, so it goes as the box around the
@@ -69,6 +65,9 @@ function fallbackName(area: ExportArea | null, names: string[], from: number, to
     : names.join('_') || 'all';
   return `archa_${label.replace(/ /g, '_')}_${from}-${to}.zip`;
 }
+
+/** One section of the sheet: a hairline above every section but the first. */
+const SECTION = 'border-t border-ink/10 py-5 first:border-t-0 first:pt-1';
 
 export function ExportDialog() {
   const touring = useView((st) => st.touring);
@@ -106,18 +105,18 @@ export function ExportDialog() {
           }
         }}
         className={cn(
-          'max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-2xl bg-paper p-0 shadow-[0_24px_64px_-16px_rgb(11_13_12/0.3)] ring-ink/10 sm:max-w-[460px]',
+          'max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto rounded-2xl bg-paper p-0 shadow-[0_24px_64px_rgb(11_13_12/0.20)] ring-0 sm:max-w-[460px]',
           // in a tour the caption bar holds the bottom of the window: the dialog sits above it
           touring && 'top-[calc(50%-60px)] max-h-[calc(100dvh-150px)]',
         )}
       >
-        <DialogHeader className="flex-row items-center gap-4 px-6 pt-5 pr-12 pb-0">
-          <Sketch name="export" size={60} className="-my-1 -ml-1" />
+        <DialogHeader className="flex-row items-center gap-4 px-6 pt-6 pr-14 pb-4">
+          <Sketch name="export" size={48} className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <DialogTitle className="text-[20px] leading-6 font-extrabold tracking-[-0.01em] text-ink">
+            <DialogTitle className="text-[20px] leading-7 font-bold tracking-[-0.01em] text-ink">
               Export loss sites
             </DialogTitle>
-            <DialogDescription className="text-[13.5px] leading-5 text-ink-2">
+            <DialogDescription className="text-[13px] leading-[18px] font-medium text-ink-2">
               One zip: GeoJSON, Shapefile, CSV, KML for Google Earth, GPX for a GPS or phone.
             </DialogDescription>
           </div>
@@ -166,112 +165,107 @@ function ExportBody({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      {/* The period and cause pickers are shared with the left panel; here their headings take the deck's
-          caps label and their own top margins give way to the blocks' padding. */}
-      <div className="flex flex-col gap-2 px-6 pt-4 pb-5 [&_h3]:caps [&_h3]:text-forest">
-        <motion.section
-          {...appear(0)}
-          aria-labelledby="export-area-label"
-          className="rounded-2xl bg-sage px-4 pt-3.5 pb-4"
-        >
+      {/* The period and cause pickers are shared with the left panel and bring their own headings; here every
+          section title is the same sentence-case 14 px semibold ink (decision 2: no caps eyebrows), and the
+          pickers' top margins give way to the sections' padding. */}
+      <div className="flex flex-col px-6 [&_h3]:text-[14px] [&_h3]:leading-5 [&_h3]:font-semibold [&_h3]:tracking-normal [&_h3]:text-ink [&_h3]:normal-case">
+        <section aria-labelledby="export-area-label" className={SECTION}>
           <h3 id="export-area-label" className="mb-3">
             Area
           </h3>
           <AreaPicker compact />
-        </motion.section>
-        <motion.div {...appear(1)} className="rounded-2xl bg-sage px-4 pt-3.5 pb-3 [&>div]:mt-0">
+        </section>
+        <div className={`${SECTION} [&>div]:mt-0`}>
           <PeriodFilter years={years} idPrefix="export" />
-        </motion.div>
-        <motion.div {...appear(2)} className="rounded-2xl bg-sage px-4 pt-3.5 pb-2.5 [&>div]:mt-0">
+        </div>
+        <div className={`${SECTION} pb-4 [&>div]:mt-0`}>
           <CauseFilter idPrefix="export" />
-        </motion.div>
+        </div>
       </div>
 
       {/* Sticky: the count and the buttons stay in view even when a drawn area makes the body scroll. */}
-      <div className="sticky bottom-0 z-10 rounded-b-2xl border-t border-ink/[0.08] bg-paper/95 backdrop-blur-sm">
-        <div className="px-6 pt-3.5" aria-live="polite">
+      <div className="sticky bottom-0 z-10 rounded-b-2xl border-t border-ink/10 bg-paper">
+        <div className="px-6 pt-4" aria-live="polite">
           {/* one line of a fixed minimum height, so the block keeps its size between counting, count and none */}
           {sel.error ? (
-            <p className="flex min-h-[34px] items-center gap-2.5 text-[13.5px] leading-5 text-ink">
+            <p className="flex min-h-7 items-center gap-2 text-[14px] leading-5 font-medium text-ink">
               <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden />
               <span className="min-w-0 flex-1 break-words" title={errorMessage(sel.error)}>
                 Couldn't count the sites. {plainError(sel.error)}
               </span>
             </p>
           ) : counting ? (
-            <div className="flex h-[34px] items-center gap-3" role="status" aria-label="Counting sites">
-              <Skeleton className="h-7 w-56 rounded-full bg-sage-2/80" />
-              <Skeleton className="ml-auto h-3.5 w-20 rounded-full bg-sage-2/80" style={{ animationDelay: '110ms' }} />
+            <div className="flex h-7 items-center gap-3" role="status" aria-label="Counting sites">
+              <Skeleton className="h-5 w-56 rounded-full bg-sage-2" />
+              <Skeleton className="ml-auto h-3.5 w-20 rounded-full bg-sage-2" />
             </div>
           ) : count > 0 ? (
-            <p className="flex min-h-[34px] min-w-0 items-baseline gap-2.5">
+            <p className="flex min-h-7 min-w-0 items-baseline gap-2">
               <motion.span
                 key={count}
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 transition={{ duration: DUR.panel, ease: EASE_OUT }}
-                className="num shrink-0 text-[34px] leading-none font-semibold tracking-tight text-forest"
+                className="num shrink-0 text-[20px] leading-7 font-semibold tracking-[-0.01em] text-forest"
               >
                 {formatInt(count)}
               </motion.span>
-              <span className="line min-w-0 text-[15px] font-bold text-ink">
+              <span className="line min-w-0 text-[14px] leading-5 font-medium text-ink">
                 {count === 1 ? 'site' : 'sites'} will be exported
               </span>
-              <span className="num ml-auto shrink-0 pl-2 text-[13.5px] text-ink-2">{formatArea(sel.summary.areaHa)}</span>
+              <span className="num ml-auto shrink-0 pl-2 text-[13px] leading-[18px] text-ink-3">
+                {formatArea(sel.summary.areaHa)}
+              </span>
             </p>
           ) : (
-            <p className="flex min-h-[34px] items-center text-[13.5px] leading-5 font-semibold text-ink-2">
+            <p className="flex min-h-7 items-center text-[14px] leading-5 font-semibold text-ink-2">
               {sel.areaMissing
                 ? emptyReason({ areaMissing: true, area, period, causes })
                 : causes.length === 0
                   ? 'No cause is selected'
-                  : `No loss sites in ${period.from}–${period.to} for this area`}
+                  : `No loss sites in ${period.from === period.to ? period.from : `${period.from}–${period.to}`} for this area`}
             </p>
           )}
 
           {exporter.isError ? (
-            <div
-              role="alert"
-              className="mt-3 flex items-start gap-2.5 rounded-xl border border-destructive/25 bg-destructive/[0.06] p-3"
-            >
+            <div role="alert" className="mt-3 flex items-start gap-2 border-t border-ink/10 pt-3">
               <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-              <p className="min-w-0 flex-1 text-[13.5px] leading-5 break-words text-ink" title={errorMessage(exporter.error)}>
+              <p className="min-w-0 flex-1 text-[13px] leading-[18px] break-words text-ink" title={errorMessage(exporter.error)}>
                 {/* a 422 carries the server's own words about the request; the rest get a plain sentence */}
                 {exporter.error instanceof ApiError && exporter.error.status === 422
                   ? plainError(exporter.error)
                   : `Export failed. ${plainError(exporter.error)}`}
               </p>
               <Button
-                variant="outline"
                 size="sm"
-                className="h-8 shrink-0 rounded-full border-ink/20 bg-paper px-3 font-bold text-ink hover:bg-sage"
+                className="h-8 shrink-0 gap-1.5 rounded-full border border-ink/20 bg-paper px-3 text-[13px] font-semibold text-ink hover:bg-sage"
                 onClick={run}
                 disabled={!canExport}
               >
-                <RotateCw aria-hidden />
+                <RotateCw className="size-4" aria-hidden />
                 Retry
               </Button>
             </div>
           ) : null}
         </div>
 
-        <DialogFooter className="mx-0 mb-0 flex-row items-center justify-end gap-2 rounded-none border-t-0 bg-transparent px-6 pt-3 pb-3.5">
+        <DialogFooter className="mx-0 mb-0 flex-row items-center justify-end gap-2 rounded-none border-t-0 bg-transparent px-6 pt-3 pb-5">
           <Button
             variant="ghost"
             onClick={onDone}
-            className="h-10 rounded-xl px-4 text-[13.5px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
+            className="h-9 rounded-full px-4 text-[14px] font-semibold text-ink-2 duration-(--duration-hover) hover:bg-sage hover:text-ink"
           >
             Cancel
           </Button>
           <Button
             onClick={run}
             disabled={!canExport}
-            className="h-10 min-w-[148px] gap-2 rounded-xl px-4 text-[13.5px] font-bold duration-(--duration-hover) ease-out active:scale-[0.98]"
+            className="h-9 min-w-[140px] gap-2 rounded-full bg-signal px-4 text-[14px] font-semibold text-ink duration-(--duration-hover) ease-out hover:bg-signal hover:brightness-95 active:scale-[0.98]"
           >
             {exporter.isPending ? (
-              <LoaderCircle className="size-[18px] animate-spin" aria-hidden />
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
             ) : (
-              <Download className="size-[18px]" strokeWidth={2.25} aria-hidden />
+              <Download className="size-4" aria-hidden />
             )}
             {exporter.isPending ? 'Preparing zip' : 'Export zip'}
           </Button>

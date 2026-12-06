@@ -29,7 +29,8 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
-        <TooltipProvider delayDuration={250}>
+        {/* SPEC §2.8: open after 400 ms, the next one within 200 ms opens at once, close is instant */}
+        <TooltipProvider delayDuration={400} skipDelayDuration={200}>
           <App />
           <Toaster position="bottom-center" />
         </TooltipProvider>

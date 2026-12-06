@@ -1,11 +1,13 @@
-// Patch card (FRONTEND_BRIEF §3.2). Top to bottom: header (ID, area, year and window, persistence),
-// before/after snapshots (first, by the team's choice D-1: the strongest evidence, in view without scrolling),
-// "In plain words", presumed cause with the checks, AI evidence, priority, NDVI and NBR by year, on the ground,
-// Hansen, actions. The field-check caption stays pinned under the scrolling body.
+// Site card (FRONTEND_BRIEF §3.2, SPEC v2 §4 E, DECISIONS 06:55). Top to bottom: header (Back, Zoom, 3D, Prev /
+// Next; ID, priority badge, "Still bare"; area, year and window), before/after satellite pictures (first, by the
+// team's choice D-1: the strongest evidence, in view without scrolling), "In plain words", priority (score and
+// reasons), presumed cause with the checks, greenness and burn index by year, AI evidence (our own rule's evidence
+// first, the second opinion after), on the ground, Hansen, actions. The field-check caption stays pinned under the
+// scrolling body. On screen the object is a "site" (DECISIONS §1); in code it stays a patch.
 // Opening is staged so the entrance and the map flight stay smooth (audit F-05): at the click only the header,
-// the snapshot placeholder, plain words, cause, AI evidence and priority mount; the two snapshot maps mount once
-// the card is in and the flight has ended, and the checks, the chart and the sections below the fold one frame
-// later.
+// the picture placeholder, plain words, priority and cause mount; the two snapshot maps mount once the card is
+// in and the flight has ended, and the checks, the chart and the sections below the fold (AI evidence on) one
+// frame later.
 // The checklist and the series come from GET /api/patches/{id}; the rest from /api/patches (already loaded).
 // Contract: <PatchCard id onClose nav? sharedId? /> fills its parent (h-full). `nav` adds Previous / Next
 // through the Loss sites order; Back (and Esc) close the card.
@@ -23,17 +25,18 @@ import {
   type Ref,
 } from 'react';
 import { motion, useAnimate, useReducedMotion } from 'motion/react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Columns2 } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Columns2, Mountain, ZoomIn } from 'lucide-react';
 import { ApiError, usePatchDetail, usePatches } from '@/api/client';
 import type { PatchFeature, PatchProps } from '@/api/types';
 import { CardActions } from '@/components/card/CardActions';
-import { Persistence, Section } from '@/components/card/parts';
+import { Persistence, PriorityBadge, Section } from '@/components/card/parts';
 import { PlainWords } from '@/components/card/PlainWords';
 import {
   AiEvidenceSection,
   CauseSection,
   GroundSection,
   HansenSection,
+  levelOf,
   PrioritySection,
   WithDetail,
   type DetailQuery,
@@ -49,12 +52,14 @@ import { afterFreshFrame } from '@/lib/utils';
 import { useMapInstance } from '@/map/mapRef';
 import { SnapshotPair, SnapshotSkeleton } from '@/map/SnapshotPair';
 import { useView } from '@/map/viewStore';
+import { useUi } from '@/store/ui';
 
 // uPlot loads with the first card, not with the app
 const SeriesChart = lazy(() => import('@/components/SeriesChart').then((m) => ({ default: m.SeriesChart })));
 
-const CAPTION_LEAD = 'Presumed from satellite evidence.';
-const CAPTION_CHECK = 'Requires field check.';
+// DECISIONS 06:55: "satellite pictures"; "Field check needed." is the one phrase for field checks
+const CAPTION_LEAD = 'Presumed from satellite pictures.';
+const CAPTION_CHECK = 'Field check needed.';
 
 function isArea(g: PatchFeature['geometry'] | null | undefined): g is AreaGeometry {
   return !!g && (g.type === 'Polygon' || g.type === 'MultiPolygon') && Array.isArray(g.coordinates) && g.coordinates.length > 0;
@@ -195,12 +200,13 @@ export function PatchCard({
     for (const el of [body, meta]) if (el) el.style.opacity = '0';
     if (body && !reduce) body.style.transform = dir ? `translateX(${dir * 12}px)` : 'translateY(6px)';
     let started = false;
+    // at most 3 frames of waiting: on a busy machine a longer wait showed as a blank card between sites
     const cancel = afterFreshFrame(() => {
       started = true;
       const t = { duration: DUR.panel, ease: EASE_OUT };
       if (body) swaps.current.push(animate(body, { opacity: [0, 1], ...move }, t));
       if (meta) swaps.current.push(animate(meta, { opacity: [0, 1] }, t));
-    });
+    }, 3);
     return () => {
       cancel();
       // a newer switch (or closing) came first: never leave the content hidden
@@ -246,24 +252,24 @@ export function PatchCard({
   };
 
   return (
-    <article data-tour="card" aria-label={`Patch ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-paper text-ink">
+    <article data-tour="card" aria-label={`Site ${id}`} onKeyDown={onKeyDown} className="flex h-full min-h-0 flex-col bg-surface text-ink">
       <CardHeader id={id} p={p} loading={status === 'loading'} onClose={close} metaRef={metaRef} nav={headerNav} shared={sharedId === id} />
 
       {/* overflow-x-hidden: the 12 px sideways swap must not flash a horizontal scrollbar */}
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
         <div ref={scope} className="px-4 pb-5">
-          {status === 'loading' ? <LoadingState label="Loading the patch" rows={6} className="pt-4" /> : null}
+          {status === 'loading' ? <LoadingState label="Loading the site" rows={6} className="pt-4" /> : null}
           {status === 'missing' ? (
             <EmptyState
-              title="This patch is not in the current data"
-              reason="Pick another one in Loss sites or on the map."
+              title="This site is not in the current data"
+              reason="Pick another one in the list or on the map."
               className="pt-4"
             />
           ) : null}
           {status === 'error' ? (
             <ErrorState
               error={detail.error ?? patches.error}
-              title="Couldn't load this patch"
+              title="Couldn't load this site"
               onRetry={() => {
                 void patches.refetch();
                 void detail.refetch();
@@ -276,28 +282,28 @@ export function PatchCard({
             <>
               <Section title="Before and after" aside={<SwipeButton />} tour="card-before-after">
                 {!isArea(feature.geometry) ? (
-                  <EmptyState title="No outline" reason="This patch has no polygon to show." />
+                  <EmptyState title="No outline" reason="This site has no outline to show." />
                 ) : heavy ? (
                   <SnapshotPair geometry={feature.geometry} patchId={id} />
                 ) : (
                   // the same box as the pair, so nothing below moves when the maps arrive
-                  <SnapshotSkeleton label="Preparing the snapshots" />
+                  <SnapshotSkeleton label="Preparing the pictures" />
                 )}
               </Section>
               {/* cheap text from the list's own fields, so it shows with the first card frame */}
               <PlainWords p={p} />
+              {/* the inspector decides "go or not" on the priority and its reasons: right after the words (CR-09) */}
+              <PrioritySection p={p} />
               {/* until then the checks wait in a skeleton of their size: the detail often lands mid-flight */}
               <CauseSection p={p} detail={detailView} hold={!rest} />
-              <AiEvidenceSection p={p} />
-              <PrioritySection p={p} />
-              <Section title="NDVI and NBR by year" tour="card-series">
-                {/* holds the chart's height while the series loads, so the sections below do not jump */}
-                <div className="min-h-[178px]">
+              <Section title="Greenness and burn index by year" tour="card-series">
+                {/* holds the chart's height (legend 16 + 8 + plot 160) while the series loads, so nothing below jumps */}
+                <div className="min-h-[184px]">
                   {rest ? (
-                    <WithDetail q={detailView} what="series" rows={4}>
+                    <WithDetail q={detailView} what="yearly values" rows={4}>
                       {(d) => (
                         <Suspense
-                          fallback={<Skeleton role="status" aria-label="Loading the chart" className="h-[178px] w-full rounded-xl bg-sage-2/60" />}
+                          fallback={<Skeleton role="status" aria-label="Loading the chart" className="h-[184px] w-full rounded-xl bg-surface-3/60" />}
                         >
                           <SeriesChart
                             series={d.series}
@@ -307,13 +313,14 @@ export function PatchCard({
                       )}
                     </WithDetail>
                   ) : (
-                    <Skeleton role="status" aria-label="Preparing the chart" className="h-[178px] w-full rounded-xl bg-sage-2/60" />
+                    <Skeleton role="status" aria-label="Preparing the chart" className="h-[184px] w-full rounded-xl bg-surface-3/60" />
                   )}
                 </div>
               </Section>
               {/* below the fold even at 1920×1080: these mount just after the pictures, after the flight */}
               {rest ? (
                 <>
+                  <AiEvidenceSection p={p} />
                   <GroundSection p={p} centre={centre} />
                   <HansenSection p={p} />
                   <CardActions feature={feature} centre={centre} />
@@ -324,8 +331,8 @@ export function PatchCard({
         </div>
       </div>
 
-      <footer data-tour="card-check" className="shrink-0 border-t bg-sage/55 px-4 py-2.5">
-        <p className="line text-[12px] leading-5" title={`${CAPTION_LEAD} ${CAPTION_CHECK}`}>
+      <footer data-tour="card-check" className="shrink-0 border-t border-line bg-surface-2/60 px-4 py-2.5">
+        <p className="line text-caption" title={`${CAPTION_LEAD} ${CAPTION_CHECK}`}>
           <span className="text-ink-2">{CAPTION_LEAD}</span> <span className="font-bold text-forest">{CAPTION_CHECK}</span>
         </p>
       </footer>
@@ -351,92 +358,124 @@ const CardHeader = memo(function CardHeader({
   metaRef: Ref<HTMLDivElement>;
   nav?: CardNav;
 }) {
+  // SPEC §4 E: three rows, ≤ 120 px at 1280×720 (8 + 32 + 8 + 28 + 4 + 28 + 10 + 1 px line = 119)
   return (
-    <header data-tour="card-header" className="shrink-0 border-b px-4 pt-2.5 pb-3">
+    <header data-tour="card-header" className="@container shrink-0 border-b border-line px-4 pt-2 pb-2.5">
       <div className="flex h-8 items-center gap-1">
         <Button
           variant="ghost"
           onClick={onClose}
           data-card-back=""
           aria-label="Back to the sites (Esc)"
-          className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-[13.5px] font-semibold text-ink-2 hover:bg-sage hover:text-ink"
+          className="-ml-2 h-8 gap-1.5 rounded-full px-2.5 text-small font-semibold text-ink-2 hover:bg-surface-2 hover:text-ink"
         >
           <ArrowLeft aria-hidden />
           Sites
         </Button>
-        {nav ? (
-          <div className="ml-auto flex items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={nav.onPrev}
-              disabled={!nav.onPrev}
-              aria-label="Previous patch"
-              className="rounded-full text-ink-2 hover:bg-sage hover:text-ink"
-            >
-              <ChevronLeft aria-hidden />
-            </Button>
-            <span className="num min-w-[64px] text-center text-[12px] text-ink-3" aria-label={`Patch ${nav.index + 1} of ${nav.total}`}>
-              {nav.index + 1} / {nav.total}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={nav.onNext}
-              disabled={!nav.onNext}
-              aria-label="Next patch"
-              className="rounded-full text-ink-2 hover:bg-sage hover:text-ink"
-            >
-              <ChevronRight aria-hidden />
-            </Button>
-          </div>
-        ) : null}
+        <div className="ml-auto flex items-center gap-0.5">
+          {p ? <ViewButtons id={id} /> : null}
+          {nav ? (
+            <>
+              <span className="mx-1 h-4 w-px bg-line" aria-hidden />
+              <Button
+                variant="ghost"
+                onClick={nav.onPrev}
+                disabled={!nav.onPrev}
+                aria-label="Previous site"
+                className="size-8 rounded-full p-0 text-ink-2 hover:bg-surface-2 hover:text-ink"
+              >
+                <ChevronLeft aria-hidden />
+              </Button>
+              <span className="num min-w-[56px] text-center text-small text-ink-3" aria-label={`Site ${nav.index + 1} of ${nav.total}`}>
+                {nav.index + 1} / {nav.total}
+              </span>
+              <Button
+                variant="ghost"
+                onClick={nav.onNext}
+                disabled={!nav.onNext}
+                aria-label="Next site"
+                className="size-8 rounded-full p-0 text-ink-2 hover:bg-surface-2 hover:text-ink"
+              >
+                <ChevronRight aria-hidden />
+              </Button>
+            </>
+          ) : null}
+        </div>
       </div>
-      <div className="mt-2 flex min-w-0 items-center gap-2.5">
+      <div className="mt-2 flex h-7 min-w-0 items-center gap-2">
         <motion.h2
           layoutId={shared ? `site-id-${id}` : undefined}
           transition={{ duration: 0.3, ease: EASE_OUT }}
-          className="num line min-w-0 rounded-full bg-ink px-3 py-1 text-[13.5px] leading-5 font-semibold tracking-[0.02em] text-ivory"
+          className="num flex h-7 shrink-0 items-center rounded-full bg-ink px-3 text-small font-semibold whitespace-nowrap text-bg"
         >
           {id}
         </motion.h2>
+        {p ? <PriorityBadge level={levelOf(p.priority_level)} /> : null}
         {p ? <Persistence value={p.persistence} /> : null}
       </div>
-      <div ref={metaRef} className="mt-2 flex h-5 min-w-0 items-center gap-2 text-[13.5px] leading-5">
+      <div ref={metaRef} className="mt-1 flex h-7 min-w-0 items-baseline gap-2">
         {p ? (
           <>
             <motion.span
               layoutId={shared ? `site-area-${id}` : undefined}
               transition={{ duration: 0.3, ease: EASE_OUT }}
-              className="num shrink-0 font-semibold text-forest"
+              className="num shrink-0 text-title text-forest"
             >
               {formatArea(p.area)}
             </motion.span>
-            <span className="text-ink-3" aria-hidden>
-              ·
-            </span>
-            <OneLine text={`lost in ${p.year} · ${formatYearWindow(p.year_window)}`} className="min-w-0 flex-1 text-ink-2 tabular-nums" />
+            <OneLine text={`lost in ${p.year} · ${formatYearWindow(p.year_window)}`} className="min-w-0 flex-1 text-small text-ink-2 tabular-nums" />
           </>
         ) : loading ? (
-          <Skeleton className="h-3 w-44 rounded-md bg-ink/[0.06]" />
+          <Skeleton className="h-4 w-44 self-center rounded-md bg-ink/[0.06]" />
         ) : null}
       </div>
     </header>
   );
 });
 
+/**
+ * Zoom to the site and 3D relief, as icon buttons in the header (critic CR-23): both act on the main map, so they
+ * sit with the navigation, not at the bottom of a long card. 3D shows its state (black when on).
+ */
+function ViewButtons({ id }: { id: string }) {
+  const on3d = useView((s) => s.terrain3d);
+  const icon = 'size-8 rounded-full p-0 text-ink-2 hover:bg-surface-2 hover:text-ink';
+  return (
+    <>
+      <Button variant="ghost" onClick={() => useUi.getState().focusPatch(id)} aria-label="Zoom to this site" title="Zoom to this site" className={icon}>
+        <ZoomIn aria-hidden />
+      </Button>
+      <Button
+        variant="ghost"
+        onClick={() => {
+          if (useView.getState().terrain3d) useUi.getState().focusPatch(id);
+          else useView.getState().set3d(true); // turning 3D on flies to the open site
+        }}
+        aria-label="See it in 3D"
+        aria-pressed={on3d}
+        title="See it in 3D"
+        className={on3d ? 'size-8 rounded-full p-0 bg-ink text-bg hover:bg-ink hover:text-bg' : icon}
+      >
+        <Mountain aria-hidden />
+      </Button>
+    </>
+  );
+}
+
 /** Opens the big before/after swipe on the main map. */
 function SwipeButton() {
   const on = useView((s) => s.compare !== null);
   const setCompare = useView((s) => s.setCompare);
   return (
+    // SPEC §2.8: a ghost action on the label's line (pressed = black, as the active segmented thumb: lime stays
+    // for the selection and the one primary button)
     <button
       type="button"
       onClick={() => setCompare(on ? null : 0.5)}
       aria-pressed={on}
       className={
-        'flex h-6 items-center gap-1 rounded-full px-2 text-[12px] font-semibold transition-colors ' +
-        (on ? 'bg-signal text-ink' : 'text-forest hover:bg-sage')
+        '-my-2 flex h-7 items-center gap-1.5 rounded-full px-2.5 text-small font-semibold transition-colors duration-(--duration-hover) focus-visible:outline-2 focus-visible:outline-offset-2 ' +
+        (on ? 'bg-ink text-bg' : 'text-ink-2 hover:bg-surface-2 hover:text-ink')
       }
     >
       <Columns2 className="size-3.5" aria-hidden />

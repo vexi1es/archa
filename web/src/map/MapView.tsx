@@ -1,9 +1,13 @@
 // Main map (brief §3.1, §4). Raster layers come from meta.layers (never hard-coded).
 // Patches are a GeoJSON source fed by useSelection(), so the map, the Loss sites list,
 // the headline and the export counter always show the same patches.
-// Drawn the deck way: patches with a dashed ink outline, the selected one in Signal Lime, the area outside the
-// chosen one veiled in ivory. Controls and legend live in components/mapscreen/MapChrome.tsx.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Drawn the deck way: patches filled by year (or cause) with a thin ink edge; the selected one filled Signal Lime
+// with the deck's dashed ink outline; the area outside the chosen one veiled in ivory. Controls and legend live
+// in components/mapscreen/MapChrome.tsx; the empty message portals into its note stack ([data-map-notes]).
+// The 2018 ↔ 2025 pictures cross-fade (200 ms); a deep link's camera wins over the area framing (see the rAF guards).
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { SearchX } from 'lucide-react';
 import {
   AttributionControl,
   Map as MlMap,
@@ -19,10 +23,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useMeta } from '@/api/client';
 import type { Meta, PatchFeature } from '@/api/types';
 import { ErrorState } from '@/components/States';
-import { BRAND, CAUSES, CAUSE_GROUPS, causeLabel, yearPalette } from '@/lib/colors';
+import { BRAND, CAUSES, CAUSE_GROUPS, yearPalette } from '@/lib/colors';
+import { causeShort } from '@/lib/plainWords';
 import { formatArea } from '@/lib/format';
 import { geometryBBox, polygonCentroid, type AreaGeometry, type BBox } from '@/lib/geo';
-import { DUR, EASE_OUT, flyMs, prefersReducedMotion } from '@/lib/motion';
+import { DUR, EASE_EXIT, EASE_OUT, flyMs, prefersReducedMotion } from '@/lib/motion';
+import { cn } from '@/lib/utils';
 import { emptyReason } from '@/lib/reasons';
 import { resolveArea } from '@/lib/select';
 import { DEFAULT_LOSS_YEARS, useSelection } from '@/lib/useSelection';
@@ -36,8 +42,8 @@ import { AlertsChip } from '@/map/AlertsChip';
 import { PlaceLabels } from '@/map/PlaceLabels';
 import { DistrictJump } from '@/map/DistrictJump';
 import { defaultBasemap, isBasemap, overlayOpacity, rasterSource, SITE_MAX_ZOOM } from '@/map/layers';
-import { useMapStore } from '@/map/mapRef';
-import { districtsBBox, FRAME_PADDING, moveCamera, patchPadding } from '@/map/view';
+import { useMapNotesNode, useMapStore } from '@/map/mapRef';
+import { districtsBBox, FRAME_PADDING, mapAlive, moveCamera, patchPadding, whenStyleReady } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -48,16 +54,15 @@ const BASE_STYLE: StyleSpecification = {
 };
 const PATCH_LAYERS = [
   'patches-fill',
-  'patches-glow',
-  'patches-halo',
   'patches-line',
   'patches-hover',
-  'patches-selected-glow',
+  'patches-selected-fill',
   'patches-selected-casing',
   'patches-selected',
   'points',
   'points-selected',
 ];
+const SELECTED_LAYERS = ['patches-selected-fill', 'patches-selected-casing', 'patches-selected', 'points-selected'];
 const HIT_LAYERS = ['patches-fill', 'points'];
 /** A mid earth tone near the mean of the summer pictures. */
 const GROUND = '#7a6a55';
@@ -76,20 +81,8 @@ const sqrtArea: Ex = ['sqrt', ['max', ['to-number', ['get', 'area'], 0.1], 0.01]
  */
 function sitePaint(f: Num, grow: Num = 1): Record<string, Record<string, unknown>> {
   return {
-    'patches-fill': {
-      // close in, the fill fades to an outline so the picture under the site stays visible;
-      // the selected site has no fill at all (unlessSelected), only its outline
-      'fill-opacity': [
-        'interpolate', ['linear'], ['zoom'],
-        10, unlessSelected(mul(hovered(0.7, 0.45), f)),
-        13, unlessSelected(mul(hovered(0.85, 0.62), f)),
-        14, unlessSelected(mul(hovered(0.5, 0.32), f)),
-        15, unlessSelected(mul(hovered(0.18, 0.06), f)),
-      ],
-    },
-    'patches-glow': { 'line-opacity': mul(0.5, f) },
-    'patches-halo': { 'line-opacity': mul(0.8, f) },
-    'patches-line': { 'line-opacity': f },
+    'patches-fill': { 'fill-opacity': fillOpacity(f) },
+    'patches-line': { 'line-opacity': mul(0.4, f) },
     points: {
       // markers in proportion to the site's area (radius ∝ √area), so big sites read first
       'circle-radius': [
@@ -104,6 +97,7 @@ function sitePaint(f: Num, grow: Num = 1): Record<string, Record<string, unknown
 }
 
 function applyPaint(map: MlMap, paint: Record<string, Record<string, unknown>>) {
+  if (!mapAlive(map)) return; // a cleanup after the map was removed (unmount, HMR)
   for (const [layer, props] of Object.entries(paint)) {
     if (!map.getLayer(layer)) continue;
     for (const [k, v] of Object.entries(props)) map.setPaintProperty(layer, k as never, v as never);
@@ -136,9 +130,20 @@ function colorExpr(colorBy: ColorBy, years: Record<number, string>): ExpressionS
 const hovered = (on: number | string, off: number | string) =>
   ['case', ['boolean', ['feature-state', 'hover'], false], on, off] as unknown as ExpressionSpecification;
 
-/** The selected patch is drawn by its outline only, so the ground inside stays visible. */
+/** The selected patch gets no year/cause fill: its lime fill is a layer of its own (patches-selected-fill). */
 const unlessSelected = (v: Num) =>
   ['case', ['boolean', ['feature-state', 'selected'], false], 0, v] as unknown as ExpressionSpecification;
+
+/** Year (or cause) fill: strong on the overview, lighter close in so the picture under the site shows through
+ *  (the 1 px edge is faint, so the fill carries the site). `f` is the period visibility (sitePaint). */
+const fillOpacity = (f: Num = 1): Ex =>
+  [
+    'interpolate', ['linear'], ['zoom'],
+    10, unlessSelected(mul(hovered(0.7, 0.45), f)),
+    13, unlessSelected(mul(hovered(0.85, 0.62), f)),
+    14, unlessSelected(mul(hovered(0.55, 0.38), f)),
+    15, unlessSelected(mul(hovered(0.4, 0.22), f)),
+  ] as unknown as Ex;
 
 function signedArea(ring: GeoJSON.Position[]): number {
   let a = 0;
@@ -283,83 +288,45 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       type: 'fill',
       source: 'patches',
       minzoom: 10,
-      paint: {
-        'fill-color': color,
-        // close in, the fill fades to an outline so the picture under the site stays visible
-        'fill-opacity': [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          10,
-          unlessSelected(hovered(0.7, 0.45)),
-          13,
-          unlessSelected(hovered(0.85, 0.62)),
-          14,
-          unlessSelected(hovered(0.5, 0.32)),
-          15,
-          unlessSelected(hovered(0.18, 0.06)),
-        ],
-      },
+      paint: { 'fill-color': color, 'fill-opacity': fillOpacity() },
     });
-    // a soft glow in the site's own colour: the outline reads on dark forest, bare slopes and snow alike
-    map.addLayer({
-      id: 'patches-glow',
-      type: 'line',
-      source: 'patches',
-      minzoom: 10,
-      paint: {
-        'line-color': color,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10],
-        'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 6],
-        'line-opacity': 0.5,
-      },
-    });
-    // the deck's patch: a light halo under a dashed ink outline, readable on dark forest and on bare slopes
-    map.addLayer({
-      id: 'patches-halo',
-      type: 'line',
-      source: 'patches',
-      minzoom: 10,
-      paint: { 'line-color': BRAND.ivory, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 4], 'line-opacity': 0.75 },
-    });
+    // every other site: its year/cause fill and a 1 px ink edge at 40 % (SPEC §4 C1)
     map.addLayer({
       id: 'patches-line',
       type: 'line',
       source: 'patches',
       minzoom: 10,
-      paint: {
-        'line-color': BRAND.ink,
-        'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.9, 15, 1.6],
-        'line-dasharray': [2.5, 1.6],
-      },
+      paint: { 'line-color': BRAND.ink, 'line-width': 1, 'line-opacity': 0.4 },
     });
     map.addLayer({
       id: 'patches-hover',
       type: 'line',
       source: 'patches',
       minzoom: 10,
-      paint: { 'line-color': BRAND.ink, 'line-width': 2.6, 'line-opacity': hovered(1, 0) },
+      paint: { 'line-color': BRAND.ink, 'line-width': 2, 'line-opacity': hovered(1, 0) },
     });
+    // the selected site, the deck's mark: Signal Lime at 0.35 inside a 2 px dashed ink outline;
+    // a thin ivory casing under the dashes keeps them readable on dark forest pictures
     map.addLayer({
-      id: 'patches-selected-glow',
-      type: 'line',
+      id: 'patches-selected-fill',
+      type: 'fill',
       source: 'patches',
       filter: none,
-      paint: { 'line-color': BRAND.signal, 'line-width': 16, 'line-opacity': 0.45, 'line-blur': 8 },
+      paint: { 'fill-color': BRAND.signal, 'fill-opacity': 0.35 },
     });
     map.addLayer({
       id: 'patches-selected-casing',
       type: 'line',
       source: 'patches',
       filter: none,
-      paint: { 'line-color': BRAND.ink, 'line-width': 5 },
+      paint: { 'line-color': BRAND.ivory, 'line-width': 4, 'line-opacity': 0.85 },
     });
     map.addLayer({
       id: 'patches-selected',
       type: 'line',
       source: 'patches',
       filter: none,
-      paint: { 'line-color': BRAND.signal, 'line-width': 3 },
+      paint: { 'line-color': BRAND.ink, 'line-width': 2, 'line-dasharray': [2, 1.5] },
     });
     // Zoomed out, 0.1-ha polygons are smaller than a pixel: show centroids instead.
     const fadeOut: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 12.5, 1, 13.8, 0];
@@ -401,8 +368,8 @@ function addStaticLayers(map: MlMap, meta: Meta, color: ExpressionSpecification)
       paint: {
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 10, 12, 15],
         'circle-color': 'rgba(200,243,106,0.35)',
-        'circle-stroke-color': BRAND.signal,
-        'circle-stroke-width': 2.5,
+        'circle-stroke-color': BRAND.ink,
+        'circle-stroke-width': 2,
         'circle-stroke-opacity': fadeOut,
         'circle-opacity': fadeOut,
       },
@@ -416,6 +383,48 @@ interface Tip {
   id: string;
 }
 
+/** One map overlay (swipe, notes, labels, points …): if it throws, only it disappears, never the whole app. */
+class Overlay extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.error(`[archa] map overlay "${this.props.name}" failed and was hidden`, e);
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+type Cam = { lng: number; lat: number; zoom: number };
+const camOf = (m: MlMap): Cam => {
+  const c = m.getCenter();
+  return { lng: c.lng, lat: c.lat, zoom: m.getZoom() };
+};
+const sameCam = (a: Cam, b: Cam) =>
+  Math.abs(a.lng - b.lng) < 1e-7 && Math.abs(a.lat - b.lat) < 1e-7 && Math.abs(a.zoom - b.zoom) < 1e-4;
+
+/** Is the box on screen and clear of the tabs, the tool rail, the caption row and the legend (critic CR-10)?
+ *  The legend is measured (`[data-map-legend]`); while it is away (drawing) its corner is assumed. */
+function clearOfChrome(map: MlMap, b: BBox): boolean {
+  const el = map.getContainer();
+  const w = el.clientWidth;
+  const h = el.clientHeight;
+  const pts = [map.project([b[0], b[1]]), map.project([b[2], b[3]]), map.project([b[0], b[3]]), map.project([b[2], b[1]])];
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  if (x0 < 12 || y0 < 56 || x1 > w - 56 || y1 > h - 40) return false;
+  const frame = el.getBoundingClientRect();
+  const lg = (document.querySelector('[data-map-legend]') ?? document.querySelector('section[aria-label="Legend"]'))?.getBoundingClientRect();
+  const legend =
+    lg && lg.width > 0
+      ? { l: lg.left - frame.left - 8, t: lg.top - frame.top - 8, r: lg.right - frame.left, b: lg.bottom - frame.top }
+      : { l: w - 320, t: h - 140, r: w, b: h };
+  return !(x1 > legend.l && x0 < legend.r && y1 > legend.t && y0 < legend.b);
+}
+
 export function MapView({ active }: { active: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -423,6 +432,8 @@ export function MapView({ active }: { active: boolean }) {
   const [loaded, setLoaded] = useState(false);
   const [ready, setReady] = useState(false);
   const [tip, setTip] = useState<Tip | null>(null);
+  /** the camera right after the last opening/overview framing, and the box it framed: CR-37 resize refit */
+  const overview = useRef<{ cam: Cam; box: BBox } | null>(null);
 
   const meta = useMeta();
   const selection = useSelection();
@@ -472,6 +483,22 @@ export function MapView({ active }: { active: boolean }) {
       fadeDuration: 150,
     });
     m.touchZoomRotate.disableRotation();
+    // MapLibre 6 rebuilds its style after a worker restart (tab shown again) or a lost WebGL context; until the new
+    // style has loaded, every paint, layout or filter call throws "Style is not done loading", and thrown from a
+    // React effect that ends on the error screen. Such calls wait for the rebuilt style instead of throwing.
+    for (const k of ['setPaintProperty', 'setLayoutProperty', 'setFilter'] as const) {
+      const call = (m[k] as (...a: unknown[]) => MlMap).bind(m);
+      (m as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => {
+        const style = (m as unknown as { style?: { _loaded?: boolean } }).style;
+        if (style && style._loaded === false) {
+          m.once('style.load', () => {
+            if (mapAlive(m)) call(...a);
+          });
+          return m;
+        }
+        return call(...a);
+      };
+    }
     m.addControl(new ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
     m.addControl(new AttributionControl({ compact: true }), 'bottom-right');
     // MapLibre opens the compact attribution when the first sources arrive and keeps it open until a drag.
@@ -508,13 +535,21 @@ export function MapView({ active }: { active: boolean }) {
   // ---- add sources and layers once meta is here
   useEffect(() => {
     if (!map || !loaded || !meta.data || ready) return;
-    addStaticLayers(map, meta.data, colorExpr(colorBy, yearColors));
-    setReady(true);
-    useMapStore.getState().setReady(true);
-    // first camera on Bostanlyk, where 201 of the 226 sites are; Zaamin is one tap away (DistrictJump)
-    const bost = meta.data.districts.features.find((f) => f.properties?.name === 'Bostanlyk' && f.geometry);
-    const b = bost?.geometry ? geometryBBox(bost.geometry) : districtsBBox(meta.data);
-    if (b) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
+    const data = meta.data;
+    const color = colorExpr(colorBy, yearColors);
+    // guarded (view.ts whenStyleReady): a style rebuild at this moment would otherwise throw and blank the app
+    whenStyleReady(map, () => {
+      addStaticLayers(map, data, color);
+      setReady(true);
+      useMapStore.getState().setReady(true);
+      // first camera on Bostanlyk, where 201 of the 226 sites are; Zaamin is one tap away (DistrictJump)
+      const bost = data.districts.features.find((f) => f.properties?.name === 'Bostanlyk' && f.geometry);
+      const b = bost?.geometry ? geometryBBox(bost.geometry) : districtsBBox(data);
+      if (b) {
+        map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
+        overview.current = { cam: camOf(map), box: b };
+      }
+    });
   }, [map, loaded, meta.data, ready, colorBy, yearColors]);
 
   // ---- compile the site layers' WebGL programs while the overview loads. They are drawn only from z10 (and the
@@ -533,11 +568,16 @@ export function MapView({ active }: { active: boolean }) {
       const l = map.getStyle().layers.find((x) => x.id === id) as (LayerSpecification & { filter?: unknown }) | undefined;
       if (!l || map.getLayer(`warm-${id}`)) continue;
       const { filter: _f, minzoom: _a, maxzoom: _b, ...rest } = l as LayerSpecification & { filter?: unknown; minzoom?: number; maxzoom?: number };
-      map.addLayer({ ...(rest as LayerSpecification), id: `warm-${id}`, layout: { visibility: 'visible' } } as LayerSpecification, under);
-      added.push(`warm-${id}`);
+      try {
+        map.addLayer({ ...(rest as LayerSpecification), id: `warm-${id}`, layout: { visibility: 'visible' } } as LayerSpecification, under);
+        added.push(`warm-${id}`);
+      } catch {
+        // the style is being rebuilt: warming is only a speed-up, skip it
+      }
     }
     // once everything is drawn (the copies included), they go
     const drop = () => {
+      if (!mapAlive(map)) return;
       for (const id of added) if (map.getLayer(id)) map.removeLayer(id);
     };
     const t = window.setTimeout(() => map.once('idle', drop), 300);
@@ -661,7 +701,7 @@ export function MapView({ active }: { active: boolean }) {
     };
   }, [map, ready, period]);
 
-  // ---- the selected site breathes gently (marker ring and outline glow), so the eye finds it
+  // ---- zoomed out, the selected site's marker ring breathes gently, so the eye finds it (no glow: SPEC §2.5)
   useEffect(() => {
     if (!map || !ready || !selectedId || prefersReducedMotion()) return;
     let raf = 0;
@@ -670,10 +710,10 @@ export function MapView({ active }: { active: boolean }) {
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (now - last < 50) return; // ~20 fps is plenty for a slow pulse
+      if (map.getZoom() >= 14) return; // the ring is faded out there: no repaints for nothing
       last = now;
       const s = 0.5 + 0.5 * Math.sin(((now - t0) / 1600) * Math.PI * 2);
       map.setPaintProperty('points-selected', 'circle-radius', ['interpolate', ['linear'], ['zoom'], 7, 10 + 4 * s, 12, 15 + 5 * s]);
-      map.setPaintProperty('patches-selected-glow', 'line-opacity', 0.3 + 0.35 * s);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -685,7 +725,6 @@ export function MapView({ active }: { active: boolean }) {
     const c = colorExpr(colorBy, yearColors);
     map.setPaintProperty('patches-fill', 'fill-color', c);
     map.setPaintProperty('points', 'circle-color', c);
-    map.setPaintProperty('patches-glow', 'line-color', c);
   }, [map, ready, colorBy, yearColors]);
 
   // ---- visibility of rasters and patches
@@ -733,6 +772,7 @@ export function MapView({ active }: { active: boolean }) {
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      if (!mapAlive(map)) return; // the map was removed first (unmount, HMR): nothing to settle
       // a newer change takes over: settle these layers at their end state
       for (const f of fades) {
         map.setPaintProperty(`r-${f.id}`, 'raster-opacity', f.to === 0 ? 0 : f.to);
@@ -752,7 +792,8 @@ export function MapView({ active }: { active: boolean }) {
     const setVis = (on: boolean) => {
       for (const id of PATCH_LAYERS) {
         // an opened site keeps its outline even while the sites are hidden (sites=0)
-        const show = (on || id.startsWith('patches-selected') || id === 'points-selected') && !(id === 'patches-fill' && comparingNow);
+        const fill = id === 'patches-fill' || id === 'patches-selected-fill';
+        const show = (on || id.startsWith('patches-selected') || id === 'points-selected') && !(fill && comparingNow);
         if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
       }
     };
@@ -780,6 +821,7 @@ export function MapView({ active }: { active: boolean }) {
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      if (!mapAlive(map)) return; // the map was removed first (unmount, HMR)
       full();
       setVis(useUi.getState().showPatches);
     };
@@ -854,11 +896,11 @@ export function MapView({ active }: { active: boolean }) {
     }
   }, [map, ready, meta.data, opacity]);
 
-  // ---- selected outline (and no fill inside it: feature-state "selected", read by patches-fill)
+  // ---- selected fill and outline (and no year fill under them: feature-state "selected", read by patches-fill)
   useEffect(() => {
     if (!map || !ready) return;
     const f: FilterSpecification = ['==', ['get', 'id'], selectedId ?? ''];
-    for (const id of ['patches-selected-glow', 'patches-selected-casing', 'patches-selected', 'points-selected']) map.setFilter(id, f);
+    for (const id of SELECTED_LAYERS) map.setFilter(id, f);
     if (!selectedId) return;
     map.setFeatureState({ source: 'patches', id: selectedId }, { selected: true });
     return () => {
@@ -871,11 +913,12 @@ export function MapView({ active }: { active: boolean }) {
   }, [map, ready, selectedId]);
 
   // ---- while comparing, every site is outline only (the 2025 ground inside must show); the selected one keeps its
-  // 3 px lime line on a 1 px ink halo
+  // dashed ink outline, without its lime fill
   const comparing = useView((st) => st.compare !== null);
   useEffect(() => {
     if (!map || !ready || !map.getLayer('patches-fill')) return;
     map.setLayoutProperty('patches-fill', 'visibility', comparing || !useUi.getState().showPatches ? 'none' : 'visible');
+    if (map.getLayer('patches-selected-fill')) map.setLayoutProperty('patches-selected-fill', 'visibility', comparing ? 'none' : 'visible');
   }, [map, ready, comparing]);
 
   // ---- fly to the selection (only when the list or the card asked: a map click keeps the camera)
@@ -889,9 +932,10 @@ export function MapView({ active }: { active: boolean }) {
     let r2 = 0;
     const r1 = requestAnimationFrame(() => {
       r2 = requestAnimationFrame(() => {
+        if (linkOwnsCamera()) return; // a link applied meanwhile placed the camera itself
         if (useView.getState().terrain3d) {
           // in 3D: a slow, smooth flight that ends pitched over the site
-          const cam = map.cameraForBounds([[w, s], [e, n]], { padding: 110, maxZoom: SITE_MAX_ZOOM - 0.3 });
+          const cam = map.cameraForBounds([[w, s], [e, n]], { padding: patchPadding(map), maxZoom: SITE_MAX_ZOOM - 0.3 });
           if (cam?.center) {
             map.flyTo({
               center: cam.center,
@@ -937,18 +981,49 @@ export function MapView({ active }: { active: boolean }) {
     const first = !areaSeen.current;
     areaSeen.current = true;
     if (first && !area) return;
-    if (!b || consumeLinkArea(area) || linkOwnsCamera()) return;
+    // a drawn area stays where it was drawn, unless part of it is under the chrome (the legend comes back after
+    // drawing: critic CR-10): then it moves clear, never zooming in
+    const drawn = r && area?.type === 'polygon' ? r.bbox : null;
+    if ((!b && !drawn) || consumeLinkArea(area) || linkOwnsCamera()) return;
     const box = b;
-    // the same move as "Show the whole area", started after the menu's click has painted
+    // the same move as "Show the whole area", started after the menu's click has painted.
+    // Checked again then: a deep link can place the camera between this effect and these frames, and this move
+    // must not fly back over it (a fresh #/map?patch=… stayed on the overview: SPEC §4 C1).
     let r2 = 0;
     const r1 = requestAnimationFrame(() => {
-      r2 = requestAnimationFrame(() => moveCamera(map, box, FRAME_PADDING));
+      r2 = requestAnimationFrame(() => {
+        if (linkOwnsCamera()) return;
+        if (box) {
+          moveCamera(map, box, FRAME_PADDING);
+          if (!area) map.once('moveend', () => (overview.current = { cam: camOf(map), box }));
+          return;
+        }
+        if (drawn && !clearOfChrome(map, drawn)) moveCamera(map, drawn, patchPadding(map), map.getZoom());
+      });
     });
     return () => {
       cancelAnimationFrame(r1);
       cancelAnimationFrame(r2);
     };
   }, [map, ready, meta.data, area]);
+
+  // ---- after a window resize, the opening (or overview) frame is fitted again if nobody moved the camera since
+  // it was framed (critic CR-37: opened at 1920, then at 1280 the districts were cut)
+  useEffect(() => {
+    if (!map || !ready) return;
+    const onResize = () => {
+      const o = overview.current;
+      const el = map.getContainer();
+      if (!o || el.clientWidth < 200 || el.clientHeight < 160 || !sameCam(o.cam, camOf(map))) return;
+      const b = o.box;
+      map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: FRAME_PADDING, duration: 0 });
+      overview.current = { cam: camOf(map), box: b };
+    };
+    map.on('resize', onResize);
+    return () => {
+      map.off('resize', onResize);
+    };
+  }, [map, ready]);
 
   // ---- Esc closes the card (not while drawing or in a dialog)
   useEffect(() => {
@@ -966,33 +1041,58 @@ export function MapView({ active }: { active: boolean }) {
 
   const tipFeature: PatchFeature | undefined = tip ? byId.get(tip.id) : undefined;
   const noPatches = !selection.isLoading && !selection.error && ready && selection.features.length === 0;
+  const notes = useMapNotesNode();
+  const emptyText = noPatches ? emptyReason({ areaMissing: selection.areaMissing, area, period, causes }) : '';
+  // in MapChrome's note stack when it is there (one column of notes under the tabs, nothing overlaps);
+  // until then in its old spot, centred under the tabs
+  const emptyNote = (
+    <AnimatePresence>
+      {noPatches && !drawing ? (
+        <motion.div
+          key="empty"
+          data-map-note="empty"
+          role="status"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: DUR.small, ease: EASE_OUT } }}
+          exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
+          title={emptyText}
+          className={cn(
+            'flex min-h-7 w-fit max-w-[360px] items-center gap-1.5 rounded-lg border border-ink/10 bg-paper/94 px-2.5 py-1 text-[12px] leading-4 font-medium tracking-[0.01em] text-ink-2 shadow-[0_1px_2px_rgb(11_13_12/0.06),0_4px_12px_rgb(11_13_12/0.08)]',
+            !notes && 'absolute top-16 left-1/2 z-20 -translate-x-1/2',
+          )}
+        >
+          <SearchX className="size-3.5 shrink-0 text-ink-3" aria-hidden />
+          <span className="min-w-0">{emptyText}</span>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
 
   return (
     <div ref={rootRef} data-tour="map" className="archa-map absolute inset-0 overflow-hidden bg-sage">
       {/* h-full/w-full, not absolute inset-0: maplibre-gl.css (unlayered) sets `.maplibregl-map { position: relative }`
           on this element and wins over Tailwind's layered utilities. */}
       <div ref={containerRef} className="h-full w-full" />
-      <CompareSwipe />
-      <MissingTiles />
-      <ValidationPoints />
-      <AlertsChip />
-      <PlaceLabels />
-      <DistrictJump />
+      <Overlay name="compare">
+        <CompareSwipe />
+      </Overlay>
+      <Overlay name="missing-tiles">
+        <MissingTiles />
+      </Overlay>
+      <Overlay name="validation-points">
+        <ValidationPoints />
+      </Overlay>
+      <Overlay name="alerts">
+        <AlertsChip />
+      </Overlay>
+      <Overlay name="place-labels">
+        <PlaceLabels />
+      </Overlay>
+      <Overlay name="district-jump">
+        <DistrictJump />
+      </Overlay>
 
-      <AnimatePresence>
-        {noPatches && !drawing ? (
-          <motion.div
-            key="empty"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: DUR.panel, ease: EASE_OUT }}
-            className="absolute top-16 left-1/2 z-20 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-full border bg-paper/95 px-4 py-2 text-[13px] font-medium text-ink shadow-[0_10px_30px_-12px_rgb(11_13_12/0.45)] backdrop-blur"
-          >
-            <span className="line block">{emptyReason({ areaMissing: selection.areaMissing, area, period, causes })}</span>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      {notes ? createPortal(emptyNote, notes) : emptyNote}
 
       {tip && tipFeature ? (
         <div
@@ -1003,26 +1103,28 @@ export function MapView({ active }: { active: boolean }) {
             top: Math.min(tip.y + 14, (rootRef.current?.clientHeight ?? Infinity) - 70),
           }}
         >
-          <span className="num rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold tracking-[0.02em] text-ivory shadow-lg">
+          <span className="num rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold tracking-[0.02em] text-ivory">
             {tipFeature.properties.id}
           </span>
-          <span className="rounded-lg border bg-paper/95 px-2.5 py-1 text-[12px] text-ink-2 shadow-lg backdrop-blur">
+          <span className="rounded-lg border border-ink/10 bg-paper/94 px-2.5 py-1 text-[12px] text-ink-2 shadow-[0_1px_2px_rgb(11_13_12/0.06),0_4px_12px_rgb(11_13_12/0.08)]">
             <span className="num font-semibold text-ink">{formatArea(tipFeature.properties.area)}</span> ·{' '}
-            <span className="num">{tipFeature.properties.year}</span> ·{' '}
-            {causeLabel(tipFeature.properties)}
+            <span className="num">{tipFeature.properties.year}</span> · {causeShort(tipFeature.properties)}
           </span>
         </div>
       ) : null}
 
       {meta.error || (selection.error && !selection.isLoading) ? (
-        <div className="absolute inset-0 z-40 grid place-items-center bg-ivory/70 backdrop-blur-sm">
-          <div className="w-80 rounded-2xl border bg-paper p-4 shadow-2xl">
+        <div className="absolute inset-0 z-40 grid place-items-center bg-ivory/80">
+          <div className="w-80 rounded-2xl border border-ink/10 bg-paper p-4 shadow-[0_8px_24px_rgb(11_13_12/0.12)]">
             <ErrorState error={meta.error ?? selection.error} onRetry={selection.refetch} title="Map data didn't load" />
           </div>
         </div>
       ) : !ready || selection.isLoading ? (
         <div className="pointer-events-none absolute inset-0 z-40 grid place-items-center">
-          <div role="status" className="flex items-center gap-2.5 rounded-full border bg-paper/95 px-4 py-2 text-[13px] font-medium text-ink-2 shadow-lg">
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-full border border-ink/10 bg-paper/94 px-4 py-2 text-[13px] font-medium text-ink-2 shadow-[0_1px_2px_rgb(11_13_12/0.06),0_4px_12px_rgb(11_13_12/0.08)]"
+          >
             <span className="size-3.5 animate-spin rounded-full border-2 border-forest border-t-transparent motion-reduce:animate-none" />
             Loading map data
           </div>

@@ -1,25 +1,47 @@
-// Everything drawn on top of the map card (the reference's map chrome in the deck look):
-//   top left     layer tabs: Satellite · Forest · Loss by year · ΔNDVI · Hansen loss (one overlay at a time,
-//                built from meta.layers, never hard-coded);
-//   top right    which summer the satellite picture shows (2018 | 2025; also picks the Forest layer's year),
-//                then zoom, show the whole area, full screen and Draw area;
+// Everything drawn on top of the map card (the reference's map chrome in the deck look), in fixed slots so that
+// nothing overlaps at 1280×720 (SPEC §4 C2):
+//   top left     layer tabs: Satellite · Loss map · Green cover · Hansen loss, and "More" (NDVI change · Greenness
+//                drop · One summer) in a popover; one overlay at a time, labels from map/layers.ts; phones: a select;
+//   top right    which summer the satellite picture shows (2018 | 2025; also picks the Forest layer's year);
+//   under tabs   the note stack (#map-notes): last scan, picture note, and (portalled by the map engine) the
+//                empty-map message and the drawing hint, one under the other;
+//   right edge   zoom, whole area, full screen; Draw area; 3D, swipe, validation points;
 //   bottom left  the scale and the sensor caption (brief v1.1 §3.1: always visible);
-//   bottom right legend (loss patches on/off, colour by year or cause, the overlay's legend), cursor coordinates.
-import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
+//   bottom right legend (sites on/off, colour by year or cause, the overlay's legend; a chip while a site is selected or
+//                an area is drawn), cursor coordinates.
+// Every overlay uses the elev-1 recipe (SPEC §2.5): paper at 94 %, a hairline and a soft shadow, no blur (a blur
+// over the repainting WebGL canvas costs a GPU pass every frame).
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, Columns2, Expand, Layers, LocateFixed, Minus, Mountain, PenLine, Plus, Satellite, Shrink, Target } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Columns2,
+  Expand,
+  Layers,
+  LocateFixed,
+  Minus,
+  Mountain,
+  PenLine,
+  Plus,
+  Satellite,
+  Shrink,
+  Target,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { useMeta } from '@/api/client';
 import type { LayerInfo, Meta } from '@/api/types';
 import { Segmented } from '@/components/Segmented';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CAUSE_GROUPS, CAUSE_GROUP_ORDER, CONSTRUCTION, yearPalette } from '@/lib/colors';
-import { formatLat, formatLon } from '@/lib/format';
-import { DUR, EASE_OUT, flyMs } from '@/lib/motion';
+import { DUR, EASE_EXIT, EASE_OUT, PILL, flyMs } from '@/lib/motion';
 import { cn } from '@/lib/utils';
-import { defaultBasemap, isBasemap, overlayOpacity, shortLayerLabel } from '@/map/layers';
+import { defaultBasemap, isBasemap, layerTitle, layerTooltip, overlayOpacity, shortLayerLabel } from '@/map/layers';
 import { useMapInstance } from '@/map/mapRef';
+import { MAP_NOTES_ID } from '@/map/MissingTiles';
 import { fitArea } from '@/map/view';
 import { useUi, type ColorBy } from '@/store/ui';
 import { useView } from '@/map/viewStore';
@@ -29,6 +51,15 @@ import { LayerLegend, YearRamp } from './Legend';
 const YEAR = /\b((?:19|20)\d{2})\b/;
 const NONE = '__satellite';
 const HIRES = '__hires';
+
+/** SPEC §2.5 elev-1 (index.css): everything over the map (tabs, year, rail, legend, notes, caption, coordinates). */
+const ELEV1 = 'elev-1';
+/** SPEC §2.2: map chrome text */
+const CAPTION = 'text-caption';
+/** one item of the layer tabs: the map look of the segmented control, 8 px side padding so that the five items fit at
+ *  1280 even with the longest "More" layer shown ("Greenness drop": 465 of 471 px, measured) */
+const TAB =
+  'relative h-full rounded-full px-2 text-small font-semibold whitespace-nowrap transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-1 focus-visible:ring-offset-surface';
 
 interface TabGroup {
   key: string;
@@ -51,42 +82,60 @@ function groupOverlays(meta: Meta): TabGroup[] {
   return [...groups.values()];
 }
 
-const GLASS = 'border bg-paper/92 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md';
+/** The inspector's tabs, in this order: Loss map · Forest mask · Hansen loss (after Satellite). Any other overlay
+ *  (NDVI change, NDVI baseline, v2 candidates, or one the server adds later) goes into "More", so the row always
+ *  fits at 1280. Names unchanged (verdict #33). */
+const tabRank = (id: string) => (id === 'loss_v3' ? 0 : id.startsWith('forest_') ? 1 : id.startsWith('hansen') ? 2 : -1);
+const moreRank = (id: string) => (id.startsWith('dndvi') ? 0 : id === 'loss_improved' ? 2 : id.startsWith('loss_') ? 1 : 3);
+/** a tab's tooltip: the plain sentence from layers.ts, else the layer titles */
+const tipOf = (g: TabGroup) => layerTooltip(g.layers[0].id) ?? g.layers.map(layerTitle).join(' · ');
 
 export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null> }) {
   const meta = useMeta();
-  const drawing = useUi((s) => s.drawing);
   // during the tour the caption sits at the bottom of the map: the legend and the small print step aside
   const touring = useView((s) => s.touring);
+  // in a tour the legend shows only on the layer steps
   const tourLayer = useUi((s) => Object.values(s.overlays).some(Boolean));
-  if (!meta.data) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
-      <div className="absolute top-3 right-3 left-3 flex items-start justify-between gap-3">
-        <LayerTabs meta={meta.data} />
-        <PictureYear meta={meta.data} />
-      </div>
-      <div className="absolute top-[60px] right-3">
-        <MapButtons meta={meta.data} frameRef={frameRef} />
-      </div>
-      {touring ? null : <Caption meta={meta.data} />}
-      <AnimatePresence>
-        {!drawing && (!touring || tourLayer) ? (
-          <motion.div
-            key="legend"
-            // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw;
-            // in a tour (layer steps only) it sits above the caption
-            className={cn('absolute right-[56px]', touring ? 'bottom-[150px]' : 'bottom-[42px]')}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: DUR.panel, ease: EASE_OUT }}
-          >
-            <MapLegend meta={meta.data} />
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-      {touring ? null : <Coordinates />}
+      {/* The note stack, under the layer tabs at the left: notes portal into it (AlertsChip, MissingTiles, and the
+          map engine's empty message and drawing hint), each 28 px tall, one under the other. Rendered before the
+          metadata arrives so the portals always find it; keep the id and data attribute stable. */}
+      <div
+        id={MAP_NOTES_ID}
+        data-map-notes
+        className="absolute top-[60px] left-3 flex max-w-[min(360px,calc(100%-68px))] flex-col items-start gap-2"
+      />
+      {meta.data ? (
+        <>
+          <div className="absolute top-3 right-3 left-3 flex items-start justify-between gap-2">
+            <LayerTabs meta={meta.data} />
+            <PictureYear meta={meta.data} />
+          </div>
+          <div data-map-rail className="absolute top-[60px] right-3">
+            <MapButtons meta={meta.data} frameRef={frameRef} />
+          </div>
+          {touring ? null : <Caption meta={meta.data} />}
+          <AnimatePresence>
+            {!touring || tourLayer ? (
+              <motion.div
+                key="legend"
+                // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw;
+                // bottom 42 px leaves the bottom row to the caption and the coordinates; in a tour it sits above
+                // the tour caption
+                className={cn('absolute right-[56px] flex justify-end', touring ? 'bottom-[150px]' : 'bottom-[42px]')}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: DUR.panel, ease: EASE_OUT }}
+              >
+                <MapLegend meta={meta.data} />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+          {touring ? null : <Coordinates />}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -96,19 +145,33 @@ function useActiveOverlay(meta: Meta): LayerInfo | null {
   return useMemo(() => meta.layers.find((l) => !isBasemap(l) && overlays[l.id]) ?? null, [meta.layers, overlays]);
 }
 
+/** Tabs + "More". The active one carries the black thumb, which glides between them (one layoutId); when a layer
+ *  from "More" is shown, "More" takes its name. `layer=` in the URL works for every layer, inline or not. */
 function LayerTabs({ meta }: { meta: Meta }) {
   const groups = useMemo(() => groupOverlays(meta), [meta]);
+  const tabs = useMemo(
+    () => groups.filter((g) => tabRank(g.layers[0].id) >= 0).sort((a, b) => tabRank(a.layers[0].id) - tabRank(b.layers[0].id)),
+    [groups],
+  );
+  const more = useMemo(
+    () => groups.filter((g) => tabRank(g.layers[0].id) < 0).sort((a, b) => moreRank(a.layers[0].id) - moreRank(b.layers[0].id)),
+    [groups],
+  );
   const active = useActiveOverlay(meta);
   const basemapPref = useUi((s) => s.basemap);
   const setOverlayOnly = useUi((s) => s.setOverlayOnly);
+  const [open, setOpen] = useState(false);
   const basemap = meta.layers.find((l) => l.id === (basemapPref ?? defaultBasemap(meta))) ?? null;
   const picYear = basemap ? yearOf(basemap) : null;
   const activeKey = active ? (groups.find((g) => g.layers.includes(active))?.key ?? NONE) : NONE;
+  const moreActive = more.find((g) => g.key === activeKey) ?? null;
 
   const options = [
-    { value: NONE, label: 'Satellite', title: 'Only the satellite picture and the loss sites' },
-    ...groups.map((g) => ({ value: g.key, label: g.label, title: g.layers.map((l) => l.title).join(' · ') })),
+    { value: NONE, label: 'Satellite', title: 'Only the satellite picture and the sites' },
+    ...tabs.map((g) => ({ value: g.key, label: g.label, title: tipOf(g) })),
   ];
+  const checked = options.findIndex((o) => o.value === activeKey);
+
   const pick = (key: string) => {
     if (key === NONE) return setOverlayOnly(null);
     const g = groups.find((x) => x.key === key);
@@ -117,21 +180,103 @@ function LayerTabs({ meta }: { meta: Meta }) {
     setOverlayOnly(l.id);
   };
 
+  // radio-group keys, as in Segmented: arrows move and choose; with a "More" layer shown, they start from the ends
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const from = checked >= 0 ? checked : step > 0 ? -1 : options.length;
+    const next = options[(from + step + options.length) % options.length];
+    pick(next.value);
+    e.currentTarget.querySelector<HTMLButtonElement>(`[data-value="${CSS.escape(next.value)}"]`)?.focus();
+  };
+
+  const thumb = <motion.span layoutId="map-layer-tab" className="absolute inset-0 rounded-full bg-ink" transition={PILL} />;
+
   return (
     <div data-tour="layers" className="pointer-events-auto min-w-0 rounded-full">
-      <div className="max-sm:hidden">
-        <Segmented
-          shape="pill"
-          label="Map layer"
-          layoutId="map-layer-tab"
-          value={activeKey}
-          onChange={pick}
-          options={options}
-          className={GLASS}
-        />
+    <div data-map-tabs className={cn('flex h-9 min-w-0 items-center gap-0.5 rounded-full p-[3px] max-sm:hidden', ELEV1)}>
+      <div role="radiogroup" aria-label="Map layer" onKeyDown={onKeyDown} className="flex h-full items-center gap-0.5">
+        {options.map((o, i) => {
+          const on = o.value === activeKey;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              title={o.title}
+              data-value={o.value}
+              // roving focus; with a "More" layer shown, the first tab takes it
+              tabIndex={on || (checked < 0 && i === 0) ? 0 : -1}
+              onClick={() => pick(o.value)}
+              className={cn(TAB, on ? 'text-bg' : 'text-ink-2 hover:text-ink')}
+            >
+              {on ? thumb : null}
+              <span className="relative">{o.label}</span>
+            </button>
+          );
+        })}
       </div>
-      {/* phones: one compact picker, every layer reachable */}
-      <label className={cn(GLASS, 'relative flex h-11 items-center gap-2 rounded-full pr-3 pl-4 text-[13.5px] font-semibold text-ink sm:hidden')}>
+      {more.length ? (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              data-map-more
+              aria-label={moreActive ? `More layers: ${moreActive.label} shown` : 'More layers'}
+              title={moreActive ? tipOf(moreActive) : more.map((g) => g.label).join(' · ')}
+              className={cn(TAB, 'flex items-center gap-1', moreActive ? 'text-bg' : 'text-ink-2 hover:text-ink aria-expanded:text-ink')}
+            >
+              {moreActive ? thumb : null}
+              {/* the shown layer's name without its bracket ("Greenness drop"), so the row still fits at 1280 */}
+              <span className="relative">{moreActive ? moreActive.label.replace(/\s*\(.*\)\s*$/, '') : 'More'}</span>
+              <ChevronDown
+                className={cn('relative size-3 shrink-0 transition-transform duration-(--duration-hover)', open && 'rotate-180')}
+                strokeWidth={2.5}
+                aria-hidden
+              />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            sideOffset={8}
+            // elev-2 (SPEC §2.5), spelled out so it replaces the popover's own background, ring and shadow
+            className="w-[280px] gap-0 rounded-xl border border-line bg-surface p-1.5 shadow-[0_8px_24px_rgb(11_13_12/0.12)] ring-0"
+          >
+            <div role="radiogroup" aria-label="More map layers" className="flex flex-col gap-0.5">
+              {more.map((g) => {
+                const on = g.key === activeKey;
+                return (
+                  <button
+                    key={g.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => {
+                      pick(g.key);
+                      setOpen(false);
+                    }}
+                    className={cn(
+                      'flex w-full min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors duration-(--duration-hover) outline-none hover:bg-sage focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring',
+                      on && 'bg-sage',
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className={cn('block text-body text-ink', on ? 'font-bold' : 'font-semibold')}>{g.label}</span>
+                      <span className="block text-caption text-ink-3">{tipOf(g)}</span>
+                    </span>
+                    {on ? <Check className="mt-0.5 size-4 shrink-0 text-forest" strokeWidth={2.5} aria-hidden /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </PopoverContent>
+        </Popover>
+      ) : null}
+    </div>
+      {/* phones: one compact picker, every layer reachable (team round 5) */}
+      <label className={cn(ELEV1, 'relative flex h-11 items-center gap-2 rounded-full pr-3 pl-4 text-body font-semibold text-ink sm:hidden')}>
         <Layers className="size-4 shrink-0 text-ink-3" aria-hidden />
         <span className="sr-only">Map layer</span>
         <select
@@ -139,7 +284,7 @@ function LayerTabs({ meta }: { meta: Meta }) {
           onChange={(e) => pick(e.target.value)}
           className="min-w-0 appearance-none bg-transparent pr-5 outline-none"
         >
-          {options.map((o) => (
+          {[...options, ...more.map((g) => ({ value: g.key, label: g.label }))].map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
@@ -179,12 +324,11 @@ function PictureYear({ meta }: { meta: Meta }) {
   return (
     <div data-tour="base-year" className="pointer-events-auto shrink-0">
       <Segmented
-        shape="pill"
+        surface="map"
         label="Satellite picture, summer of"
         layoutId="map-picture-year"
         value={value}
         onChange={change}
-        className={GLASS}
         prefix={
           <span className="flex h-full items-center pr-1 pl-2 text-ink-3" title="Satellite picture, summer of" aria-hidden>
             <Satellite className="size-4" />
@@ -225,7 +369,7 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
 
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-2">
-      <div className={cn('flex flex-col overflow-hidden rounded-2xl', GLASS)}>
+      <div className={cn('flex flex-col overflow-hidden rounded-lg', ELEV1)}>
         <MapButton label="Zoom in" onClick={() => map?.zoomIn({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
           <Plus />
         </MapButton>
@@ -252,12 +396,12 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
             aria-pressed={drawing}
             className={cn(
               // paper gap under the ring: the button floats over dark imagery, where a bare Deep Forest ring would vanish
-              'grid size-9 max-sm:size-11 place-items-center rounded-2xl transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50',
-              drawing ? 'border border-forest/40 bg-signal text-ink' : cn(GLASS, 'text-ink-2 hover:text-ink'),
+              'grid size-9 [@media(max-height:820px)]:size-8 max-sm:size-11 place-items-center rounded-lg transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-50',
+              drawing ? 'border border-forest/40 bg-signal text-ink' : cn(ELEV1, 'text-ink-2 hover:text-ink'),
             )}
             aria-label={drawing ? 'Cancel drawing' : 'Draw an area'}
           >
-            <PenLine className="size-[17px]" aria-hidden />
+            <PenLine className="size-[18px]" aria-hidden />
           </button>
         </TooltipTrigger>
         <TooltipContent side="left">{drawing ? 'Cancel drawing (Esc)' : 'Draw an area'}</TooltipContent>
@@ -290,7 +434,7 @@ function ViewToggles({ meta }: { meta: Meta }) {
     { key: 'pts', on: points, label: points ? 'Hide validation points' : 'Show validation points', icon: <Target />, text: null, toggle: () => setPoints(!points) },
   ].filter((x): x is NonNullable<typeof x> => !!x);
   return (
-    <div className={cn('flex flex-col overflow-hidden rounded-2xl', GLASS)}>
+    <div className={cn('flex flex-col overflow-hidden rounded-lg', ELEV1)}>
       {items.map((it) => (
         <Tooltip key={it.key}>
           <TooltipTrigger asChild>
@@ -301,7 +445,7 @@ function ViewToggles({ meta }: { meta: Meta }) {
               aria-pressed={it.on}
               aria-label={it.label}
               className={cn(
-                'grid size-9 max-sm:size-11 place-items-center transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-[17px]',
+                'grid size-9 [@media(max-height:820px)]:size-8 max-sm:size-11 place-items-center transition-colors duration-(--duration-hover) outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-[18px]',
                 it.on ? 'bg-signal text-ink' : 'text-ink-2 hover:bg-sage hover:text-ink',
               )}
             >
@@ -338,7 +482,7 @@ function MapButton({
           disabled={disabled}
           aria-label={label}
           className={cn(
-            'grid size-9 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 max-sm:size-11 [&_svg]:size-[17px]',
+            'grid size-9 [@media(max-height:820px)]:size-8 place-items-center text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:bg-sage focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50 max-sm:size-11 [&_svg]:size-[18px]',
             className,
           )}
         >
@@ -350,35 +494,98 @@ function MapButton({
   );
 }
 
+/** The legend, or (while a site is selected or an area is drawn) a small chip that opens it: the selected site and
+ *  the drawn shape must not sit under it (critic CR-10). Each new site or drawing starts collapsed again. */
 function MapLegend({ meta }: { meta: Meta }) {
+  const selectedId = useUi((s) => s.selectedId);
+  const drawing = useUi((s) => s.drawing);
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const collapsible = !!selectedId || drawing;
+  const key = `${selectedId ?? ''}|${drawing}`;
+  const expanded = !collapsible || openFor === key;
+  return (
+    <AnimatePresence initial={false} mode="wait">
+      {expanded ? (
+        <motion.div
+          key="full"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: DUR.small, ease: EASE_OUT } }}
+          exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
+        >
+          <LegendCard meta={meta} onCollapse={collapsible ? () => setOpenFor(null) : undefined} />
+        </motion.div>
+      ) : (
+        <motion.button
+          key="chip"
+          type="button"
+          data-tour="legend"
+          data-map-legend
+          aria-expanded={false}
+          onClick={() => setOpenFor(key)}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: DUR.small, ease: EASE_OUT } }}
+          exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
+          className={cn(
+            'pointer-events-auto flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-ink-2 transition-colors duration-(--duration-hover) outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring',
+            CAPTION,
+            ELEV1,
+          )}
+        >
+          <Layers className="size-3.5 shrink-0 text-ink-3" aria-hidden />
+          Legend
+          <ChevronUp className="size-3.5 shrink-0 text-ink-3" aria-hidden />
+        </motion.button>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function LegendCard({ meta, onCollapse }: { meta: Meta; onCollapse?: () => void }) {
   const show = useUi((s) => s.showPatches);
   const setShow = useUi((s) => s.setShowPatches);
   const colorBy = useUi((s) => s.colorBy);
   const setColorBy = useUi((s) => s.setColorBy);
+  const period = useUi((s) => s.period);
   const overlay = useActiveOverlay(meta);
   const years = meta.years.loss;
   const colors = yearPalette(years, meta);
 
   return (
-    <section data-tour="legend" aria-label="Legend" className={cn('pointer-events-auto w-[272px] rounded-2xl p-3 max-sm:w-auto max-sm:max-w-[calc(100vw-96px)] max-sm:p-1.5', GLASS)}>
+    <section
+      data-tour="legend"
+      data-map-legend
+      aria-label="Legend"
+      className={cn('pointer-events-auto w-[248px] rounded-xl p-3 max-sm:w-auto max-sm:max-w-[calc(100vw-96px)] max-sm:p-1.5', ELEV1)}
+    >
       <div className="flex min-w-0 items-center gap-2">
         <Switch id="legend-patches" checked={show} onCheckedChange={setShow} className="data-checked:bg-forest" />
-        <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-[13.5px] font-semibold text-ink">
-          Loss sites
+        <label htmlFor="legend-patches" className="line min-w-0 flex-1 cursor-pointer text-small font-semibold text-ink">
+          Sites
         </label>
         <Segmented<ColorBy>
-          shape="pill"
-          label="Colour loss sites by"
+          // on the legend's paper: the sage track, small (26 px items)
+          size="sm"
+          surface="paper"
+          label="Colour sites by"
           layoutId="legend-colorby"
           value={colorBy}
           onChange={setColorBy}
-          // the pill shape of the map tabs, at the legend's smaller size
-          className="h-7 p-0.5 [&_button]:px-2.5 [&_button]:text-[12px]"
           options={[
             { value: 'year', label: 'Year' },
             { value: 'cause', label: 'Cause' },
           ]}
         />
+        {onCollapse ? (
+          <button
+            type="button"
+            onClick={onCollapse}
+            aria-label="Collapse the legend"
+            title="Collapse the legend"
+            className="-mr-1 grid size-6 shrink-0 place-items-center rounded-md text-ink-3 transition-colors duration-(--duration-hover) outline-none hover:bg-sage hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ChevronDown className="size-4" aria-hidden />
+          </button>
+        ) : null}
       </div>
       <AnimatePresence initial={false}>
         {show ? (
@@ -391,13 +598,17 @@ function MapLegend({ meta }: { meta: Meta }) {
             // phones: the legend is one 36 px row (the year bars under the map carry the same colours)
             className="overflow-hidden max-sm:hidden"
           >
-            <div className="pt-2.5">
+            {/* one height for both modes (two 16 px lines), so switching Year ↔ Cause does not move the legend */}
+            <div className="mt-2.5 h-9">
               {colorBy === 'year' ? (
-                <YearRamp items={years.map((y) => ({ color: colors[y], label: String(y) }))} />
+                <div className="pt-1">
+                  {/* years outside the chosen period fade, like the grey bars of the timeline (critic CR-34) */}
+                  <YearRamp items={years.map((y) => ({ color: colors[y], label: String(y), dim: y < period.from || y > period.to }))} />
+                </div>
               ) : (
                 <ul className="flex flex-wrap gap-x-3 gap-y-1">
                   {CAUSE_GROUP_ORDER.map((c) => (
-                    <li key={c} className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-ink-2">
+                    <li key={c} className={cn('flex items-center gap-1.5 whitespace-nowrap text-ink-2', CAPTION)}>
                       {c === 'construction' ? (
                         <CONSTRUCTION.icon className="size-3 shrink-0" style={{ color: CAUSE_GROUPS[c].color }} aria-hidden />
                       ) : (
@@ -421,13 +632,17 @@ function MapLegend({ meta }: { meta: Meta }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: DUR.panel, ease: EASE_OUT }}
-            className="mt-3 border-t pt-2.5"
+            className="mt-3 border-t border-ink/10 pt-2.5"
           >
-            {/* the server's title without the overview-zoom note (in the tooltip); wraps rather than being cut */}
-            <p className="mb-1.5 text-[12px] leading-4 font-semibold text-balance text-ink" title={overlay.title}>
-              {overlay.title.split('. Overview zooms')[0]}
+            {/* the server's title without "(product)" (critic CR-16) and without the overview-zoom note (in the
+                tooltip, with the full title); wraps rather than being cut */}
+            <p className="mb-1.5 text-caption font-semibold text-balance text-ink" title={overlay.title}>
+              {layerTitle(overlay).split('. Overview zooms')[0]}
             </p>
-            <LayerLegend layer={overlay} />
+            {/* a long server legend scrolls inside the block instead of pushing the legend up the map */}
+            <div className="max-h-[72px] overflow-y-auto">
+              <LayerLegend layer={overlay} />
+            </div>
             <OverlayOpacity id={overlay.id} />
           </motion.div>
         ) : null}
@@ -441,7 +656,7 @@ function OverlayOpacity({ id }: { id: string }) {
   const value = useUi((s) => s.opacity[id]) ?? overlayOpacity(id);
   const setOpacity = useUi((s) => s.setOpacity);
   return (
-    <label className="mt-2 flex h-6 min-w-0 items-center gap-2.5 text-[12px] text-ink-3 max-sm:h-11">
+    <label className={cn('mt-2 flex h-6 min-w-0 items-center gap-2.5 text-ink-3 max-sm:h-11', CAPTION)}>
       <span className="shrink-0">Opacity</span>
       <input
         type="range"
@@ -450,7 +665,7 @@ function OverlayOpacity({ id }: { id: string }) {
         step={5}
         value={Math.round(value * 100)}
         onChange={(e) => setOpacity(id, Number(e.target.value) / 100)}
-        className="h-1 min-w-0 flex-1 cursor-pointer accent-forest max-sm:h-11"
+        className="h-1 w-[120px] shrink-0 cursor-pointer accent-forest max-sm:h-11 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
         aria-label="Overlay opacity"
       />
       <span className="num w-9 shrink-0 text-right text-ink-2">{Math.round(value * 100)}%</span>
@@ -459,18 +674,30 @@ function OverlayOpacity({ id }: { id: string }) {
 }
 
 function Caption({ meta }: { meta: Meta }) {
-  // Brief v1.1 §3.1: the server's caption as is (sensor, dates, CRS), always on the map.
+  // Brief v1.1 §3.1: the server's caption as is (sensor, dates, CRS), always on the map. Its width stops where the
+  // coordinates start (12 + 8 + the widest coordinates chip ~220 + 42 = 282 px), so at 1280 it fits in one line.
   const caption = meta.sensor?.caption?.trim();
   if (!caption) return null;
   return (
-    <div className={cn('absolute bottom-3 left-3 max-w-[calc(100%-300px)] rounded-full px-3 py-1', GLASS, 'max-md:max-w-[calc(100%-4.5rem)] max-md:rounded-xl')}>
+    <div
+      data-map-caption
+      className={cn(
+        'absolute bottom-3 left-3 flex min-h-6 max-w-[calc(100%-282px)] items-center rounded-full px-2.5 py-1',
+        ELEV1,
+        'max-md:max-w-[calc(100%-4.5rem)] max-md:rounded-xl',
+      )}
+    >
       {/* phones: the caption wraps instead of being cut */}
-      <p className="line text-[11px] font-medium text-ink-2 max-md:whitespace-normal" title={caption}>
+      <p className={cn('line text-ink-2 max-md:whitespace-normal', CAPTION)} title={caption}>
         {caption}
       </p>
     </div>
   );
 }
+
+/** A readout, not a measurement: 4 decimals (~10 m) under the cursor; the site card copies the exact pair. */
+const readLat = (v: number) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? 'N' : 'S'}`;
+const readLon = (v: number) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? 'E' : 'W'}`;
 
 function Coordinates() {
   const map = useMapInstance();
@@ -511,11 +738,12 @@ function Coordinates() {
 
   if (!pos) return null;
   return (
-    <div className={cn('absolute right-[42px] bottom-3 rounded-full px-2.5 py-1 max-md:hidden', GLASS)} aria-hidden>
-      <p className="num text-[11px] whitespace-nowrap text-ink-2">
-        {pos.cursor ? '' : 'Centre '}
-        {formatLat(pos.lat)}, {formatLon(pos.lng)}
-      </p>
+    <div data-map-coords className={cn('absolute right-[42px] bottom-3 flex h-6 items-center gap-1 rounded-full px-2.5 max-md:hidden', ELEV1)} aria-hidden>
+      {pos.cursor ? null : <span className={cn('text-ink-3', CAPTION)}>Centre</span>}
+      {/* tracking after text-caption: Plex Mono keeps its own tight spacing */}
+      <span className={cn('num whitespace-nowrap text-ink-2', CAPTION, 'tracking-[-0.01em]')}>
+        {readLat(pos.lat)}, {readLon(pos.lng)}
+      </span>
     </div>
   );
 }
@@ -537,13 +765,14 @@ function PointsLegend() {
     />
   );
   return (
-    <div className="mt-3 border-t pt-2.5">
-      <p className="line mb-1.5 text-[12px] font-semibold text-ink">Validation points: loss on the ground?</p>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink-2">
+    <div className="mt-3 border-t border-ink/10 pt-2.5">
+      {/* labels are read from dated pictures, not on the ground (copy.md C2) */}
+      <p className="line mb-1.5 text-small font-semibold text-ink">Validation points: loss in the pictures?</p>
+      <ul className={cn('flex flex-wrap gap-x-3 gap-y-1 text-ink-2', CAPTION)}>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'person')}yes</li>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.no, 'person')}no</li>
         <li className="flex items-center gap-1.5">{dot(POINT_COLORS.unclear, 'person')}unclear</li>
-        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'ai')}AI-read</li>
+        <li className="flex items-center gap-1.5">{dot(POINT_COLORS.yes, 'ai')}AI label</li>
         <li className="flex items-center gap-1.5">{dot('', 'none')}not labelled</li>
       </ul>
     </div>

@@ -46,6 +46,8 @@ export default defineConfig(async ({ command, mode }) => {
   return {
     root: webDir,
     envDir: webDir,
+    // the mode is part of the pre-bundle hash: a cache per mode lets `dev` and `dev:mock` run side by side
+    cacheDir: useMock ? 'node_modules/.vite-mock' : 'node_modules/.vite',
     plugins,
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

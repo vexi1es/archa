@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronsLeftRight, X } from 'lucide-react';
-import { Map as MlMap, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import { Map as MlMap, type FilterSpecification, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
 import { useMeta } from '@/api/client';
 import { BRAND } from '@/lib/colors';
 import { DUR, EASE_OUT } from '@/lib/motion';
@@ -72,12 +72,22 @@ export function CompareSwipe() {
         source: 'sites',
         paint: { 'line-color': BRAND.ink, 'line-width': 1.6, 'line-dasharray': [2.5, 1.6] },
       });
+      // the selected site as on the main map while comparing: outline only (the ground inside must show),
+      // a 2 px dashed ink line on an ivory casing
+      const none = ['==', ['get', 'id'], ''] as FilterSpecification;
+      m.addLayer({
+        id: 'sites-selected-casing',
+        type: 'line',
+        source: 'sites',
+        filter: none,
+        paint: { 'line-color': BRAND.ivory, 'line-width': 4, 'line-opacity': 0.85 },
+      });
       m.addLayer({
         id: 'sites-selected',
         type: 'line',
         source: 'sites',
-        filter: ['==', ['get', 'id'], ''],
-        paint: { 'line-color': BRAND.signal, 'line-width': 3 },
+        filter: none,
+        paint: { 'line-color': BRAND.ink, 'line-width': 2, 'line-dasharray': [2, 1.5] },
       });
       addTerrainSources(m, meta);
       setM2(m);
@@ -101,7 +111,7 @@ export function CompareSwipe() {
   }, [m2, sel.features, showSites]);
   useEffect(() => {
     if (!m2) return;
-    m2.setFilter('sites-selected', ['==', ['get', 'id'], selectedId ?? '']);
+    for (const id of ['sites-selected-casing', 'sites-selected']) m2.setFilter(id, ['==', ['get', 'id'], selectedId ?? '']);
   }, [m2, selectedId]);
   useEffect(() => {
     if (!m2 || !m2.getSource('dem')) return;
@@ -161,17 +171,17 @@ export function CompareSwipe() {
             >
               <ChevronsLeftRight className="size-5" strokeWidth={2.4} aria-hidden />
             </div>
-            <span className="num absolute top-14 right-3 rounded-full bg-ink px-2.5 py-1 text-[13px] font-bold text-ivory shadow-lg">
+            <span className="num absolute top-14 right-3 rounded-full bg-ink px-2.5 py-1 text-[13px] font-bold text-ivory">
               {yearOf(before.id)}
             </span>
-            <span className="num absolute top-14 left-3 rounded-full bg-signal px-2.5 py-1 text-[13px] font-bold text-ink shadow-lg">
+            <span className="num absolute top-14 left-3 rounded-full bg-signal px-2.5 py-1 text-[13px] font-bold text-ink ring-1 ring-ink/20">
               {yearOf(after.id)}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setCompare(null)}
-            className="pointer-events-auto absolute bottom-[52px] left-1/2 flex h-8 max-sm:top-[100px] max-sm:bottom-auto max-sm:h-11 -translate-x-1/2 items-center gap-1.5 rounded-full border bg-paper/95 px-3 text-[12.5px] font-semibold text-ink shadow-lg backdrop-blur hover:bg-sage"
+            className="pointer-events-auto absolute bottom-[52px] left-1/2 flex h-8 max-sm:top-[100px] max-sm:bottom-auto max-sm:h-11 -translate-x-1/2 items-center gap-1.5 rounded-full border border-ink/10 bg-paper/94 px-3 text-[13px] font-semibold text-ink shadow-[0_1px_2px_rgb(11_13_12/0.06),0_4px_12px_rgb(11_13_12/0.08)] transition-colors duration-[120ms] ease-out hover:bg-sage"
           >
             <X className="size-3.5" aria-hidden />
             Close comparison

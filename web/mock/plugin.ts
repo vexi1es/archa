@@ -1,17 +1,27 @@
-// DEV ONLY. `npm run dev:mock` (mode "mock", see .env.mock) answers /api/* and /tiles/* from web/mock, so the UI
-// runs without `archa serve`. vite.config.ts loads this file only when serving in mock mode and refuses to build
-// with it, so nothing here reaches web/dist. Routes, status codes and error bodies follow server/app.py.
-import { readFile } from 'node:fs/promises';
+// DEV ONLY. `npm run dev:mock` (mode "mock", see .env.mock) answers /api/*, /tiles/* and /terrain/* from web/mock,
+// so the UI runs without `archa serve`. vite.config.ts loads this file only when serving in mock mode and refuses to
+// build with it, so nothing here reaches web/dist. Routes, shapes, status codes and error bodies follow
+// server/app.py and server/downloads.py as checked live on 6 Dec 2026, plus the team's app.py and results of the
+// same morning (/api/tour/state, scorer amendments 18–20, new headline keys) (contract.ts, extras.ts). MOCK DATA.
+//
+// People's validation labels: two states, chosen per request, no restart needed.
+//   pending (default)  today's server: AI-read labels only (status ai_read), the blind batch still scheduled
+//   human              people's labels in: person labels per point, k/n with Wilson intervals, pins, zones, tour
+// Switch by opening  /api/__mock/validation?state=human  (or =pending) once: it sets a cookie for this browser.
+// Or add ?mock_validation=human to the page address (http://localhost:5173/?mock_validation=human#/validation),
+// or start with MOCK_VALIDATION=human for a default.
+import { readFile, readdir } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import type { Logger, Plugin } from 'vite';
-import type { Cause, ExportArea, Meta, PatchCollection, PatchFeature } from '../src/api/types.ts';
-import { polygonCentroid } from '../src/lib/geo.ts';
+import type { Cause, ExportArea, Meta, PatchCollection, PatchDetail, Stats } from '../src/api/types.ts';
 import { CAUSE_ORDER, selectPatches } from '../src/lib/select.ts';
+import { adaptDetail, adaptMeta, adaptPatches, adaptStats, exportFiles, invalid, tilesMissing } from './contract.ts';
+import { buildExtras, type Extras, type LabelState } from './extras.ts';
 import type { AreaGeom, RasterModel } from './shared.ts';
-import { makeTileWorld, renderTile, type TileWorld } from './tiles.ts';
+import { makeTileWorld, renderTerrain, renderTile, type TileWorld } from './tiles.ts';
 
 const DATA = join(dirname(fileURLToPath(import.meta.url)), 'data');
 /** Response delay for /api, so loading states are visible: MOCK_DELAY_MS=0 turns it off. */
@@ -20,9 +30,10 @@ const DELAY_MS = Number(process.env.MOCK_DELAY_MS ?? 250);
 interface MockData {
   meta: Meta;
   patches: PatchCollection;
-  stats: unknown;
-  validation: unknown;
-  labelsCsv: string;
+  details: Map<string, PatchDetail>;
+  stats: Stats;
+  extras: Extras;
+  layers: Set<string>;
   tiles: TileWorld;
 }
 
@@ -31,24 +42,32 @@ async function readJson<T>(name: string): Promise<T> {
 }
 
 async function load(): Promise<MockData> {
-  const [meta, patches, stats, validation, labelsCsv, raster, water] = await Promise.all([
+  const [rawMeta, rawPatches, rawStats, labelsCsv, raster, water, names] = await Promise.all([
     readJson<Meta>('meta.json'),
     readJson<PatchCollection>('patches.geojson'),
-    readJson<unknown>('stats.json'),
-    readJson<unknown>('validation.json'),
+    readJson<Stats>('stats.json'),
     readFile(join(DATA, 'labels.csv'), 'utf8'),
     readJson<RasterModel>('raster.json'),
     readJson<{ features: { geometry: AreaGeom }[] }>('water.geojson'),
+    readdir(join(DATA, 'patches')),
   ]);
-  const aoi = meta.districts.features.map((f) => f.geometry as AreaGeom);
+  const meta = adaptMeta(rawMeta);
+  const patches = adaptPatches(rawPatches, meta);
+  const stats = adaptStats(rawStats, patches, meta);
+  const details = new Map<string, PatchDetail>();
+  for (const f of patches.features) {
+    const file = `${f.properties.id}.json`;
+    if (names.includes(file)) details.set(f.properties.id, adaptDetail(await readJson<PatchDetail>(join('patches', file)), f));
+  }
+  const zip = (files: Record<string, string>) => zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])));
   const tiles = makeTileWorld(
     raster,
     meta.layers,
-    aoi,
+    meta.districts.features.map((f) => f.geometry as AreaGeom),
     water.features.map((f) => f.geometry),
     patches.features,
   );
-  return { meta, patches, stats, validation, labelsCsv, tiles };
+  return { meta, patches, details, stats, extras: buildExtras(patches, meta, stats, labelsCsv, zip), layers: new Set(meta.layers.map((l) => l.id)), tiles };
 }
 
 // ---------------------------------------------------------------- helpers
@@ -63,10 +82,8 @@ function send(res: ServerResponse, status: number, body: string | Uint8Array, ty
   res.end(body);
 }
 
-const json = (res: ServerResponse, status: number, body: unknown) =>
-  send(res, status, JSON.stringify(body), 'application/json');
-
-/** FastAPI shape for errors: { "detail": string } */
+const json = (res: ServerResponse, status: number, body: unknown) => send(res, status, JSON.stringify(body), 'application/json');
+/** FastAPI's error body: { "detail": string } */
 const detail = (res: ServerResponse, status: number, text: string) => json(res, status, { detail: text });
 
 async function readBody(req: IncomingMessage): Promise<string> {
@@ -75,92 +92,94 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
+/** JSON body, or the 422 FastAPI answers for one it cannot parse. */
+async function body(req: IncomingMessage, res: ServerResponse): Promise<{ ok: true; value: unknown } | { ok: false }> {
+  const text = await readBody(req);
+  try {
+    return { ok: true, value: JSON.parse(text) };
+  } catch {
+    json(res, 422, invalid('json_invalid', ['body', 0], 'JSON decode error', {}));
+    return { ok: false };
+  }
+}
+
+const STATE_COOKIE = 'archa_mock_validation';
+
+function labelState(req: IncomingMessage): LabelState {
+  const q = (s: string | undefined) => /[?&]mock_validation=(human|pending)\b/.exec(s ?? '')?.[1];
+  const c = new RegExp(`(?:^|;\\s*)${STATE_COOKIE}=(human|pending)\\b`).exec(req.headers.cookie ?? '')?.[1];
+  return (q(req.url) ?? q(req.headers.referer) ?? c ?? process.env.MOCK_VALIDATION) === 'human' ? 'human' : 'pending';
+}
+
 // ---------------------------------------------------------------- export (POST /api/export)
 
-const CSV_FIELDS = [
-  'id', 'year', 'area', 'presumed_cause', 'cause_detail', 'cause_conf', 'district', 'protected_area',
-  'priority_level', 'priority_score', 'priority_reasons', 'year_window', 'year_conf', 'persistence',
-  'flags', 'd_ndvi', 'd_nbr', 'firms_count', 'hansen_overlap', 'hansen_year', 'elev_m', 'slope_deg', 'lon', 'lat',
-] as const;
-
-function csvCell(v: unknown): string {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-function exportZip(feats: PatchFeature[], from: number, to: number, label: string, meta: Meta): Uint8Array {
-  const rows = feats.map((f) => {
-    const [lon, lat] = polygonCentroid(f.geometry);
-    const p = f.properties as unknown as Record<string, unknown>;
-    return { ...p, flags: (f.properties.flags ?? []).join(','), lon: lon.toFixed(6), lat: lat.toFixed(6) };
-  });
-  const csv =
-    '﻿' +
-    [CSV_FIELDS.join(','), ...rows.map((r) => CSV_FIELDS.map((k) => csvCell((r as Record<string, unknown>)[k])).join(','))]
-      .map((l) => l + '\r\n')
-      .join('');
-  const readme =
-    'Archa export\nMOCK DATA: generated for development, not real results.\n' +
-    `Period (loss years): ${from}–${to}\nArea: ${label}\nPatches: ${feats.length}\nMethod version: ${meta.method_version}\n` +
-    'Each patch is a presumed physical change from satellite evidence and requires a field check.\n' +
-    'The mock export has no shapefile; `archa serve` adds one.\n\n' +
-    meta.attribution.join('\n') +
-    '\n';
-  return zipSync({
-    'loss_patches.geojson': strToU8(JSON.stringify({ type: 'FeatureCollection', features: feats })),
-    'loss_patches.csv': strToU8(csv),
-    'README.txt': strToU8(readme),
-  });
-}
-
 async function handleExport(d: MockData, req: IncomingMessage, res: ServerResponse) {
-  let body: { area?: Partial<ExportArea> & { name?: string }; period?: { from?: number; to?: number }; causes?: Cause[] };
-  try {
-    body = JSON.parse(await readBody(req));
-  } catch {
-    return detail(res, 422, 'The request body is not valid JSON');
+  const b = await body(req, res);
+  if (!b.ok) return;
+  const r = (b.value ?? {}) as { area?: unknown; period?: { from?: number; to?: number }; causes?: Cause[] };
+  if (!r.area || typeof r.area !== 'object' || Array.isArray(r.area)) {
+    return json(res, 422, invalid('model_attributes_type', ['body', 'area'], 'Input should be a valid dictionary or object to extract fields from', r.area ?? null));
   }
-  const area = body.area;
-  const known = ['district', 'protected_area', 'polygon', 'view'];
-  if (!area || typeof area.type !== 'string' || !known.includes(area.type)) {
+  const area = r.area as Partial<ExportArea> & { name?: string; type?: string };
+  if (!area.type || !['district', 'protected_area', 'polygon', 'view'].includes(area.type)) {
     return detail(res, 422, 'area must be a district, protected_area, polygon or view');
   }
-  const from = Math.trunc(Number(body.period?.from ?? 2019));
-  const to = Math.trunc(Number(body.period?.to ?? 2025));
-  const causes = body.causes ?? [...CAUSE_ORDER];
+  const from = Math.trunc(Number(r.period?.from ?? 2019));
+  const to = Math.trunc(Number(r.period?.to ?? 2025));
+  // like the server: no causes or an empty list means every cause
+  const causes = r.causes?.length ? r.causes : [...CAUSE_ORDER];
   const feats = selectPatches(d.patches.features, { area: area as ExportArea, period: { from, to }, causes }, d.meta);
   if (feats === null) return detail(res, 422, `unknown ${area.type}: ${area.name ?? ''}`);
   if (!feats.length) return detail(res, 422, `No loss patches in ${from}–${to} for this area`);
   const label = (area.name || area.type).replace(/ /g, '_');
-  const zip = exportZip(feats, from, to, label, d.meta);
-  send(res, 200, zip, 'application/zip', {
+  send(res, 200, zipSync(exportFiles(feats, from, to, label, d.meta.attribution)), 'application/zip', {
     'Content-Disposition': `attachment; filename="archa_${label}_${from}-${to}.zip"`,
   });
 }
 
 // ---------------------------------------------------------------- routes
 
+let tilesServed = 0;
+
 async function handle(d: MockData, req: IncomingMessage, res: ServerResponse, path: string) {
   const tile = /^\/tiles\/([\w-]+)\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(path);
-  if (tile) {
+  const dem = /^\/terrain\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(path);
+  if (tile || dem) {
     if (req.method !== 'GET') return detail(res, 405, 'Method Not Allowed');
-    const r = renderTile(d.tiles, tile[1], Number(tile[2]), Number(tile[3]), Number(tile[4]));
-    if (r === 404) return detail(res, 404, 'unknown layer');
+    const r = tile
+      ? renderTile(d.tiles, tile[1], Number(tile[2]), Number(tile[3]), Number(tile[4]))
+      : renderTerrain(Number(dem![1]), Number(dem![2]), Number(dem![3]));
+    if (r === 404) return detail(res, 404, tile ? 'unknown layer' : 'Not Found');
     if (r === 204) {
       res.statusCode = 204;
       return res.end();
     }
+    tilesServed++;
     return send(res, 200, r, 'image/png');
   }
 
   if (DELAY_MS > 0) await sleep(DELAY_MS * (0.6 + 0.8 * Math.random()));
+  const s = d.extras.states[labelState(req)];
 
-  if (req.method === 'POST' && path === '/api/export') return handleExport(d, req, res);
+  if (path === '/api/export' || path === '/api/tiles/missing') {
+    if (req.method !== 'POST') return detail(res, 405, 'Method Not Allowed');
+    if (path === '/api/export') return handleExport(d, req, res);
+    const b = await body(req, res);
+    if (!b.ok) return;
+    const r = tilesMissing(b.value, d.layers);
+    return json(res, r.status, r.body);
+  }
   if (req.method !== 'GET') return detail(res, 405, 'Method Not Allowed');
 
   switch (path) {
+    case '/api/__mock/validation': {
+      const st = /[?&]state=(human|pending)\b/.exec(req.url ?? '')?.[1] ?? labelState(req);
+      return send(res, 200, JSON.stringify({ state: st, note: 'MOCK: people\'s validation labels for this browser; ?state=human or ?state=pending' }), 'application/json', {
+        'Set-Cookie': `${STATE_COOKIE}=${st}; Path=/; SameSite=Lax`,
+      });
+    }
     case '/api/health':
-      return json(res, 200, { ok: true });
+      return json(res, 200, { ok: true, earth_engine: 'ok', cached_tiles: tilesServed });
     case '/api/meta':
       return json(res, 200, d.meta);
     case '/api/patches':
@@ -168,22 +187,40 @@ async function handle(d: MockData, req: IncomingMessage, res: ServerResponse, pa
     case '/api/stats':
       return json(res, 200, d.stats);
     case '/api/validation':
-      return json(res, 200, d.validation);
-    case '/api/files/labels.csv':
-      return send(res, 200, d.labelsCsv, 'text/csv; charset=utf-8', {
-        'Content-Disposition': 'attachment; filename="labels.csv"',
-      });
+      return json(res, 200, s.validation);
+    case '/api/validation/people':
+      return json(res, 200, s.people);
+    case '/api/headline':
+      return json(res, 200, s.headline);
+    case '/api/tour/state': // team server (6 Dec); the live 8010 answers 404 until it runs the team's app.py
+      return json(res, 200, s.tour);
+    case '/api/ai_evidence':
+      return json(res, 200, d.extras.aiEvidence);
+    case '/api/downloads':
+      return json(res, 200, s.downloads);
+    case '/api/places':
+      return json(res, 200, d.extras.places);
+    case '/api/validation-points':
+      return json(res, 200, s.points);
+    case '/api/alerts/latest':
+      return json(res, 200, d.extras.alerts);
   }
 
   const one = /^\/api\/patches\/([^/]+)$/.exec(path);
   if (one) {
-    const id = decodeURIComponent(one[1]);
-    if (!/^[\w-]+$/.test(id)) return detail(res, 404, 'no such patch');
-    try {
-      return json(res, 200, await readJson(join('patches', `${id}.json`)));
-    } catch {
-      return detail(res, 404, 'no such patch');
+    const found = d.details.get(decodeURIComponent(one[1]));
+    return found ? json(res, 200, found) : detail(res, 404, 'no such patch');
+  }
+  const file = /^\/api\/downloads\/([^/]+)$/.exec(path);
+  if (file) {
+    const id = decodeURIComponent(file[1]);
+    const f = s.files.get(id);
+    if (!f) return detail(res, 404, 'no such file');
+    // documents open in the browser tab as plain text, like server/downloads.py
+    if (/[?&]inline=1\b/.test(req.url ?? '') && /^(text\/markdown|text\/csv|application\/json)/.test(f.type)) {
+      return send(res, 200, f.body, 'text/plain; charset=utf-8');
     }
+    return send(res, 200, f.body, f.type, { 'Content-Disposition': `attachment; filename="${f.name}"` });
   }
   return detail(res, 404, 'Not Found');
 }
@@ -227,11 +264,11 @@ export function mockApi(): Plugin {
   };
 }
 
-/** Answers /api/* and /tiles/* from the mock data; every other request goes on to the next handler. */
+/** Answers /api/*, /tiles/* and /terrain/* from the mock data; every other request goes on to the next handler. */
 function mockMiddleware(data: () => Promise<MockData>, logger: Logger) {
   return (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const path = (req.url ?? '/').split('?')[0];
-    if (!path.startsWith('/api/') && !path.startsWith('/tiles/')) return next();
+    if (!path.startsWith('/api/') && !path.startsWith('/tiles/') && !path.startsWith('/terrain/')) return next();
     data()
       .then((d) => handle(d, req, res, path))
       .catch((e: unknown) => {

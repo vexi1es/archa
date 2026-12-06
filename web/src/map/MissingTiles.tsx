@@ -1,15 +1,42 @@
 // A calm note when part of the picture under the current view is not in the tile cache and the server cannot
 // fetch it (offline mode, or Earth Engine unreachable). Asks the server which of the visible tiles exist on disk.
+// It lives in the map's note stack (MapChrome, top left under the layer tabs) with the other notes, so notes
+// stack instead of overlapping: one short line, the long explanation in its tooltip.
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ImageOff } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 import { useMeta } from '@/api/client';
-import { DUR, EASE_OUT } from '@/lib/motion';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { DUR, EASE_EXIT, EASE_OUT } from '@/lib/motion';
 import { defaultBasemap, isBasemap, OVERLAY_MAXZOOM, PICTURE_MAXZOOM } from '@/map/layers';
 import { useMapInstance } from '@/map/mapRef';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
+
+/** id of the map's note stack (rendered by MapChrome; `data-map-notes` on the same element). Notes portal into it:
+ *  latest-check chip, picture note, the empty-map message, the drawing hint, top to bottom. */
+export const MAP_NOTES_ID = 'map-notes';
+
+/** The one look of a note in the stack (SPEC §4 C2): 28 px tall, elev-1, 12 px text, 14 px icon (`size-3.5`). */
+export const MAP_NOTE = 'pointer-events-auto flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-lg elev-1 px-2.5 text-caption text-ink-2';
+
+/** The note stack element once it is in the page; follows it if the map chrome mounts again. */
+export function useMapNotes(): HTMLElement | null {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = () => {
+      const n = document.getElementById(MAP_NOTES_ID);
+      setEl((prev) => (prev === n ? prev : n));
+    };
+    find();
+    const mo = new MutationObserver(find);
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  }, []);
+  return el;
+}
 
 interface Check {
   layer: string;
@@ -47,8 +74,11 @@ export function MissingTiles() {
   const meta = useMeta().data;
   const basemapPref = useUi((s) => s.basemap);
   const overlays = useUi((s) => s.overlays);
+  // while drawing, the drawing hint is the only note
+  const drawing = useUi((s) => s.drawing);
   const terrain = useView((s) => s.terrain3d);
   const hires = useView((s) => s.hires);
+  const slot = useMapNotes();
   const [gap, setGap] = useState<Check | null>(null);
 
   useEffect(() => {
@@ -94,25 +124,36 @@ export function MissingTiles() {
     };
   }, [map, meta, basemapPref, overlays, terrain, hires]);
 
-  const what = gap?.layer === 'terrain' ? 'Relief' : gap?.layer.startsWith('truecolor') ? 'Picture' : 'This layer';
-  return (
+  if (!slot) return null;
+  // short line in the stack, the plain explanation in the tooltip (lead decision 06:55; no "cached", no "exact")
+  const what = gap?.layer === 'terrain' ? 'relief' : gap?.layer.startsWith('truecolor') ? 'picture' : 'layer picture';
+  const whose = what === 'relief' ? 'Relief' : what === 'picture' ? 'Satellite picture' : "This layer's picture";
+  return createPortal(
     <AnimatePresence>
-      {gap ? (
-        <motion.div
-          key="missing"
-          role="status"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 6 }}
-          transition={{ duration: DUR.panel, ease: EASE_OUT }}
-          className="pointer-events-none absolute top-[60px] left-1/2 z-20 flex max-w-[calc(100%-6rem)] -translate-x-1/2 items-center gap-2 rounded-full border bg-paper/95 px-3 py-1.5 text-[12.5px] text-ink-2 shadow-[0_6px_18px_-10px_rgb(11_13_12/0.35)] backdrop-blur-md"
-        >
-          <ImageOff className="size-3.5 shrink-0 text-ink-3" aria-hidden />
-          <span className="line min-w-0">
-            <span className="font-semibold text-ink">{what} not cached here</span> for this zoom; sites and outlines are still exact
-          </span>
-        </motion.div>
+      {gap && !drawing ? (
+        <Tooltip key="missing">
+          <TooltipTrigger asChild>
+            <motion.div
+              role="status"
+              tabIndex={0}
+              data-map-note="picture"
+              // first in the stack after the latest-check chip, whatever order the notes mounted in
+              style={{ order: -1 }}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: DUR.small, ease: EASE_OUT } }}
+              exit={{ opacity: 0, transition: { duration: 0.11, ease: EASE_EXIT } }}
+              className={`${MAP_NOTE} cursor-default outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+            >
+              <ImageOff className="size-3.5 shrink-0 text-ink-3" aria-hidden />
+              <span className="line min-w-0">No {what} at this zoom</span>
+            </motion.div>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="start" className="max-w-[280px]">
+            {whose} not available at this zoom. Sites and outlines are unaffected.
+          </TooltipContent>
+        </Tooltip>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    slot,
   );
 }
