@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Filled in by the release: the GitHub Release asset of the tile cache and its SHA-256 (printed by `pack`).
 DEFAULT_URL = "https://github.com/vexi1es/archa/releases/download/demo-tiles-v1/archa_demo_tiles.zip"
-DEFAULT_SHA256 = "205ff8222ebf66b06563c29ab0cf803fe33c34d1b8f5ccd0fb1cbee93793b5e2"
+DEFAULT_SHA256 = "852021cd4c37d6319dbc63f9c78772c6de0fdcfc5bec77b9eff32620dad904cd"
 
 MANIFEST, ATTRIBUTION = "MANIFEST.json", "ATTRIBUTION.txt"
 TERRAIN_DIR = "terrain_terrarium"
@@ -231,7 +231,7 @@ def fetch(url=None, sha256=None, dest="tile_cache"):
     if not sha256:
         raise SystemExit("no SHA-256 to check the bundle against; pass --sha256")
     dest = Path(dest).resolve()
-    dest.mkdir(parents=True, exist_ok=True)
+    dest.parent.mkdir(parents=True, exist_ok=True)  # dest itself only once the zip is checked: a failed fetch leaves nothing
     fd, tmp = tempfile.mkstemp(suffix=".zip", dir=dest.parent)
     os.close(fd)
     try:
@@ -244,6 +244,7 @@ def fetch(url=None, sha256=None, dest="tile_cache"):
         got = sha256_file(tmp)
         if got != sha256:
             raise SystemExit(f"SHA-256 mismatch: expected {sha256}, got {got}; nothing unpacked")
+        dest.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(tmp) as z:
             members = list(safe_members(z, dest))
             for info, target in members:

@@ -218,7 +218,7 @@ Python 3.10 to 3.13; tested only on 3.10.6 (Windows 11). Python 3.14 and newer c
 
 ```powershell
 python -m venv .venv; Set-ExecutionPolicy -Scope Process Bypass; .venv\Scripts\Activate.ps1; python -m pip install -r requirements.txt
-python tools/demo_bundle.py fetch       # demo tile cache: GitHub Release asset, 673 MB, SHA-256 checked
+python tools/demo_bundle.py fetch       # demo tile cache: GitHub Release asset, 680 MB, SHA-256 checked
 $env:ARCHA_TILE_CACHE = "tile_cache"; python -m server --offline    # open http://127.0.0.1:8010/?tour=1#/map
 ```
 
@@ -237,7 +237,7 @@ On macOS or Linux use `source .venv/bin/activate`. Expect every test to pass; `a
 **B. Web app (Python only).** From the repository root, in the venv of A; open http://127.0.0.1:8010 (guided tour: `/?tour=1#/map`). Pick one of three ways:
 
 ```powershell
-# 1. Demo pictures, no account: download the tile cache (GitHub Release asset, 673 MB) and start offline
+# 1. Demo pictures, no account: download the tile cache (GitHub Release asset, 680 MB) and start offline
 python tools/demo_bundle.py fetch; $env:ARCHA_TILE_CACHE = "tile_cache"; python -m server --offline
 # 2. Your own Earth Engine account: missing tiles are rendered and cached (needs the Archa assets in your project, see below)
 $env:EE_PROJECT = "your-project"; earthengine authenticate; python -m server
@@ -245,7 +245,7 @@ $env:EE_PROJECT = "your-project"; earthengine authenticate; python -m server
 python -m server --offline
 ```
 
-`python -m server --check` lists what the app found. Other settings: `ARCHA_PORT` (default 8010), `ARCHA_DATA_DIR` (default `data/`, only `data/aoi/` is read), `ARCHA_TILE_CACHE` (default `data/tiles`), optional `ARCHA_HIRES_TILES` with `ARCHA_HIRES_ATTRIBUTION` (your own high-resolution XYZ source, loaded by the browser, never cached). Way 2 renders our stored Earth Engine assets (`projects/<EE_PROJECT>/assets/archa/…`, written by C), not public collections; only the Hansen layer is computed from a public dataset. Without those assets in your project, use way 1. The built front end `web/dist` is committed on main after the final build (with `git add -f`; `.gitignore` keeps ignoring it for everyday work); to rebuild it (Node 20.19+ or 22.12+): `cd web; npm ci; npm run build`.
+`python -m server --check` lists what the app found. Offline the server never calls Earth Engine: a tile that is not in the cache answers 204 and the map shows no picture there. Other settings: `ARCHA_PORT` (default 8010), `ARCHA_DATA_DIR` (default `data/`, only `data/aoi/` is read), `ARCHA_TILE_CACHE` (default `data/tiles`), optional `ARCHA_HIRES_TILES` with `ARCHA_HIRES_ATTRIBUTION` (your own high-resolution XYZ source, loaded by the browser, never cached). Way 2 renders our stored Earth Engine assets (`projects/<EE_PROJECT>/assets/archa/…`, written by C), not public collections; only the Hansen layer is computed from a public dataset. Without those assets in your project, use way 1. The built front end `web/dist` is committed on main after the final build (with `git add -f`; `.gitignore` keeps ignoring it for everyday work); to rebuild it (Node 20.19+ or 22.12+): `cd web; npm ci; npm run build`.
 
 **C. Recompute the maps (not re-run end to end from this README).** Needs an Earth Engine project (noncommercial). The assets costed in `docs/rasters.md` took about 58 EECU-hours on 5 Dec; a Community project has 150 a month. Each export command only queues batch tasks and returns: before the next group, wait until `earthengine --project your-project task list` shows them COMPLETED (hours).
 
