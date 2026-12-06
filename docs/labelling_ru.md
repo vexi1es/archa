@@ -36,23 +36,24 @@
 
 ## Для разработчика
 
-Файлы формы: первый проход `labels_<имя>_batch3_A.csv` (или `_batch2_A.csv`, один человек `_batch2_A_B.csv`), второе чтение `labels_<имя>_second_pass_<имя>.csv`. Заголовок, порядок строк и UTF-8 с BOM как у листа; `labeler` = то же имя латиницей. `morning_update.py --dir` берёт имя человека из этих имён файлов (проверено), переименовывать не нужно. Все присланные файлы в одну папку `D:\Hackathon\UzSpace\MORNING_SHEETS\`.
+Файлы формы: первый проход `labels_<имя>_batch3_A.csv` (или `_batch2_A.csv`, один человек `_batch2_A_B.csv`), второе чтение `labels_<имя>_second_pass_<имя>.csv`. Заголовок, порядок строк и UTF-8 с BOM как у листа; `labeler` = то же имя латиницей. `morning_update.py --dir` берёт имя человека из столбца `labeler`, а если он пуст или непонятен, из имени файла, и предупреждает, когда они расходятся; переименовывать не нужно. Все присланные файлы в одну папку рядом с репозиторием (ниже `$sheets`); набор разметки с ключом тоже лежит вне репозитория (ниже `$kit`, оно же значение по умолчанию у `morning_update.py --kit`).
 
 ```powershell
-cd D:\Hackathon\UzSpace\archa
-# первый проход: проверка листов и списки второго чтения в ..\FABLE_REVIEW\labelling_kit\out\second_pass\ (STOP - это нормально)
-python tools\morning_update.py --dir D:\Hackathon\UzSpace\MORNING_SHEETS
+# из корня репозитория
+$sheets = "..\MORNING_SHEETS"; $kit = "..\FABLE_REVIEW\labelling_kit\out"
+# первый проход: проверка листов и списки второго чтения в $kit\second_pass\ (STOP - это нормально)
+python tools\morning_update.py --dir $sheets
 # раздать second_pass_<имя>.csv + .kml; когда вернутся labels_<имя>_second_pass_<имя>.csv, положить в ту же папку и ещё раз:
-python tools\morning_update.py --dir D:\Hackathon\UzSpace\MORNING_SHEETS
+python tools\morning_update.py --dir $sheets
 # второе чтение не успели: непрочитанные "yes" считаются как single label
-python tools\morning_update.py --dir D:\Hackathon\UzSpace\MORNING_SHEETS --final
+python tools\morning_update.py --dir $sheets --final
 ```
 
 То же без обёртки, командами набора (`README_KIT.md`, шаги 3–4); `имя=путь`, чтобы у человека было одно имя в обоих проходах:
 
 ```powershell
-python tools\tally_blind_batch.py . ..\FABLE_REVIEW\labelling_kit\out asad=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_asad_batch3_A.csv azamat=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_azamat_batch3_B.csv imran=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_imran_batch3_C.csv --second-pass
-python tools\tally_blind_batch.py . ..\FABLE_REVIEW\labelling_kit\out asad=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_asad_batch3_A.csv azamat=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_azamat_batch3_B.csv imran=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_imran_batch3_C.csv asad=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_asad_second_pass_asad.csv azamat=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_azamat_second_pass_azamat.csv imran=D:\Hackathon\UzSpace\MORNING_SHEETS\labels_imran_second_pass_imran.csv
+python tools\tally_blind_batch.py . $kit asad=$sheets\labels_asad_batch3_A.csv azamat=$sheets\labels_azamat_batch3_B.csv imran=$sheets\labels_imran_batch3_C.csv --second-pass
+python tools\tally_blind_batch.py . $kit asad=$sheets\labels_asad_batch3_A.csv azamat=$sheets\labels_azamat_batch3_B.csv imran=$sheets\labels_imran_batch3_C.csv asad=$sheets\labels_asad_second_pass_asad.csv azamat=$sheets\labels_azamat_second_pass_azamat.csv imran=$sheets\labels_imran_second_pass_imran.csv
 ```
 
 Заметки:
