@@ -248,8 +248,9 @@ function MethodSteps({ meta, loading, h }: { meta: Meta | undefined; loading: bo
       {forest !== null && drop !== null ? (
         <>
           {' '}
-          (the task's <Num>0.45</Num> and <Num>0.15</Num>, converted to {level}: <Num>{forest.toFixed(3)}</Num> and{' '}
-          <Num>{drop.toFixed(3)}</Num>)
+          {/* the brief gives no NDVI thresholds: these are ours, set before any label (README parameter table) */}
+          (our thresholds on the L2A scale, <Num>0.45</Num> and <Num>0.15</Num>, set before any label and converted to{' '}
+          {level}: <Num>{forest.toFixed(3)}</Num> and <Num>{drop.toFixed(3)}</Num>)
         </>
       ) : null}
       .{baseline ? (
