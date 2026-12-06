@@ -171,10 +171,11 @@ export function CompareSwipe() {
             >
               <ChevronsLeftRight className="size-5" strokeWidth={2.4} aria-hidden />
             </div>
-            <span className="num absolute top-14 right-3 rounded-full bg-ink px-2.5 py-1 text-[13px] font-bold text-ivory">
+            {/* the years sit either side of the handle: up at the top they slid under the map's chips (Last scan) */}
+            <span className="num absolute top-1/2 right-8 -translate-y-1/2 rounded-full bg-ink px-2.5 py-1 text-[13px] font-bold text-ivory">
               {yearOf(before.id)}
             </span>
-            <span className="num absolute top-14 left-3 rounded-full bg-signal px-2.5 py-1 text-[13px] font-bold text-ink ring-1 ring-ink/20">
+            <span className="num absolute top-1/2 left-8 -translate-y-1/2 rounded-full bg-signal px-2.5 py-1 text-[13px] font-bold text-ink ring-1 ring-ink/20">
               {yearOf(after.id)}
             </span>
           </div>

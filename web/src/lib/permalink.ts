@@ -21,7 +21,7 @@ import { flyMs, prefersReducedMotion } from '@/lib/motion';
 import { CAUSE_ORDER, featureNames, resolveArea } from '@/lib/select';
 import { isBasemap, SITE_MAX_ZOOM } from '@/map/layers';
 import { useMapStore } from '@/map/mapRef';
-import { districtsBBox, FRAME_PADDING } from '@/map/view';
+import { districtsBBox, FRAME_PADDING, shortMap } from '@/map/view';
 import { useView } from '@/map/viewStore';
 import { useUi, type ColorBy } from '@/store/ui';
 import type { ExportArea } from '@/api/types';
@@ -203,8 +203,8 @@ export function applyLink(link: Link, meta: Meta, ms = flyMs()): void {
             [b[2], b[3]],
           ],
           {
-            // the tour's caption covers the bottom of the map: keep the framed thing above it
-            padding: view.touring
+            // the tour's caption covers the bottom of the map (not of a short one): keep the framed thing above it
+            padding: view.touring && !shortMap()
               ? link.patch
                 ? { top: 90, right: 90, bottom: 170, left: 90 }
                 : { ...FRAME_PADDING, bottom: FRAME_PADDING.bottom + 110 }

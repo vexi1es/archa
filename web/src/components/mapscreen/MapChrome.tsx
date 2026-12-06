@@ -94,6 +94,8 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
   const meta = useMeta();
   // during the tour the caption sits at the bottom of the map: the legend and the small print step aside
   const touring = useView((s) => s.touring);
+  // on a short map the caption sits under the map instead: the legend keeps its place
+  const docked = useView((s) => s.tourDocked);
   // in a tour the legend shows only on the layer steps
   const tourLayer = useUi((s) => Object.values(s.overlays).some(Boolean));
   return (
@@ -112,7 +114,9 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
             <LayerTabs meta={meta.data} />
             <PictureYear meta={meta.data} />
           </div>
-          <div data-map-rail className="absolute top-[60px] right-3">
+          {/* bottom 46 px keeps the rail off the attribution (i) in the corner: on a map too short for one column
+              the lower groups wrap into a second column to the left instead */}
+          <div data-map-rail className="absolute top-[60px] right-3 bottom-[46px]">
             <MapButtons meta={meta.data} frameRef={frameRef} />
           </div>
           {touring ? null : <Caption meta={meta.data} />}
@@ -122,8 +126,8 @@ export function MapChrome({ frameRef }: { frameRef: RefObject<HTMLElement | null
                 key="legend"
                 // right 56 px (12 margin + 36 button + 8 gap) is the tool rail: zoom, whole area, full screen, Draw;
                 // bottom 42 px leaves the bottom row to the caption and the coordinates; in a tour it sits above
-                // the tour caption
-                className={cn('absolute right-[56px] flex justify-end', touring ? 'bottom-[150px]' : 'bottom-[42px]')}
+                // the tour caption (unless that caption sits under a short map)
+                className={cn('absolute right-[56px] flex justify-end', touring && !docked ? 'bottom-[150px]' : 'bottom-[42px]')}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 8 }}
@@ -368,15 +372,27 @@ function MapButtons({ meta, frameRef }: { meta: Meta; frameRef: RefObject<HTMLEl
   };
 
   return (
-    <div className="pointer-events-auto flex flex-col items-end gap-2">
+    <div className="pointer-events-auto flex max-h-full flex-col flex-wrap-reverse items-end gap-2">
       <div className={cn('flex flex-col overflow-hidden rounded-lg', ELEV1)}>
-        <MapButton label="Zoom in" onClick={() => map?.zoomIn({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
+        {/* on a short window (a laptop at 125 %: ~390 px of map) the wheel and the touchpad zoom, and the rest of
+            the rail fits in one column above the attribution (i), clear of the legend */}
+        <MapButton
+          label="Zoom in"
+          onClick={() => map?.zoomIn({ duration: flyMs(250) })}
+          disabled={!map}
+          className="max-sm:hidden [@media(max-height:760px)]:hidden"
+        >
           <Plus />
         </MapButton>
-        <MapButton label="Zoom out" onClick={() => map?.zoomOut({ duration: flyMs(250) })} disabled={!map} className="max-sm:hidden">
+        <MapButton
+          label="Zoom out"
+          onClick={() => map?.zoomOut({ duration: flyMs(250) })}
+          disabled={!map}
+          className="max-sm:hidden [@media(max-height:760px)]:hidden"
+        >
           <Minus />
         </MapButton>
-        <span className="mx-2 h-px bg-ink/10 max-sm:hidden" aria-hidden />
+        <span className="mx-2 h-px bg-ink/10 max-sm:hidden [@media(max-height:760px)]:hidden" aria-hidden />
         <MapButton label="Show the whole area" onClick={() => map && fitArea(map, meta, area)} disabled={!map}>
           <LocateFixed />
         </MapButton>

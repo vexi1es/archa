@@ -11,6 +11,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A laptop window: 1920×1080 at 125 % leaves about 1490×660 px. `short` compacts the map screen's header, gaps and
+   tour caption so the map gets the height; `rail` is the 64 px icon sidebar, used from 1024 to 1279 px wide and on
+   such short windows up to 1599 px wide, so the map also gets the width. */
+@custom-variant short {
+  @media (min-width: 1024px) and (max-height: 760px) {
+    @slot;
+  }
+}
+@custom-variant rail {
+  @media (min-width: 1024px) and (max-width: 1279.98px), (min-width: 1024px) and (max-width: 1599.98px) and (max-height: 760px) {
+    @slot;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Archa brand, the pitch-deck look (design/deck): Ivory paper, ink     */
 /* text, Deep Forest for labels and key numbers, Signal Lime for loss   */

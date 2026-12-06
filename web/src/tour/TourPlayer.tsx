@@ -20,6 +20,7 @@ import { goToLink, parseLink } from '@/lib/permalink';
 import { useSelection } from '@/lib/useSelection';
 import { cn } from '@/lib/utils';
 import { useMapStore } from '@/map/mapRef';
+import { shortMap } from '@/map/view';
 import { useView } from '@/map/viewStore';
 import { useUi } from '@/store/ui';
 import { useTour, type TourStep } from './tourStore';
@@ -192,6 +193,7 @@ export function TourPlayer() {
     if (active) return;
     const v = useView.getState();
     v.setTouring(false);
+    v.setTourDocked(false);
     v.setTourPlaying(false);
     v.setXfadeMs(600);
     const from = useTour.getState().from;
@@ -296,6 +298,8 @@ export function TourPlayer() {
   const n = tour?.steps.length ?? 0;
   const box = useSpotBox(step ? spot : null);
   const place = useCaptionPlace(!!step, box, captionRef);
+  // docked in the right column (~340 px): the sentence takes the full width under the number and the buttons
+  const narrow = typeof place.style.width === 'number' && place.style.width < 440;
   const [openCap, setOpenCap] = useState(false);
   useEffect(() => setOpenCap(false), [step?.id]);
 
@@ -323,14 +327,19 @@ export function TourPlayer() {
             exit={{ opacity: 0, y: 16, transition: { duration: 0.17, ease: EASE_EXIT } }}
             transition={{ duration: DUR.sheet, ease: EASE_OUT }}
             // elev-3's shadow on Deep Forest (the caption keeps the deck's dark lower third)
-            className="fixed z-[60] overflow-hidden rounded-2xl bg-forest text-on-forest shadow-[0_24px_64px_rgb(11_13_12/0.20)]"
+            className="fixed z-[60] flex flex-col justify-center overflow-hidden rounded-2xl bg-forest text-on-forest shadow-[0_24px_64px_rgb(11_13_12/0.20)]"
             style={place.style}
           >
-            <div className="flex min-w-0 items-center gap-4 px-5 pt-4 pb-3 max-sm:gap-3 max-sm:px-4 max-sm:pt-3">
+            <div
+              className={cn(
+                'flex min-w-0 items-center gap-4 px-5 pt-4 pb-3 max-sm:gap-3 max-sm:px-4 max-sm:pt-3 short:pt-3 short:pb-2',
+                narrow && 'flex-wrap gap-y-2',
+              )}
+            >
               <span className="num grid size-9 shrink-0 place-items-center rounded-full bg-accent text-body font-bold text-ink max-sm:size-8">
                 {index + 1}
               </span>
-              <div className="relative flex min-h-14 min-w-0 flex-1 items-center max-sm:min-h-11">
+              <div className={cn('relative flex min-h-14 min-w-0 flex-1 items-center max-sm:min-h-11', narrow && 'order-last min-h-0 basis-full')}>
                 <AnimatePresence mode="popLayout" initial={false}>
                   <motion.p
                     key={step.id}
@@ -352,7 +361,7 @@ export function TourPlayer() {
                   </motion.p>
                 </AnimatePresence>
               </div>
-              <div className="flex shrink-0 items-center gap-1 max-sm:gap-0">
+              <div className={cn('flex shrink-0 items-center gap-1 max-sm:gap-0', narrow && 'ml-auto')}>
                 <TourButton label="Previous step (←)" onClick={() => useTour.getState().prev()} disabled={index === 0} className="max-sm:hidden">
                   <ChevronLeft />
                 </TourButton>
@@ -367,7 +376,7 @@ export function TourPlayer() {
                 </TourButton>
               </div>
             </div>
-            <div className="flex gap-1 px-5 pb-4 max-sm:px-4 max-sm:pb-3" aria-hidden>
+            <div className="flex gap-1 px-5 pb-4 max-sm:px-4 max-sm:pb-3 short:pb-3" aria-hidden>
               {tour?.steps.map((s, i) => (
                 <div key={s.id} className="h-1 flex-1 overflow-hidden rounded-full bg-on-forest/15">
                   {i < index ? <div className="h-full w-full bg-accent" /> : null}
@@ -465,7 +474,7 @@ function SpotRing({ target, box }: { target: string | null; box: Box | null }) {
 
 // ------------------------------------------------------------------------------------------------ placement
 
-type Place = { style: React.CSSProperties; side: 'top' | 'bottom' };
+type Place = { style: React.CSSProperties; side: 'top' | 'bottom' | 'column' };
 
 /** Map chrome the caption must leave readable: sensor, dates and CRS, the scale, the coordinates, the legend. */
 const KEEP_CLEAR =
@@ -474,7 +483,8 @@ const KEEP_CLEAR =
 /**
  * Over the bottom of the map card when the map is on screen (else centred at the bottom of the window, and there
  * too while the Export dialog is open, below it), at most 640 px wide, lifted above the map's own bottom chrome
- * (KEEP_CLEAR); at the top of the map card instead when that place would cover the spotlighted element.
+ * (KEEP_CLEAR); at the top of the map card instead when that place would cover the spotlighted element. On a short
+ * map it leaves the map: over the loss-by-year bars, or at the foot of the right column.
  */
 function useCaptionPlace(on: boolean, spot: Box | null, caption: React.RefObject<HTMLDivElement | null>): Place {
   const [place, setPlace] = useState<Place>({ style: {}, side: 'bottom' });
@@ -507,7 +517,41 @@ function useCaptionPlace(on: boolean, spot: Box | null, caption: React.RefObject
           bottom = hit.top - 8;
         }
       }
-      const hits = (top: number) => !!spot && spot.x < frame.left + frame.width && spot.x + spot.w > frame.left && spot.y < top + h && spot.y + spot.h > top;
+      // A short map (a laptop window: 391 to 518 px) would lose a quarter to a third of its picture under the caption.
+      // There the caption sits over the loss-by-year bars under the map (the funnel beside them stays readable) or,
+      // when the spotlight is down there, at the foot of the right column, and the map stays whole. Only if both
+      // places hold the spotlight does it go over the map. Docked, it is anchored by its foot, 8 px inside the card
+      // (its corners concentric with the card's), and grows upward.
+      const hitsAt = (left: number, width: number, top: number, height = h) =>
+        !!spot && spot.x < left + width && spot.x + spot.w > left && spot.y < top + height && spot.y + spot.h > top;
+      const short = shortMap();
+      // the legend and the alerts sheet stop making room at the map's bottom; the camera does too (permalink)
+      useView.getState().setTourDocked(short);
+      if (visible && r && short) {
+        const strip = document.querySelector<HTMLElement>('section[aria-label="Forest and loss by year"]')?.getBoundingClientRect();
+        const bars = document.querySelector<HTMLElement>('[data-tour="year-bars"]')?.getBoundingClientRect();
+        const column = document.querySelector<HTMLElement>('[data-side-column]')?.getBoundingClientRect();
+        const docked = (left: number, width: number, foot: number, side: Place['side'], minHeight?: number) => {
+          const style = { left, width, bottom: H - foot, minHeight };
+          setPlace((p) => (p.side === side && JSON.stringify(p.style) === JSON.stringify(style) ? p : { style, side }));
+        };
+        if (strip && bars && strip.height > 0 && bars.width > 0) {
+          const left = Math.max(strip.left + 8, bars.left - 12);
+          const width = strip.right - 8 - left;
+          const foot = strip.bottom - 8;
+          // it covers the bars' whole height (never half a heading above it), and at most 24 px of the map's bottom edge
+          const minHeight = strip.height - 16;
+          const tall = Math.max(h, minHeight);
+          if (foot - tall >= r.bottom - 24 && !hitsAt(left, width, foot - tall, tall)) return docked(left, width, foot, 'bottom', minHeight);
+        }
+        if (column && column.height > 0) {
+          const foot = column.bottom - 8;
+          if (foot - h >= column.top && !hitsAt(column.left + 8, column.width - 16, foot - h)) {
+            return docked(column.left + 8, column.width - 16, foot, 'column');
+          }
+        }
+      }
+      const hits = (top: number) => hitsAt(frame.left, frame.width, top);
       const side: Place['side'] = hits(bottom - h) && !hits(frame.top) ? 'top' : 'bottom';
       const style: React.CSSProperties =
         side === 'top' ? { left: frame.left, width: frame.width, top: frame.top } : { left: frame.left, width: frame.width, bottom: H - bottom };
@@ -519,9 +563,13 @@ function useCaptionPlace(on: boolean, spot: Box | null, caption: React.RefObject
     };
     loop();
     window.addEventListener('resize', measure);
+    // a new sentence or a narrower place changes the caption's height: place it again at once
+    const ro = new ResizeObserver(() => measure());
+    if (caption.current) ro.observe(caption.current);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('resize', measure);
+      ro.disconnect();
     };
   }, [on, spot, caption]);
   return place;

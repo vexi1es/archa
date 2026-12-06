@@ -73,7 +73,8 @@ function spotsOf(s: TourStep & { overlay?: unknown }): TourStep['spot'] {
 type Variant = { url?: string; caption?: string; skip?: boolean; ms?: number };
 type TourServerState = { human?: boolean; false_alarm?: string | null; values?: Record<string, string> };
 
-/** Picks each step's variant and fills {false_alarm} (the server's rule-chosen site); unusable result -> pending. */
+/** Picks each step's variant and fills {false_alarm} (the server's rule-chosen site); unusable result -> pending.
+ *  start() then drops that step if the server has no picture of the site (sitePictured). */
 function applyVariants(steps: unknown[], state: TourServerState): unknown[] {
   const vals = state.values ?? {};
   // a people's or headline number the server cannot fill yet: that text must not be shown
@@ -168,6 +169,40 @@ export function peopleTally(v: unknown, p: unknown): { k: string; n: string; p: 
   return out.k ? out : null;
 }
 
+/**
+ * False when the server has no picture of the site: the z15 true-colour 2025 tile at its centre comes back
+ * empty (204: not cached, and no Earth Engine to fetch it). An offline demo bundle warms the tour views and the
+ * largest sites only, and the rule-chosen false alarm can be a small site outside them; its step then flew to a
+ * blank map. Asked with a real tile, not /api/tiles/missing, which says "live" whenever the server is not in
+ * offline mode. A server outside offline mode first tries Earth Engine, which can take seconds; start() asks in
+ * the background (the step comes about 90 s in), and no answer within 20 s counts as no picture.
+ */
+async function sitePictured(id: string): Promise<boolean> {
+  try {
+    const r = await fetch(`/api/patches/${encodeURIComponent(id)}`, { cache: 'no-store' });
+    if (!r.ok) return true;
+    const pts: number[][] = [];
+    const walk = (c: unknown): void => {
+      if (!Array.isArray(c)) return;
+      if (typeof c[0] === 'number' && typeof c[1] === 'number') pts.push(c as number[]);
+      else c.forEach(walk);
+    };
+    walk(((await r.json()) as { feature?: { geometry?: { coordinates?: unknown } } }).feature?.geometry?.coordinates);
+    if (!pts.length) return true;
+    const lon = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const lat = (pts.reduce((s, p) => s + p[1], 0) / pts.length) * (Math.PI / 180);
+    const n = 2 ** 15;
+    const x = Math.floor(((lon + 180) / 360) * n);
+    const y = Math.floor(((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2) * n);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 20000);
+    const t = await fetch(`/tiles/truecolor_2025/15/${x}/${y}.png`, { signal: ctl.signal }).finally(() => clearTimeout(timer));
+    return t.status !== 204;
+  } catch (e) {
+    return !(e instanceof DOMException && e.name === 'AbortError');
+  }
+}
+
 /** Without /api/tour/state: `human` and the {human.*} / {val.*} values from the validation answers. */
 async function stateFromValidation(): Promise<TourServerState> {
   try {
@@ -241,6 +276,14 @@ export const useTour = create<TourState>()((set, get) => ({
       if (!tour.steps.length) throw new Error('the tour has no steps');
       set({ values: state.values ?? {} });
       set({ active: true, tour, index: Math.min(Math.max(0, index), tour.steps.length - 1), paused: false, run: get().run + 1, error: null, from });
+      // a false alarm the server has no picture of: its step is dropped before the tour gets there, never a blank map
+      const fa = state.false_alarm;
+      if (fa)
+        void sitePictured(fa).then((ok) => {
+          const now = get();
+          const i = now.tour === tour ? tour.steps.findIndex((s) => s.url.includes(`patch=${fa}`)) : -1;
+          if (!ok && now.active && i > now.index) set({ tour: { ...tour, steps: tour.steps.filter((_, j) => j !== i) } });
+        });
     } catch (e) {
       set({ active: false, error: e instanceof Error ? e.message : String(e) });
     }
