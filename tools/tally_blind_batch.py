@@ -35,6 +35,7 @@ import io
 import json
 import math
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -342,6 +343,30 @@ def main(argv=None):
         pe = sum(ca[c] * cb[c] for c in set(ca) | set(cb)) / n / n
         kappa = "undefined (one answer only)" if pe >= 1 else f"{(po - pe) / (1 - pe):.2f}"
         print(f"\nTwo people on the same {n} points: raw agreement {po:.2f}, Cohen's kappa {kappa}; pairs: {dict(collections.Counter(double))}")
+
+    # inter-rater agreement on the shared random points: points in two parts of the batch (split3), first two labels
+    # (first-pass sheets come before second readings), chosen by the design, not by anyone's answer like the second readings
+    shared = [(labs[0][1], labs[1][1]) for pid, labs in by_point.items()
+              if len(set(real[pid].get("split3", "")) & set("ABC")) >= 2 and len(labs) >= 2]
+    if shared:
+        n = len(shared)
+        po = sum(a == b for a, b in shared) / n
+        ca, cb = collections.Counter(a for a, _ in shared), collections.Counter(b for _, b in shared)
+        pe = sum(ca[c] * cb[c] for c in set(ca) | set(cb)) / n / n
+        kappa = "undefined (one answer only)" if pe >= 1 else f"{(po - pe) / (1 - pe):.2f}"
+        print(f"Inter-rater agreement on the {n} shared random points (first pass): raw agreement {po:.2f}, Cohen's kappa {kappa}")
+
+    # amendment 9: a 'yes' whose last image with trees is older than June 2018 counts, and how many there are is reported
+    def early(pid):
+        for _, ans, row in by_point[pid]:
+            if ans == "yes":
+                m = re.search(r"(\d{4})(?:[-./](\d{1,2}))?", row.get("loss_year") or "")
+                return bool(m) and (int(m.group(1)) < 2018 or (int(m.group(1)) == 2018 and bool(m.group(2)) and int(m.group(2)) < 6))
+        return False
+
+    yes_pts = [pid for pid in by_point if counting(pid) == "yes"]
+    print(f"{sum(early(p) for p in yes_pts)} of {len(yes_pts)} 'yes' points: loss before summer 2018 not excluded by the "
+          "reference imagery (amendment 9)")
 
 
 if __name__ == "__main__":

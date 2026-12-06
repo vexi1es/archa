@@ -357,3 +357,14 @@ def test_a_wrong_batch_key_stops_the_morning(tmp_path, capsys):
     rc = morning.main(["--dir", str(d), "--kit", str(kit), "--no-tests", "--no-deck"])
     assert rc == 1 and "batch_key.csv does not match the SHA-256" in capsys.readouterr().out
     assert morning.KEY_SHA256 in (ROOT / "docs" / "runs.md").read_text(encoding="utf-8")
+
+
+def test_tally_prints_shared_point_agreement_and_early_loss(tmp_path, capsys):
+    """S17: kappa on the shared random points of the first pass; the amendment-9 count of loss before summer 2018."""
+    kit = fake_kit(tmp_path)
+    a = sheet(tmp_path / "a.csv", [("R-001", "yes"), ("R-002", "yes"), ("R-004", "no")])
+    b = sheet(tmp_path / "b.csv", [("R-002", "no"), ("R-003", "yes"), ("R-004", "no")])
+    tally.main([str(ROOT), str(kit), f"asad={a}", f"azamat={b}"])
+    out = capsys.readouterr().out
+    assert "Inter-rater agreement on the 2 shared random points (first pass): raw agreement 0.50" in out
+    assert "0 of 2 'yes' points: loss before summer 2018 not excluded by the reference imagery (amendment 9)" in out
