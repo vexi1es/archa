@@ -3,21 +3,21 @@
   {
    "version": "baseline",
    "precision": {
-    "value": 0.0214,
-    "lo": 0.0136,
-    "hi": 0.3025,
+    "value": 0.0232,
+    "lo": 0.0153,
+    "hi": 0.3279,
     "status": "partly_ai_read",
-    "k": 17,
-    "n": 41,
+    "k": 19,
+    "n": 40,
     "unclear_labels": {
-     "ai": 10,
-     "person": 1
+     "person": 5,
+     "ai": 7
     },
-    "worst": 0.0194,
-    "best": 0.4327,
+    "worst": 0.0209,
+    "best": 0.4927,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     },
     "unchecked": [
      "Bostanlyk S1 rest",
@@ -30,58 +30,58 @@
     "lo": null,
     "hi": null,
     "status": "not_measured",
-    "k": 17,
-    "n": 17,
+    "k": 19,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     },
     "floor": 0.0002,
     "misses": 0
    },
    "f1": {
-    "value": 0.0419,
-    "lo": 0.0208,
-    "hi": 0.0746,
+    "value": 0.0453,
+    "lo": 0.0243,
+    "hi": 0.0779,
     "status": "not_measured",
-    "n": 17,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     }
    },
    "counts": {
-    "correct": 17,
-    "false_alarms": 24,
+    "correct": 19,
+    "false_alarms": 21,
     "misses": 0,
     "correct_negatives": 0,
-    "uncertain": 11,
+    "uncertain": 12,
     "uncertain_outside": 0,
     "sample": {
-     "precision": 0.4146,
+     "precision": 0.475,
      "recall": 1.0,
-     "f1": 0.5862
+     "f1": 0.6441
     }
    }
   },
   {
    "version": "v2",
    "precision": {
-    "value": 0.0214,
-    "lo": 0.0136,
-    "hi": 0.3025,
+    "value": 0.0232,
+    "lo": 0.0153,
+    "hi": 0.3279,
     "status": "partly_ai_read",
-    "k": 17,
-    "n": 41,
+    "k": 19,
+    "n": 40,
     "unclear_labels": {
-     "ai": 10,
-     "person": 1
+     "person": 5,
+     "ai": 7
     },
-    "worst": 0.0194,
-    "best": 0.4327,
+    "worst": 0.0209,
+    "best": 0.4927,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     },
     "status_n": "measured"
    },
@@ -90,114 +90,116 @@
     "lo": null,
     "hi": null,
     "status": "not_measured",
-    "k": 17,
-    "n": 17,
+    "k": 19,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     },
     "floor": 0.0002,
     "misses": 0
    },
    "f1": {
-    "value": 0.0419,
-    "lo": 0.0208,
-    "hi": 0.0746,
+    "value": 0.0453,
+    "lo": 0.0243,
+    "hi": 0.0779,
     "status": "not_measured",
-    "n": 17,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     }
    },
    "counts": {
-    "correct": 17,
-    "false_alarms": 24,
+    "correct": 19,
+    "false_alarms": 21,
     "misses": 0,
     "correct_negatives": 0,
-    "uncertain": 11,
+    "uncertain": 12,
     "uncertain_outside": 0,
     "sample": {
-     "precision": 0.4146,
+     "precision": 0.475,
      "recall": 1.0,
-     "f1": 0.5862
+     "f1": 0.6441
     }
    }
   },
   {
    "version": "v3",
    "precision": {
-    "value": 0.8395,
-    "lo": 0.6861,
-    "hi": 0.9032,
+    "value": 0.8754,
+    "lo": 0.7425,
+    "hi": 0.9286,
     "status": "partly_ai_read",
-    "k": 29,
-    "n": 40,
+    "k": 35,
+    "n": 44,
     "unclear_labels": {
-     "ai": 4
+     "ai": 2,
+     "person": 2
     },
-    "worst": 0.7993,
-    "best": 0.8596,
+    "worst": 0.8295,
+    "best": 0.8897,
     "labels": {
-     "ai": 13,
-     "person": 27
+     "ai": 9,
+     "person": 35
     },
     "outside_box": {
-     "value": 0.6259,
-     "lo": 0.4368,
-     "hi": 0.7745,
-     "k": 16,
+     "value": 0.7095,
+     "lo": 0.5205,
+     "hi": 0.8336,
+     "k": 18,
      "n": 27,
-     "worst": 0.5323,
-     "best": 0.6727,
+     "worst": 0.6025,
+     "best": 0.7429,
      "status": "partly_ai_read",
      "labels": {
-      "ai": 13,
-      "person": 14
+      "ai": 9,
+      "person": 18
      },
      "unclear_labels": {
-      "ai": 4
+      "ai": 2,
+      "person": 2
      },
      "status_n": "measured"
     },
     "status_n": "measured"
    },
    "recall": {
-    "value": 0.615,
-    "lo": 0.336,
+    "value": 0.6442,
+    "lo": 0.3764,
     "hi": 1.0,
     "status": "not_measured",
-    "k": 16,
-    "n": 17,
+    "k": 18,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     },
     "floor": 0.0001,
     "misses": 1
    },
    "f1": {
-    "value": 0.6204,
-    "lo": 0.4098,
-    "hi": 0.858,
+    "value": 0.6753,
+    "lo": 0.4697,
+    "hi": 0.91,
     "status": "not_measured",
-    "n": 17,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     }
    },
    "counts": {
-    "correct": 29,
-    "false_alarms": 11,
+    "correct": 35,
+    "false_alarms": 9,
     "misses": 1,
-    "correct_negatives": 13,
+    "correct_negatives": 12,
     "uncertain": 4,
-    "uncertain_outside": 7,
+    "uncertain_outside": 8,
     "sample": {
-     "precision": 0.725,
-     "recall": 0.9412,
-     "f1": 0.7273
+     "precision": 0.7955,
+     "recall": 0.9474,
+     "f1": 0.7826
     }
    }
   },
@@ -221,41 +223,41 @@
     ]
    },
    "recall": {
-    "value": 0.0411,
+    "value": 0.0379,
     "lo": 0.0,
-    "hi": 0.1767,
+    "hi": 0.1387,
     "status": "not_measured",
     "k": 1,
-    "n": 17,
+    "n": 19,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     },
     "floor": 0.0,
-    "misses": 16
+    "misses": 18
    },
    "f1": {
-    "value": 0.0789,
+    "value": 0.0731,
     "lo": null,
     "hi": null,
     "status": "not_measured",
     "n": 1,
     "labels": {
-     "person": 19,
-     "ai": 22
+     "person": 24,
+     "ai": 16
     }
    },
    "counts": {
     "correct": 1,
     "false_alarms": 0,
-    "misses": 16,
-    "correct_negatives": 24,
+    "misses": 18,
+    "correct_negatives": 21,
     "uncertain": 0,
-    "uncertain_outside": 11,
+    "uncertain_outside": 12,
     "sample": {
      "precision": 1.0,
-     "recall": 0.0588,
-     "f1": 0.1111
+     "recall": 0.0526,
+     "f1": 0.1
     }
    }
   }
@@ -265,21 +267,21 @@
    "district": "Bostanlyk",
    "version": "baseline",
    "precision": {
-    "value": 0.0129,
-    "lo": 0.0088,
-    "hi": 0.3063,
+    "value": 0.0147,
+    "lo": 0.0106,
+    "hi": 0.3329,
     "status": "partly_ai_read",
-    "k": 14,
-    "n": 30,
+    "k": 16,
+    "n": 29,
     "unclear_labels": {
-     "ai": 10,
-     "person": 1
+     "person": 5,
+     "ai": 7
     },
-    "worst": 0.0108,
-    "best": 0.443,
+    "worst": 0.0124,
+    "best": 0.5058,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     },
     "unchecked": [
      "Bostanlyk S1 rest"
@@ -291,37 +293,37 @@
     "lo": null,
     "hi": null,
     "status": "not_measured",
-    "k": 14,
-    "n": 14,
+    "k": 16,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     },
     "floor": 0.0002,
     "misses": 0
    },
    "f1": {
-    "value": 0.0254,
-    "lo": 0.0164,
-    "hi": 0.0326,
+    "value": 0.029,
+    "lo": 0.0218,
+    "hi": 0.0343,
     "status": "not_measured",
-    "n": 14,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     }
    },
    "counts": {
-    "correct": 14,
-    "false_alarms": 16,
+    "correct": 16,
+    "false_alarms": 13,
     "misses": 0,
     "correct_negatives": 0,
-    "uncertain": 11,
+    "uncertain": 12,
     "uncertain_outside": 0,
     "sample": {
-     "precision": 0.4667,
+     "precision": 0.5517,
      "recall": 1.0,
-     "f1": 0.6364
+     "f1": 0.7111
     }
    }
   },
@@ -338,8 +340,8 @@
     "worst": 0.2078,
     "best": 0.2078,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     },
     "unchecked": [
      "Zaamin S1 rest"
@@ -354,8 +356,8 @@
     "k": 3,
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     },
     "floor": 0.0002,
     "misses": 0
@@ -367,8 +369,8 @@
     "status": "not_measured",
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     }
    },
    "counts": {
@@ -389,21 +391,21 @@
    "district": "Bostanlyk",
    "version": "v2",
    "precision": {
-    "value": 0.0129,
-    "lo": 0.0088,
-    "hi": 0.3063,
+    "value": 0.0147,
+    "lo": 0.0106,
+    "hi": 0.3329,
     "status": "partly_ai_read",
-    "k": 14,
-    "n": 30,
+    "k": 16,
+    "n": 29,
     "unclear_labels": {
-     "ai": 10,
-     "person": 1
+     "person": 5,
+     "ai": 7
     },
-    "worst": 0.0108,
-    "best": 0.443,
+    "worst": 0.0124,
+    "best": 0.5058,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     },
     "status_n": "measured"
    },
@@ -412,37 +414,37 @@
     "lo": null,
     "hi": null,
     "status": "not_measured",
-    "k": 14,
-    "n": 14,
+    "k": 16,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     },
     "floor": 0.0002,
     "misses": 0
    },
    "f1": {
-    "value": 0.0254,
-    "lo": 0.0164,
-    "hi": 0.0326,
+    "value": 0.029,
+    "lo": 0.0218,
+    "hi": 0.0343,
     "status": "not_measured",
-    "n": 14,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     }
    },
    "counts": {
-    "correct": 14,
-    "false_alarms": 16,
+    "correct": 16,
+    "false_alarms": 13,
     "misses": 0,
     "correct_negatives": 0,
-    "uncertain": 11,
+    "uncertain": 12,
     "uncertain_outside": 0,
     "sample": {
-     "precision": 0.4667,
+     "precision": 0.5517,
      "recall": 1.0,
-     "f1": 0.6364
+     "f1": 0.7111
     }
    }
   },
@@ -459,8 +461,8 @@
     "worst": 0.2078,
     "best": 0.2078,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     },
     "status_n": "measured"
    },
@@ -472,8 +474,8 @@
     "k": 3,
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     },
     "floor": 0.0002,
     "misses": 0
@@ -485,8 +487,8 @@
     "status": "not_measured",
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     }
    },
    "counts": {
@@ -507,20 +509,21 @@
    "district": "Bostanlyk",
    "version": "v3",
    "precision": {
-    "value": 0.6667,
-    "lo": 0.4537,
-    "hi": 0.8281,
+    "value": 0.7619,
+    "lo": 0.5491,
+    "hi": 0.8937,
     "status": "partly_ai_read",
-    "k": 14,
+    "k": 16,
     "n": 21,
     "unclear_labels": {
-     "ai": 4
+     "ai": 2,
+     "person": 2
     },
-    "worst": 0.56,
-    "best": 0.72,
+    "worst": 0.64,
+    "best": 0.8,
     "labels": {
-     "ai": 11,
-     "person": 10
+     "person": 14,
+     "ai": 7
     },
     "status_n": "measured"
    },
@@ -529,37 +532,37 @@
     "lo": null,
     "hi": null,
     "status": "not_measured",
-    "k": 14,
-    "n": 14,
+    "k": 16,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     },
     "floor": 0.0002,
     "misses": 0
    },
    "f1": {
-    "value": 0.8,
-    "lo": 0.6,
-    "hi": 0.9231,
+    "value": 0.8649,
+    "lo": 0.7273,
+    "hi": 0.95,
     "status": "not_measured",
-    "n": 14,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     }
    },
    "counts": {
-    "correct": 14,
-    "false_alarms": 7,
+    "correct": 16,
+    "false_alarms": 5,
     "misses": 0,
-    "correct_negatives": 9,
+    "correct_negatives": 8,
     "uncertain": 4,
-    "uncertain_outside": 7,
+    "uncertain_outside": 8,
     "sample": {
-     "precision": 0.6667,
+     "precision": 0.7619,
      "recall": 1.0,
-     "f1": 0.8
+     "f1": 0.8649
     }
    }
   },
@@ -568,15 +571,15 @@
    "version": "v3",
    "precision": {
     "value": 1.0,
-    "lo": 0.7719,
+    "lo": 0.8157,
     "hi": 1.0,
     "status": "measured",
-    "k": 13,
-    "n": 13,
+    "k": 17,
+    "n": 17,
     "worst": 1.0,
     "best": 1.0,
     "labels": {
-     "person": 13
+     "person": 17
     }
    },
    "recall": {
@@ -592,7 +595,7 @@
     "status": "not_measured"
    },
    "counts": {
-    "correct": 13,
+    "correct": 17,
     "false_alarms": 0,
     "misses": 0,
     "correct_negatives": 0,
@@ -631,8 +634,8 @@
     "k": 2,
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     },
     "floor": 0.0,
     "misses": 1
@@ -644,8 +647,8 @@
     "status": "not_measured",
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     }
    },
    "counts": {
@@ -682,41 +685,41 @@
     ]
    },
    "recall": {
-    "value": 0.0714,
+    "value": 0.0625,
     "lo": 0.0,
-    "hi": 0.2308,
+    "hi": 0.2,
     "status": "not_measured",
     "k": 1,
-    "n": 14,
+    "n": 16,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     },
     "floor": 0.0,
-    "misses": 13
+    "misses": 15
    },
    "f1": {
-    "value": 0.1333,
+    "value": 0.1176,
     "lo": null,
     "hi": null,
     "status": "not_measured",
     "n": 1,
     "labels": {
-     "ai": 17,
-     "person": 13
+     "ai": 12,
+     "person": 17
     }
    },
    "counts": {
     "correct": 1,
     "false_alarms": 0,
-    "misses": 13,
-    "correct_negatives": 16,
+    "misses": 15,
+    "correct_negatives": 13,
     "uncertain": 0,
-    "uncertain_outside": 11,
+    "uncertain_outside": 12,
     "sample": {
      "precision": 1.0,
-     "recall": 0.0714,
-     "f1": 0.1333
+     "recall": 0.0625,
+     "f1": 0.1176
     }
    }
   },
@@ -742,8 +745,8 @@
     "k": 0,
     "n": 3,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     },
     "floor": 0.0,
     "misses": 3
@@ -755,8 +758,8 @@
     "status": "not_measured",
     "n": 0,
     "labels": {
-     "person": 6,
-     "ai": 5
+     "person": 7,
+     "ai": 4
     }
    },
    "counts": {
@@ -1150,35 +1153,35 @@
  ],
  "sparse_canopy_by_cover": [],
  "year_agreement": {
-  "value": 0.8333,
-  "lo": 0.6078,
-  "hi": 0.9416,
+  "value": 0.8519,
+  "lo": 0.6752,
+  "hi": 0.9408,
   "status": "measured",
-  "k": 15,
-  "n": 18,
+  "k": 23,
+  "n": 27,
   "labels": {
-   "person": 18
+   "person": 27
   }
  },
  "cause_agreement": {
-  "value": 0.6207,
-  "lo": 0.44,
-  "hi": 0.7731,
+  "value": 0.5714,
+  "lo": 0.4086,
+  "hi": 0.7202,
   "status": "partly_ai_read",
-  "k": 18,
-  "n": 29,
+  "k": 20,
+  "n": 35,
   "labels": {
-   "person": 25,
-   "ai": 4
+   "person": 33,
+   "ai": 2
   },
   "status_n": "measured"
  },
  "label_source": {
-  "person": 32,
-  "ai": 22
+  "person": 41,
+  "ai": 16
  },
  "s7_labelled_by_people": {
-  "k": 14,
+  "k": 20,
   "n": 30
  },
  "agreement": {
@@ -1193,36 +1196,35 @@
    "n": 0
   },
   "ai_vs_people_loss": {
-   "kappa": 0.294,
-   "raw": 0.575,
-   "n": 40
+   "kappa": 0.319,
+   "raw": 0.571,
+   "n": 49
   },
   "ai_vs_people_forest_2018": {
-   "kappa": 0.664,
-   "raw": 0.825,
-   "n": 40
+   "kappa": 0.53,
+   "raw": 0.735,
+   "n": 49
   },
   "note": "Pairs of labels of the same point by different labellers; the calibration points (CAL-*) are included."
  },
- "n_points": 54,
- "n_loss_uncertain": 11,
+ "n_points": 57,
+ "n_loss_uncertain": 12,
  "n_types_points": 0,
  "labels_csv": "labels/labels_*.csv",
  "map_values_sha256": "23c001a4da3e5dbd",
  "limitations": [
-  "labels_people_recheck.csv: 3 empty class_2018 cells (not 'same'): left out of the forest-mask scores",
-  "labels_people_s8.csv: 1 empty class_2018 cells (not 'same'): left out of the forest-mask scores",
+  "labels_people_recheck.csv: 7 empty class_2018 cells (not 'same'): left out of the forest-mask scores",
   "No person label yet for 83 points assigned to asad (P-052…P-218)",
   "No person label yet for 84 points assigned to azamat (P-103…P-251)",
   "No person label yet for 84 points assigned to imran (P-001…P-186)",
-  "No person label yet for 17 points assigned to unassigned (P-313…P-340)",
+  "No person label yet for 13 points assigned to unassigned (P-314…P-339)",
   "Strata with no decided point (their area is left out of the totals; a map with sample points there is only partly checked: its precision lists them under unchecked and is n_too_small, in status_n when the number is AI-read; Bostanlyk TZ counts for v3 only, amendment 18): Bostanlyk S1 rest, Bostanlyk S2, Bostanlyk S3, Bostanlyk S4, Bostanlyk S5, Zaamin S1 rest, Zaamin S2, Zaamin S3, Zaamin S4, Zaamin S5",
   "8 S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); they are not a random sample of any cell and are not scored: {'no': 7, 'unclear': 1}",
-  "10 loss points have a reference window of four or more years (dates of the images); they cannot test the mapped year and are left out of the year agreement",
+  "8 loss points have a reference window of four or more years (dates of the images); they cannot test the mapped year and are left out of the year agreement",
   "Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). recall.floor is a rough lower value, not a 95 % limit when several strata found no loss: the recall if the stratum with the largest N_h / n_h among those where the sample found no loss held ln 20 · N_h / n_h loss pixels; it allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.",
   "The cell Bostanlyk TZ (sample S8, the tuning box plus 500 m) was drawn inside v3 only: it enters v3's precision and counts and its own v3 row; the baseline, v2 and Hansen and every recall and F1 are estimated outside the box, and v3's precision there is loss[v3].precision.outside_box (amendment 18).",
   "Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.",
-  "22 of 54 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured (status_n: its status without amendment 19, from the sample size and the strata without a decided label) and is not validation (amendment 19)."
+  "16 of 57 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured (status_n: its status without amendment 19, from the sample size and the strata without a decided label) and is not validation (amendment 19)."
  ],
  "command": "PYTHONPATH=pipeline python -m archa.cli score",
  "sizes": {
@@ -1246,35 +1248,35 @@
  },
  "v3_precision_by_ai_tier": {
   "rule": "docs/scoring_plan.md amendment 17; tiers fixed in labels/point_ai_tier.csv before any human label inside v3 was read",
-  "person_labels": 27,
+  "person_labels": 37,
   "high": {
    "value": 1.0,
-   "lo": 0.791,
+   "lo": 0.8396,
    "hi": 1.0,
    "status": "measured",
-   "k": 18,
-   "n": 18,
-   "worst": 1.0,
+   "k": 26,
+   "n": 26,
+   "worst": 0.9704,
    "best": 1.0,
-   "uncertain": 0,
+   "uncertain": 1,
    "pixels": 7237,
    "cells": [
     {
      "cell": "Bostanlyk",
      "pixels": 2570,
-     "yes": 7,
+     "yes": 11,
      "no": 0,
-     "unclear": 0
+     "unclear": 1
     },
     {
      "cell": "Bostanlyk TZ",
      "pixels": 4667,
-     "yes": 11,
+     "yes": 15,
      "no": 0,
      "unclear": 0
     }
    ],
-   "line": "AI evidence tier high: precision 1.0 [0.791, 1.0] (18 of 18 decided person labels; if unclear = no 1.0, if unclear = yes 1.0; measured)"
+   "line": "AI evidence tier high: precision 1.0 [0.8396, 1.0] (26 of 26 decided person labels; if unclear = no 0.9704, if unclear = yes 1.0; measured)"
   },
   "low": {
    "value": 0.8827,
@@ -1283,9 +1285,9 @@
    "status": "n_too_small",
    "k": 7,
    "n": 9,
-   "worst": 0.8827,
+   "worst": 0.7699,
    "best": 0.8827,
-   "uncertain": 0,
+   "uncertain": 1,
    "pixels": 2084,
    "cells": [
     {
@@ -1293,7 +1295,7 @@
      "pixels": 940,
      "yes": 3,
      "no": 0,
-     "unclear": 0
+     "unclear": 1
     },
     {
      "cell": "Bostanlyk TZ",
@@ -1310,7 +1312,7 @@
      "unclear": 0
     }
    ],
-   "line": "AI evidence tier low: precision 0.8827 [0.5456, 0.9648] (7 of 9 decided person labels; if unclear = no 0.8827, if unclear = yes 0.8827; n_too_small)"
+   "line": "AI evidence tier low: precision 0.8827 [0.5456, 0.9648] (7 of 9 decided person labels; if unclear = no 0.7699, if unclear = yes 0.8827; n_too_small)"
   }
  }
 }
