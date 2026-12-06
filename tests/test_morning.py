@@ -302,7 +302,7 @@ def test_first_pass_stop_text_for_a_folder(tmp_path, capsys):
     d.mkdir()
     sheet(d / "batch3_A_asad.csv", [("R-001", "yes"), ("R-002", "no"), ("R-004", "no")], labeler="asad")
     sheet(d / "batch3_B_azamat.csv", [("R-002", "yes"), ("R-003", "yes"), ("R-004", "no")], labeler="azamat")
-    rc = morning.main(["--dir", str(d), "--kit", str(kit), "--no-tests", "--no-deck"])
+    rc = morning.main(["--dir", str(d), "--kit", str(kit), "--no-tests", "--no-deck", "--any-key"])
     out = capsys.readouterr().out
     assert rc == 1 and f"put them in the same folder ({d})" in out and "--second name=path" not in out
 
@@ -346,3 +346,14 @@ def test_readme_spans_follow_the_labels():
 def test_no_state_bound_label_text_in_the_hansen_page():
     """F-2: docs/hansen_comparison.md (copied into the report) is true before and after people's labels."""
     assert "no person label yet" not in (ROOT / "docs" / "hansen_comparison.md").read_text(encoding="utf-8")
+
+
+def test_a_wrong_batch_key_stops_the_morning(tmp_path, capsys):
+    """S24: the kit's batch_key.csv must be the one hashed in docs/runs.md (5 Dec 22:28); --any-key only for test kits."""
+    kit = fake_kit(tmp_path)
+    d = tmp_path / "sheets"
+    d.mkdir()
+    sheet(d / "batch3_A_asad.csv", [("R-001", "yes")], labeler="asad")
+    rc = morning.main(["--dir", str(d), "--kit", str(kit), "--no-tests", "--no-deck"])
+    assert rc == 1 and "batch_key.csv does not match the SHA-256" in capsys.readouterr().out
+    assert morning.KEY_SHA256 in (ROOT / "docs" / "runs.md").read_text(encoding="utf-8")

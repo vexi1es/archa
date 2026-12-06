@@ -17,7 +17,7 @@
    dropped are reported, not scored. Stratum sizes are true 10 m pixels.
 4. Intervals: precision of a map made of whole cells (baseline, v2, v3) combines the Wilson limits of its cells
    (one cell: plain Wilson); otherwise a stratified bootstrap (1,000 replicates, seed 42). Recall and F1 are
-   reported with the 95 % floor that allows for loss the sample did not see, and count as measured only with at
+   reported with a floor (a rough lower value, not a 95 % limit) that allows for loss the sample did not see, and count as measured only with at
    least 10 loss points found outside the map and a floor of at least half the estimate; otherwise their status is
    not_measured (amendment 20).
 5. The cell "Bostanlyk TZ" (S8, drawn inside v3 only) enters v3 only: its precision and counts, its own v3 row
@@ -395,8 +395,9 @@ def whole_cell_ci(cells, sizes, key, rkey="ref"):
 
 
 def unseen_upper(cells, sizes, key, rkey="ref"):
-    """95 % upper limit (pixels) of reference loss outside the map in the cells where the sample saw none:
-    ln(20) = 3.0 times the heaviest weight N_h / n_h among them ("rule of three" on the worst cell)."""
+    """Upper value (pixels) of reference loss outside the map in the cells where the sample saw none:
+    ln(20) = 3.0 times the heaviest weight N_h / n_h among them ("rule of three" on the worst cell: a 95 % bound for
+    that one cell, not for all of them together)."""
     worst = 0.0
     for h, rows in cells.items():
         outside = [r for r in rows if not r[key]]
@@ -440,7 +441,7 @@ def map_metrics(cells, sizes, key, rkey="ref", unclear=None, strict_recall=False
     """Precision (UA), recall (PA) and F1 of one map with k, n, raw counts and intervals.
 
     unclear: {cell: [map values of the points labelled unclear]}; they give the precision if every unclear point
-    were "no" (worst) or "yes" (best). strict_recall (loss maps): recall carries its 95 % floor, which allows for
+    were "no" (worst) or "yes" (best). strict_recall (loss maps): recall carries its floor (a rough lower value, not a 95 % limit), which allows for
     loss the sample did not see (and for strata with no label at all, unlabelled_px). Recall and F1 are
     "not_measured" unless at least MIN_MISSES loss points were found outside the map and the floor is at least
     half of the estimate (amendments 1 and 20); their value is then kept for the record only.
@@ -801,7 +802,9 @@ def score(resample=False, out_path=None):
         notes.append(f"{wide_years} loss points have a reference window of four or more years (dates of the images); "
                      "they cannot test the mapped year and are left out of the year agreement")
     notes.append("Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). "
-                 "recall.floor is the 95 % lower limit that allows "
+                 "recall.floor is a rough lower value, not a 95 % limit when several strata found no loss: the recall if the "
+                 "stratum with the largest N_h / n_h among those where the sample found no loss held ln 20 · N_h / n_h "
+                 "loss pixels; it allows "
                  f"for loss the sample did not see; recall and F1 count as measured only with at least {MIN_MISSES} loss points found "
                  "outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is "
                  "kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.")

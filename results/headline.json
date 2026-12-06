@@ -193,12 +193,12 @@
  },
  "human_v3_recall": {
   "value": null,
-  "text": "not measured: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give",
+  "text": "not measured: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a floor (a rough lower value, not a 95 % limit) of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give",
   "source": "results/validation.json loss[v3].recall"
  },
  "human_v3_f1": {
   "value": null,
-  "text": "not measured: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give",
+  "text": "not measured: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a floor (a rough lower value, not a 95 % limit) of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give",
   "source": "results/validation.json loss[v3].f1"
  },
  "forest_mask_person": {

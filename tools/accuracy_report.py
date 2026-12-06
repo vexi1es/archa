@@ -410,8 +410,10 @@ def crosscheck_section(inp):
         rows = [[d, t, n, headline.ha(a, 2)] for (d, t), (n, a) in sorted(by.items())]
         L += [f"Every v3 patch has an attribute `ai_tier`: **high** when its AlphaEarth embedding change 2018→2025 is above the "
               "99th percentile of the same change in stable-forest control pixels of its district, else **low** "
-              "(`tools/embedding_change.py`, `results/patch_ai_evidence.csv`). No label was used to set it; it never "
-              "changes the map.", ""]
+              "(`tools/embedding_change.py`, `results/patch_ai_evidence.csv`). The threshold comes from control pixels only; "
+              "the cut-off rule (district p99) was chosen after its author had seen how alternative rules split the AI-read "
+              "labels of S7 (amendment 17), so only the 30 S8 points (28 high, 2 low) are untouched by that choice and the "
+              "low tier cannot be tested on them alone. It never changes the map.", ""]
         L += table(["District", "Tier", "Patches", "Area"], rows)
         if ref:
             th = ", ".join(f"{d} {x['threshold_p99']:.4f}" for d, x in sorted(ref.get("districts", {}).items()))
@@ -486,6 +488,10 @@ def ai_section(inp):
     if rows:
         L += ["", "Agreement of the AI labeller with people on the same points (calibration points included):", ""]
         L += table(["Question", "Points", "Raw agreement", "Cohen's kappa"], rows)
+        if (agr.get("ai_vs_people_loss") or {}).get("n") == 20:
+            L += ["", headline.CAL_NOTE.strip()]
+        L += ["", "The agreement on the 20 overlap points of the loss sample promised in the S6 plan is not reported: the "
+              "team's labels of those points are not in the repository."]
     pp = (agr.get("people_loss") or {})
     pag = headline.people_agreement(inp.get("people_agreement"))
     if pag:
@@ -539,8 +545,9 @@ def reproduce_section(inp):
         "```", "",
         f"`results/validation.json` was computed from `labels/map_values.csv` with hash `{v.get('map_values_sha256', '?')}` "
         "(first 16 hex digits of SHA-256, LF line endings). After new labels are committed to `labels/`, the three commands "
-        "above update every number in this report. One row per scored point, with its label and source, is in "
-        "`results/validation_points.csv`.",
+        "above update every number in this report. One row per loss-sample point with a label the scorer counts (a "
+        "person's, or the AI's in S6 and S7), with its label and source, is in `results/validation_points.csv`; "
+        "`v3_category` \"not scored\" marks S6 points on fragments that the final v2 dropped.",
     ]
 
 

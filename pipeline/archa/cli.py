@@ -205,9 +205,9 @@ def cmd_score(args):
                   f"({o.get('k')} of {o.get('n')} points; {o.get('status')})")
         if r["status"] == "not_measured":  # amendments 1 and 20: no number, only what is missing
             print(f"{'':9s} recall and F1 not measured (loss points outside the map {r.get('misses')}, at least 10 needed, "
-                  f"and a 95 % floor of at least half the estimate)")
+                  f"and a floor of at least half the estimate)")
         else:
-            print(f"{'':9s} recall {r['value']} ({r['status']}; 95 % floor {r.get('floor')}; loss points outside the map "
+            print(f"{'':9s} recall {r['value']} ({r['status']}; floor {r.get('floor')}; loss points outside the map "
                   f"{r.get('misses')})  sample {c.get('sample')}")
         print(f"{'':9s} points: correct {c['correct']}, false alarms {c['false_alarms']}, misses {c['misses']}, "
               f"correct negatives {c.get('correct_negatives')}, unclear inside the map {c.get('uncertain')}, unclear outside {c.get('uncertain_outside')}")

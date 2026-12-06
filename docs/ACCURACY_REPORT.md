@@ -61,7 +61,7 @@ k of n: for precision, decided points inside the map that are real loss; for rec
 
 v3 outside the tuning box plus 500 m (the frame of the baseline, v2 and Hansen rows): withheld: 23 of 23 decided labels are AI-read (see the AI reviewer section).
 
-Recall and F1 of the product map from people: not measured, because the plan counts them as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (`docs/scoring_plan.md`, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen in section 3 and the two missed wildfires (README, "What it catches and what it misses").
+Recall and F1 of the product map from people: not measured, because the plan counts them as measured only with at least 10 loss points found outside the map and a floor (a rough lower value, not a 95 % limit) of at least half the estimate (`docs/scoring_plan.md`, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen in section 3 and the two missed wildfires (README, "What it catches and what it misses").
 
 **≥ 50 manual points.** Points with a label by a person in `labels/`: 0 sample points and 20 calibration points. Manual validation (the task asks for at least 50 points reporting precision, recall and F1): not met yet: 0 points so far. Points with a person's label in `labels/`: 0; decided inside the map: 0. (The same line as in the README numbers block, `results/headline.json` requirement_50; amendment 20.) <!-- UPDATE: regenerate with python tools/accuracy_report.py after the labels are committed -->
 
@@ -188,7 +188,7 @@ Low overlap does not by itself show an error of either map: Hansen is a 30 m Lan
 
 ### 4.1 AlphaEarth embedding tier, pre-registered secondary analysis (amendment 17)
 
-Every v3 patch has an attribute `ai_tier`: **high** when its AlphaEarth embedding change 2018→2025 is above the 99th percentile of the same change in stable-forest control pixels of its district, else **low** (`tools/embedding_change.py`, `results/patch_ai_evidence.csv`). No label was used to set it; it never changes the map.
+Every v3 patch has an attribute `ai_tier`: **high** when its AlphaEarth embedding change 2018→2025 is above the 99th percentile of the same change in stable-forest control pixels of its district, else **low** (`tools/embedding_change.py`, `results/patch_ai_evidence.csv`). The threshold comes from control pixels only; the cut-off rule (district p99) was chosen after its author had seen how alternative rules split the AI-read labels of S7 (amendment 17), so only the 30 S8 points (28 high, 2 low) are untouched by that choice and the low tier cannot be tested on them alone. It never changes the map.
 
 | District | Tier | Patches | Area |
 |---|---|---|---|
@@ -234,10 +234,14 @@ Agreement of the AI labeller with people on the same points (calibration points 
 | loss 2018–2025 | 20 | 55 % | 0.00 |
 | forest in 2018 | 20 | 85 % | 0.69 |
 
+On these points the person answered "no" every time and the AI "no" or "unclear", so the kappa cannot show whether the AI recognises loss.
+
+The agreement on the 20 overlap points of the loss sample promised in the S6 plan is not reported: the team's labels of those points are not in the repository.
+
 ## 6. What is not measured
 
 - Precision of the product map v3 from people's labels (blind batch scheduled 6 Dec 07:00–08:30).
-- Recall and F1 of v3 from people: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen (section 3), the two missed wildfires.
+- Recall and F1 of v3 from people: the plan counts recall and F1 as measured only with at least 10 loss points found outside the map and a floor (a rough lower value, not a 95 % limit) of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give; reported instead: precision from people, the agreement with Hansen (section 3), the two missed wildfires.
 - Forest / non-forest mask accuracy: the team's sheets for the 153 map-independent points are not committed yet.
 - Month of loss: not estimated (July–August composites only).
 - Accuracy of the cause classes beyond the agreement line in 2.3; `natural_degradation` and the cause confidence are rule outputs.
@@ -254,7 +258,7 @@ Limitations written by the scorer (`results/validation.json`):
 - Strata with no decided point (their area is left out of the totals; a map with sample points there is only partly checked: its precision lists them under unchecked and is n_too_small, in status_n when the number is AI-read; Bostanlyk TZ counts for v3 only, amendment 18): Bostanlyk S1 rest, Bostanlyk S2, Bostanlyk S3, Bostanlyk S4, Bostanlyk S5, Bostanlyk TZ S1 v3, Zaamin S1 rest, Zaamin S2, Zaamin S3, Zaamin S4, Zaamin S5
 - 8 S6 points lie on fragments that the final v2 map dropped (second minimum mapping unit); they are not a random sample of any cell and are not scored: {'no': 7, 'unclear': 1}
 - 10 loss points have a reference window of four or more years (dates of the images); they cannot test the mapped year and are left out of the year agreement
-- Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). recall.floor is the 95 % lower limit that allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.
+- Recall and F1 are area-weighted estimates over the validation frame outside the tuning box plus 500 m (amendment 18). recall.floor is a rough lower value, not a 95 % limit when several strata found no loss: the recall if the stratum with the largest N_h / n_h among those where the sample found no loss held ln 20 · N_h / n_h loss pixels; it allows for loss the sample did not see; recall and F1 count as measured only with at least 10 loss points found outside the map and a floor of at least half the estimate, otherwise their status is not_measured and the value is kept for the record only (amendment 20). counts.sample holds the plain shares of the checked points.
 - The cell Bostanlyk TZ (sample S8, the tuning box plus 500 m) was drawn inside v3 only: it enters v3's precision and counts and its own v3 row; the baseline, v2 and Hansen and every recall and F1 are estimated outside the box, and v3's precision there is loss[v3].precision.outside_box (amendment 18).
 - Stratum sizes are true 10 m pixels: S1..S5 were converted from EPSG:4326 cell counts with the mean cos(latitude) of their points.
 - 38 of 38 decided loss-sample labels come from the blind AI labeller (strata S6 and S7 only, Esri Wayback imagery); its agreement with people is reported under agreement. A number with any AI-read label behind it has the status ai_read or partly_ai_read unless it is not_measured (status_n: its status without amendment 19, from the sample size and the strata without a decided label) and is not validation (amendment 19).
@@ -270,4 +274,4 @@ python tools/accuracy_report.py                # this file
 python -m pytest tests -q
 ```
 
-`results/validation.json` was computed from `labels/map_values.csv` with hash `23c001a4da3e5dbd` (first 16 hex digits of SHA-256, LF line endings). After new labels are committed to `labels/`, the three commands above update every number in this report. One row per scored point, with its label and source, is in `results/validation_points.csv`.
+`results/validation.json` was computed from `labels/map_values.csv` with hash `23c001a4da3e5dbd` (first 16 hex digits of SHA-256, LF line endings). After new labels are committed to `labels/`, the three commands above update every number in this report. One row per loss-sample point with a label the scorer counts (a person's, or the AI's in S6 and S7), with its label and source, is in `results/validation_points.csv`; `v3_category` "not scored" marks S6 points on fragments that the final v2 dropped.

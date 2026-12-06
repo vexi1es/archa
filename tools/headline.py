@@ -130,13 +130,19 @@ def recall_text(m, what, unit="reference-loss points"):
 
 
 RECALL_RULE_SHORT = ("the plan counts recall and F1 as measured only with at least 10 loss points found outside the map "
-                     "and a 95 % floor of at least half the estimate (docs/scoring_plan.md, amendments 1 and 20), which the "
+                     "and a floor (a rough lower value, not a 95 % limit) of at least half the estimate (docs/scoring_plan.md, "
+                     "amendments 1 and 20), which the "
                      "blind batch alone (61 points inside v3, 21 in v2 outside v3) cannot give")
 RECALL_RULE = ("Recall and F1 of the product map from people: not measured, because the plan counts them as measured only "
-               "with at least 10 loss points found outside the map and a 95 % floor of at least half the estimate "
+               "with at least 10 loss points found outside the map and a floor (a rough lower value, not a 95 % limit) of "
+               "at least half the estimate "
                "(`docs/scoring_plan.md`, amendments 1 and 20), which the blind batch alone (61 points inside v3, 21 in v2 "
                "outside v3) cannot give; reported instead: precision from people, the agreement with Hansen below and the "
                "two missed wildfires (section \"What it catches and what it misses\").")
+
+
+CAL_NOTE = (" On these points the person answered \"no\" every time and the AI \"no\" or \"unclear\", so the kappa "
+            "cannot show whether the AI recognises loss.")  # docs/runs.md 19:00, results/validation.json agreement
 
 
 def ls_ai(v):
@@ -470,8 +476,8 @@ def ai_second_opinion(inp, put, people_by_tier=False):
         f"AlphaEarth embedding change above the stable-forest 99th percentile at {len(high)} of {len(ev)} sites, "
         f"{ha(a)}, {where}; rule fixed before the human check (docs/scoring_plan.md amendment 17)",
         "results/patch_ai_evidence.csv (ai_tier = high)")
-    text = (f"A second, independent model (Google's AlphaEarth Foundations satellite embeddings, which never saw our "
-            f"NDVI rule) also sees a strong change 2018→2025 at **{len(high)} of {len(ev)} sites, {ha(a)}** ({where}); "
+    text = (f"A second, separately trained model (Google's AlphaEarth Foundations satellite embeddings, which never saw our "
+            f"NDVI rule but are computed partly from the same Sentinel-2 images) also sees a strong change 2018→2025 at **{len(high)} of {len(ev)} sites, {ha(a)}** ({where}); "
             f"rule fixed before the human check (`docs/scoring_plan.md`, amendment 17).")
     thr = float((inp.get("dw_crosscheck") or {}).get("threshold", 0.10))
     if all(r.get("dw_trees_drop") not in (None, "") for r in ev):
@@ -654,8 +660,11 @@ def build(inp):
             "results/validation_points.csv (rows inside v3 whose counted label is the AI's)")
         agr_text = ""
         if agr.get("n"):
-            agr_text = (f" On {agr['n']} calibration points labelled by both the AI and a person, they agreed on loss "
-                        f"{pct(agr['raw'])} of the time (Cohen's kappa {agr['kappa']:.2f}).")
+            agr_text = (f" On {agr['n']} points labelled by both the AI and a person (the 20 calibration points included), "
+                        f"they gave the same answer to the loss question {pct(agr['raw'])} of the time (Cohen's kappa "
+                        f"{agr['kappa']:.2f}).")
+            if agr["n"] == 20:
+                agr_text += CAL_NOTE
             put("ai_vs_person_loss_kappa", agr["kappa"], f"{agr['kappa']:.2f}", "results/validation.json agreement.ai_vs_people_loss")
         lines.append("")
         where = " that people have not labelled yet" if src.get("person") else ""

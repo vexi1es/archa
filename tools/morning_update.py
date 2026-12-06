@@ -33,6 +33,7 @@ Rules are not changed here: the counting rule is tools/tally_blind_batch.py's (d
 import argparse
 import collections
 import csv
+import hashlib
 import importlib.util
 import json
 import os
@@ -56,6 +57,7 @@ FIELDS = tally.FIELDS
 STOPWORDS = {"batch3", "batch2", "batch", "a", "b", "c", "second", "pass", "done", "team", "labels", "label", "final",
              "sheet", "csv", "filled", "first", "v2", "v3", "copy", "new"}
 WORDS = score.YES_WORDS | score.NO_WORDS | score.UNCLEAR_WORDS
+KEY_SHA256 = "c6f6f29aff68f3f40d9b6479754ba3f59251107f74c8248d17de8f20f09e5e4d"  # batch_key.csv, docs/runs.md 5 Dec 22:28
 T0 = time.time()
 
 
@@ -361,6 +363,7 @@ def main(argv=None):
     ap.add_argument("--kit", type=Path, default=ROOT.parent / "FABLE_REVIEW" / "labelling_kit" / "out")
     ap.add_argument("--final", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--any-key", action="store_true", help="skip the SHA-256 check of batch_key.csv (test kits only)")
     ap.add_argument("--no-tests", action="store_true")
     ap.add_argument("--no-deck", action="store_true")
     ap.add_argument("--deck-html-only", action="store_true")
@@ -382,6 +385,9 @@ def update(a):
     kit = a.kit
     if not (kit / "batch_key.csv").exists():
         raise Stop(f"{kit / 'batch_key.csv'} not found: give the labelling kit folder with --kit")
+    if not a.any_key and hashlib.sha256((kit / "batch_key.csv").read_bytes()).hexdigest() != KEY_SHA256:
+        raise Stop("batch_key.csv does not match the SHA-256 committed in docs/runs.md (5 Dec 22:28): wrong kit folder? "
+                   "(--any-key only for a test kit)")
     NAME_NOTES.clear()
     sheets = (parse_pairs(a.sheets, "first") + parse_pairs(a.second, "second")
               + parse_pairs(a.team_sheets, "team_first") + parse_pairs(a.team_second, "team_second"))
@@ -648,7 +654,8 @@ def update(a):
              "results/product_points.csv", "results/all_person_labels.csv", "results/people_agreement.csv", "README.md",
              "docs/ACCURACY_REPORT.md",
              "labels/incoming/labels_people_recheck.csv", "labels/incoming/labels_people_s8.csv",
-             "labels/incoming/labels_azamat_cal_1830.csv", "labels/blind_batch/batch_key.csv", "labels/people_raw"]
+             "labels/incoming/labels_azamat_cal_1830.csv", "labels/blind_batch/batch_key.csv", "labels/people_raw",
+             "notebooks/archa_results.ipynb"]
     files += [rel(p) for p in placed if rel(p).startswith("labels/labels_")]
     say("  All numbers agree. Commit (this script does not):")
     say(f"    cd {ROOT}")

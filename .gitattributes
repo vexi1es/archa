@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.kml text
+# the labellers' sheets as received: byte for byte, never normalised
+labels/people_raw/** -text
